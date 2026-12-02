@@ -677,13 +677,15 @@ async function loadLandmarker(onStatus){
     }
     const buf=new Uint8Array(parts.reduce((a,p)=>a+p.length,0)); let o=0; for(const p of parts){buf.set(p,o);o+=p.length;}
     const make=del=>DET.lib.PoseLandmarker.createFromOptions(fs,{baseOptions:{modelAssetBuffer:buf,delegate:del},runningMode:'IMAGE',numPoses:2});
-    let del='GPU';
-    try{ DET.lm=await make('GPU'); }catch(e){ del='CPU'; DET.lm=await make('CPU'); }
+    let del=getDelegate();
+    try{ DET.lm=await make(del); }catch(e){ del='CPU'; DET.lm=await make('CPU'); }
     DET.info=del+'・読み込み'+Math.round(performance.now()-t0)+'ms';
     return DET.lm;
   })();
   try{ return await DET.loading; } finally { DET.loading=null; }
 }
+function getDelegate(){ try{ return localStorage.getItem('shisei-delegate')==='GPU'?'GPU':'CPU'; }catch(e){ return 'CPU'; } }
+function setDelegate(v){ try{ localStorage.setItem('shisei-delegate',v); }catch(e){} DET.lm=null; DET.loading=null; }
 function defaultPoints(isFront){
   const p=(x,y)=>({x,y});
   return isFront
@@ -941,7 +943,8 @@ function renderMeasure(){
           h('button',{class:'btn p',onclick:openLiveCamera},'水平を見ながら撮る'),
           h('button',{class:'btn',onclick:()=>{$('fileCam').value='';$('fileCam').click();}},'写真を撮る（標準カメラ）'),
           h('button',{class:'btn',onclick:()=>{$('fileLib').value='';$('fileLib').click();}},'写真を選ぶ'),
-          h('button',{class:'btn',disabled:!S.bm[S.view]||S.busy,onclick:()=>autoDetect(S.view)},'自動検出をやり直す')),
+          h('button',{class:'btn',disabled:!S.bm[S.view]||S.busy,onclick:()=>autoDetect(S.view)},'自動検出をやり直す'),
+          h('div',{class:'seg',title:'検出の方式'},[['CPU','正確（CPU）'],['GPU','速い（GPU）']].map(([k,t])=>h('button',{class:getDelegate()===k?'on':'',onclick:()=>{setDelegate(k);renderMeasure();}},t)))),
         h('div',{class:'msg'+(S.err?' err':''),id:'msg'},S.msg),
         h('canvas',{class:'ed',id:'ed',width:600,height:800}),
         h('div',{class:'small',style:'margin-top:6px'},
@@ -1380,9 +1383,9 @@ async function openLiveCamera(){
     else { r=-(e.beta-90); p=e.gamma; }
     lastRoll=lastRoll==null?r:lastRoll*0.8+r*0.2; lastPitch=lastPitch==null?p:lastPitch*0.8+p*0.2;
     // ゆるめの基準。いったん合ったら、少し動いても「OK」を保つ
-    const okR=Math.abs(lastRoll)<=(latched?2.5:1.5), okP=Math.abs(lastPitch)<=(latched?5.0:3.5);
+    const okR=Math.abs(lastRoll)<=(latched?3.0:2.0), okP=Math.abs(lastPitch)<=(latched?6.0:4.0);
     latched=okR&&okP;
-    const near=Math.abs(lastRoll)<=4.0&&Math.abs(lastPitch)<=7.0;
+    const near=Math.abs(lastRoll)<=5.0&&Math.abs(lastPitch)<=8.0;
     const col=latched?'#5dff9a':(near?'#ffd34d':'#ff7a6b');
     t1.textContent=latched?'OK  いま撮れます':(near?'もう少しです':'傾きをなおしてください');
     t1.style.color=col;
