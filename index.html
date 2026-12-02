@@ -693,28 +693,51 @@ function defaultPoints(isFront){
     : [p(.50,.10),p(.50,.22),p(.50,.50),p(.50,.72),p(.50,.93)];
 }
 // 戻り値: {pts, vis, facingRight, toe} か null
+const SWAP={7:8,8:7,11:12,12:11,23:24,24:23,25:26,26:25,27:28,28:27,29:30,30:29,31:32,32:31};
+function bestPerson(out){
+  const sum=(l,ids)=>ids.reduce((s,i)=>s+(l[i].visibility??0),0);
+  let best=out.landmarks[0], bs=-1;
+  out.landmarks.forEach(l=>{const s=sum(l,[7,8,11,12,23,24,25,26,27,28]); if(s>bs){bs=s;best=l;}});
+  return best;
+}
+// 左右反転した画像でも検出し、2つの結果を自信の高さで混ぜる（側面の精度を上げる）
+function flipCanvas(cv){ const f=document.createElement('canvas'); f.width=cv.width; f.height=cv.height; const c=f.getContext('2d'); c.translate(f.width,0); c.scale(-1,1); c.drawImage(cv,0,0); return f; }
+function mixLandmarks(A,B){
+  // B は反転画像の結果。x を戻し、左右の番号を入れ替えてから混ぜる
+  const Bf=A.map((_,i)=>{ const s=SWAP[i]!=null?SWAP[i]:i; return {x:1-B[s].x,y:B[s].y,visibility:B[s].visibility??0}; });
+  return A.map((a,i)=>{ const b=Bf[i], wa=(a.visibility??0)+0.001, wb=(b.visibility??0)+0.001;
+    return {x:(a.x*wa+b.x*wb)/(wa+wb), y:(a.y*wa+b.y*wb)/(wa+wb), visibility:Math.max(a.visibility??0,b.visibility??0)}; });
+}
 async function detectPose(canvas,isFront,onStatus){
   const lm=await loadLandmarker(onStatus);
   onStatus&&onStatus('自動検出中…');
   await new Promise(r=>setTimeout(r,30));
   const out=lm.detect(canvas);
   if(!out.landmarks||!out.landmarks.length) return null;
-  const sum=(l,ids)=>ids.reduce((s,i)=>s+(l[i].visibility??0),0);
-  let best=out.landmarks[0], bs=-1;
-  out.landmarks.forEach(l=>{const s=sum(l,[7,8,11,12,23,24,25,26,27,28]); if(s>bs){bs=s;best=l;}});
+  let best=bestPerson(out);
   const g=(l,i)=>({x:l[i].x,y:l[i].y});
   if(isFront){
     const ids=[8,7,12,11,24,23,26,25,28,27];
     return {pts:ids.map(i=>g(best,i)),vis:ids.map(i=>best[i].visibility??0),facingRight:null,toe:null};
   }
+  // 側面：反転した画像でも検出して混ぜる
+  try{
+    const o2=lm.detect(flipCanvas(canvas));
+    if(o2.landmarks&&o2.landmarks.length) best=mixLandmarks(best,bestPerson(o2));
+  }catch(e){ console.error('flip detect',e); }
+  // 側面は左右の脚が重なるので、左右の同じ関節を自信の高さで混ぜる（耳は自信の高いほう）
+  const pair=(l,i,j,pw)=>{ const a=Math.pow(l[i].visibility??0,pw)+0.001, b=Math.pow(l[j].visibility??0,pw)+0.001;
+    return {x:(l[i].x*a+l[j].x*b)/(a+b), y:(l[i].y*a+l[j].y*b)/(a+b), v:Math.max(l[i].visibility??0,l[j].visibility??0)}; };
+  const ear=pair(best,7,8,6), sh=pair(best,11,12,3), hip=pair(best,23,24,3), kn=pair(best,25,26,3), an=pair(best,27,28,3);
+  const pts=[ear,sh,hip,kn,an].map(p=>({x:p.x,y:p.y})), vis=[ear,sh,hip,kn,an].map(p=>p.v);
   const L=[7,11,23,25,27], R=[8,12,24,26,28];
-  const useL=sum(best,L)>=sum(best,R), ids=useL?L:R;
-  const pts=ids.map(i=>g(best,i));
+  const sum=(l,ids)=>ids.reduce((s,i)=>s+(l[i].visibility??0),0);
+  const useL=sum(best,L)>=sum(best,R);
   const nose=best[0];
   const facingRight=(nose.visibility??0)>0.1 ? nose.x>pts[0].x : null;
   const toeI=useL?31:32;
   const toe=(best[toeI].visibility??0)>0.3 ? g(best,toeI) : null;
-  return {pts,vis:ids.map(i=>best[i].visibility??0),facingRight,toe};
+  return {pts,vis,facingRight,toe};
 }
 // 骨盤の点（前・後）を、腰のまわりに仮に置く
 function defaultPelvis(hip,facingRight){
