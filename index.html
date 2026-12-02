@@ -736,17 +736,18 @@ async function detectPose(canvas,isFront,onStatus){
   const nose=best[0];
   const facingRight=(nose.visibility??0)>0.1 ? nose.x>pts[0].x : null;
   const toeI=useL?31:32;
-  const toe=(best[toeI].visibility??0)>0.3 ? g(best,toeI) : null;
+  let toe=(best[toeI].visibility??0)>0.3 ? g(best,toeI) : null;
   // 足の形からの補正：だぼっとしたズボンで足首・ひざがずれやすいので、かかと・つま先と人体の比率から置き直す
   const asp=canvas.height/canvas.width; DET.asp=asp;
   const heel=best[useL?29:30];
-  if((heel.visibility??0)>0.3 && toe){
-    const lowY=Math.max(heel.y,toe.y), H0=(lowY-pts[0].y)/0.93, floorY=lowY+0.04*H0;
+  if((heel.visibility??0)>0.3){
+    const lowY=Math.max(heel.y,best[toeI].y), H0=(lowY-pts[0].y)/0.93, floorY=lowY+0.08*H0;
     const H=(floorY-pts[0].y)/0.93;
     if(H>0.2){
       DET.H=H;
       const dr=facingRight===false?-1:1;
-      const ax=heel.x+(toe.x-heel.x)*0.3+dr*0.015*H*asp, ay=floorY-0.04*H;
+      const ax=heel.x+dr*0.052*H*asp, ay=floorY-0.042*H;
+      toe={x:ax+dr*0.09*H*asp,y:floorY-0.012*H};   // つま先はランドマークが不安定なので、足首からの比率で置く
       pts[4]={x:ax,y:ay};
       // 院長の手動補正との比較で、腰の点は実際より高く・やや後ろに出るので補正
       pts[2]={x:pts[2].x+dr*0.008*H*asp,y:pts[2].y+0.035*H};
