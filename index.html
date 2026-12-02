@@ -745,10 +745,13 @@ async function detectPose(canvas,isFront,onStatus){
     const H=(floorY-pts[0].y)/0.93;
     if(H>0.2){
       DET.H=H;
-      const ax=heel.x+(toe.x-heel.x)*0.3, ay=floorY-0.04*H;
+      const dr=facingRight===false?-1:1;
+      const ax=heel.x+(toe.x-heel.x)*0.3+dr*0.015*H*asp, ay=floorY-0.04*H;
       pts[4]={x:ax,y:ay};
+      // 院長の手動補正との比較で、腰の点は実際より高く・やや後ろに出るので補正
+      pts[2]={x:pts[2].x+dr*0.008*H*asp,y:pts[2].y+0.035*H};
+      pts[3]={x:(pts[2].x+(ax-pts[2].x)*0.46+pts[3].x+dr*0.009*H*asp)/2,y:pts[2].y+(ay-pts[2].y)*0.46};
       if(facingRight!=null) pts[0]={x:pts[0].x-(facingRight?1:-1)*0.02*H*asp,y:pts[0].y}; // 耳の点は頬寄り(前)に出やすいので少し後ろへ
-      pts[3]={x:(pts[2].x+(ax-pts[2].x)*0.5+pts[3].x)/2,y:pts[2].y+(ay-pts[2].y)*0.5};
     }
   }
   return {pts,vis,facingRight,toe};
@@ -756,7 +759,7 @@ async function detectPose(canvas,isFront,onStatus){
 // 骨盤の点（前・後）を、腰のまわりに仮に置く
 function defaultPelvis(hip,facingRight){
   const d=facingRight?1:-1, H=DET.H||0.7, asp=DET.asp||1.3;
-  return [{x:hip.x+d*0.055*H*asp,y:hip.y-0.038*H},{x:hip.x-d*0.06*H*asp,y:hip.y-0.052*H}];
+  return [{x:hip.x+d*0.062*H*asp,y:hip.y-0.037*H},{x:hip.x-d*0.072*H*asp,y:hip.y-0.059*H}];
 }
 function defaultToe(ankle,facingRight){ return {x:ankle.x+(facingRight?1:-1)*0.09,y:ankle.y+0.01}; }
 
