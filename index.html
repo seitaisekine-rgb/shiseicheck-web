@@ -39,7 +39,7 @@ input[type=text],input[type=date]{min-height:46px;font-size:1.05rem;padding:0 12
 .note{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;color:var(--muted);font-size:.92rem}
 .msg{min-height:24px;font-weight:700;color:var(--teal)}
 .msg.err{color:var(--red)}
-canvas.ed{width:100%;height:auto;display:block;border-radius:12px;background:var(--canvasbg);touch-action:none}
+canvas.ed{width:100%;height:auto;display:block;border-radius:12px;background:var(--canvasbg);touch-action:pan-y}
 canvas.fit{width:100%;height:auto;display:block;border-radius:12px;background:var(--canvasbg)}
 .small{color:var(--muted);font-size:.85rem}
 .mlist{display:flex;flex-direction:column;gap:6px}
@@ -1038,11 +1038,15 @@ function redrawEditor(){
 function setupEditor(){
   const cv=$('ed'); if(!cv) return;
   const pos=e=>{const b=cv.getBoundingClientRect(); return {x:(e.clientX-b.left)/b.width, y:(e.clientY-b.top)/b.height, px:cv.width/b.width};};
+  const nearest=e=>{ const q=pos(e); let best=null,bd=1e9;
+    handles().forEach(hd=>{const d=Math.hypot((hd.p.x-q.x)*cv.width,(hd.p.y-q.y)*cv.height); if(d<bd){bd=d;best=hd;}});
+    return (best && bd<cv.width/12)?best:null; };
+  // 点の近くだけ指のスクロールを止め、それ以外は画像の上でも普通にスクロールできる
+  cv.addEventListener('touchstart',ev=>{ const t=ev.touches[0]; if(t && S.bm[S.view] && nearest(t)) ev.preventDefault(); },{passive:false});
   cv.onpointerdown=e=>{
     if(!S.bm[S.view]) return;
-    const q=pos(e); let best=null,bd=1e9;
-    handles().forEach(hd=>{const d=Math.hypot((hd.p.x-q.x)*cv.width,(hd.p.y-q.y)*cv.height); if(d<bd){bd=d;best=hd;}});
-    if(best && bd<cv.width/9){ DRAG={hd:best}; cv.setPointerCapture(e.pointerId); e.preventDefault(); }
+    const best=nearest(e);
+    if(best){ DRAG={hd:best}; cv.setPointerCapture(e.pointerId); e.preventDefault(); }
   };
   cv.onpointermove=e=>{
     if(!DRAG) return; const q=pos(e);
