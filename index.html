@@ -391,6 +391,11 @@ function pelvisTri(c,t,color,fill){
   c.beginPath();c.moveTo(t[0].x,t[0].y);c.lineTo(t[1].x,t[1].y);c.lineTo(t[2].x,t[2].y);c.closePath();
   c.globalAlpha=0.4;c.fillStyle=fill;c.fill();c.globalAlpha=1;c.strokeStyle=color;c.lineWidth=4;c.lineJoin='round';c.stroke();
 }
+// 正面の骨盤：三角形ではなく、左右の腰骨を結ぶ太めの線（両端に丸）で傾きを示す
+function pelvisBar(c,a,b,color){
+  c.strokeStyle=color;c.lineWidth=7;c.lineCap='round';c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();
+  c.fillStyle=color;[a,b].forEach(p=>{c.beginPath();c.arc(p.x,p.y,7,0,Math.PI*2);c.fill();});
+}
 function ankleWedge(sideArr,toe,W,H,nq){
   const px=sideArr.map(a=>P(a[0],a[1])), ankle=px[4];
   const topY=Math.min(...px.map(p=>p.y)), k=H*0.78/(ankle.y-topY), baseY=H*0.9;
@@ -583,7 +588,7 @@ function drawOverlayCanvas(cv, B, A, isFront, bg){
     drawBody(c,W,H,q,isFront,v.facingRight!==false,col.fill,0.5);
     if(isFront){
       const a=q[4],b=q[5],w=Math.hypot(b.x-a.x,b.y-a.y);
-      pelvisTri(c,[a,b,P((a.x+b.x)/2,(a.y+b.y)/2+w*0.42)],col.tri,col.fill);
+      pelvisBar(c,a,b,col.tri);
     } else {
       if(v.toe) drawWedge(c,ankleWedge(arr,[v.toe.x*v.width,v.toe.y*v.height],W,H,q),col.line);
       if(v.pelvis && v.pelvis.length===2) pelvisTri(c,normPelvis(arr,v.pelvis.map(p=>[p.x*v.width,p.y*v.height]),W,H),col.tri,col.fill);
@@ -614,7 +619,7 @@ function drawPhotoOverlay(cv, img, v, isFront, opt){
     // 骨盤の三角形
     if(isFront){
       const a=q[4],b=q[5],w=Math.hypot(b.x-a.x,b.y-a.y);
-      pelvisTri(c,[a,b,P((a.x+b.x)/2,(a.y+b.y)/2+w*0.42)],'#7340cc','#7340cc');
+      pelvisBar(c,a,b,'#7340cc');
     } else if(v.pelvis && v.pelvis.length===2){
       const as=P(v.pelvis[0].x*W,v.pelvis[0].y*H), ps=P(v.pelvis[1].x*W,v.pelvis[1].y*H), hip=q[2];
       const t=[as,ps,hip]; const gx=(t[0].x+t[1].x+t[2].x)/3, gy=(t[0].y+t[1].y+t[2].y)/3;
