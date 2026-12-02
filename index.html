@@ -1,0 +1,1396 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>姿勢チェック Web版</title>
+<style>
+:root{
+  --bg:#f4f6f8; --fg:#1b2430; --muted:#5b6776; --card:#ffffff; --line:#d9dfe6;
+  --teal:#0a8a9e; --green:#0d8c47; --orange:#e06100; --red:#d93840; --purple:#7340cc; --blue:#1f66e5;
+  --canvasbg:#f4f4f4; --btn:#e9eef3;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#12171d; --fg:#e8edf2; --muted:#9aa6b4; --card:#1b232c; --line:#2d3946; --canvasbg:#2a313a; --btn:#27323d; color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12171d; --fg:#e8edf2; --muted:#9aa6b4; --card:#1b232c; --line:#2d3946; --canvasbg:#2a313a; --btn:#27323d; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;margin:0;line-height:1.6;-webkit-text-size-adjust:100%;
+  padding:14px max(14px,env(safe-area-inset-right,0px)) 60px max(14px,env(safe-area-inset-left,0px))}
+#app{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1{font-size:1.45rem;margin:0}
+h2{font-size:1.15rem;margin:0 0 10px}
+h3{font-size:1.02rem;margin:0 0 6px}
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.top .sp{flex:1}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.grid2{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:820px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn{min-height:48px;padding:0 18px;font-size:1.02rem;font-weight:700;border-radius:12px;border:1.5px solid var(--line);background:var(--btn);color:var(--fg);cursor:pointer;font-family:inherit}
+.btn.p{background:var(--teal);border-color:var(--teal);color:#fff}
+.btn.g{background:var(--green);border-color:var(--green);color:#fff}
+.btn.d{background:transparent;color:var(--red);border-color:var(--red)}
+.btn.s{min-height:40px;padding:0 12px;font-size:.92rem}
+.btn:disabled{opacity:.45}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{min-height:46px;padding:0 20px;font-size:1.02rem;font-weight:700;border:0;background:var(--btn);color:var(--fg);font-family:inherit;cursor:pointer}
+.seg button.on{background:var(--teal);color:#fff}
+input[type=text],input[type=date]{min-height:46px;font-size:1.05rem;padding:0 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg);font-family:inherit;min-width:0}
+.note{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;color:var(--muted);font-size:.92rem}
+.msg{min-height:24px;font-weight:700;color:var(--teal)}
+.msg.err{color:var(--red)}
+canvas.ed{width:100%;height:auto;display:block;border-radius:12px;background:var(--canvasbg);touch-action:none}
+canvas.fit{width:100%;height:auto;display:block;border-radius:12px;background:var(--canvasbg)}
+.small{color:var(--muted);font-size:.85rem}
+.mlist{display:flex;flex-direction:column;gap:6px}
+.mrow{display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:12px;flex-wrap:wrap}
+.mrow .lab{flex:1;min-width:150px;font-size:1.02rem}
+.mrow .term{font-weight:800;font-size:.9rem;word-break:auto-phrase;overflow-wrap:anywhere;line-break:strict}
+.mrow .num{font-weight:700;font-variant-numeric:tabular-nums;font-size:1.05rem}
+.mrow .st{font-weight:700;font-size:.8rem;text-align:center;min-width:80px}
+.good{background:rgba(13,140,71,.12)}
+.bad{background:rgba(224,97,0,.12)}
+.same{background:rgba(136,136,136,.12)}
+.badge{display:inline-block;border-radius:999px;padding:2px 10px;font-size:.8rem;font-weight:800;color:#fff}
+.lv0{background:var(--green)}.lv1{background:#d9a000}.lv2{background:var(--red)}
+.cm{display:flex;flex-direction:column;gap:9px;font-size:1.05rem;word-break:auto-phrase;overflow-wrap:anywhere;line-break:strict}
+.hd{display:flex;align-items:center;gap:8px;color:#fff;border-radius:999px;padding:6px 18px;font-weight:800;align-self:flex-start}
+.item{font-weight:800;color:var(--red);margin-top:4px}
+.cardc{display:flex;gap:10px;align-items:flex-start;border-radius:14px;padding:9px}
+.cardc .ic{flex:none;width:34px;height:34px;border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800}
+.legend{display:flex;gap:16px;font-weight:700;margin-bottom:8px;flex-wrap:wrap}
+.dot{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:6px;vertical-align:-2px}
+.list{display:flex;flex-direction:column;gap:8px}
+.item-row{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);flex-wrap:wrap}
+.item-row .grow{flex:1;min-width:160px}
+.scorebox{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.scorenum{font-size:2.4rem;font-weight:800;line-height:1}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:50;overflow:auto;padding:20px}
+.modal .in{max-width:760px;margin:0 auto;background:var(--card);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.modal img{width:100%;border-radius:8px;border:1px solid var(--line)}
+.pages{position:fixed;left:-99999px;top:0}
+.page{width:1080px;background:#fff;color:#1b2430;font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;padding:30px 34px;line-height:1.6;display:flex;flex-direction:column;gap:18px}
+.page .band{background:linear-gradient(120deg,#0a8a9e,#2fb7a3);color:#fff;border-radius:18px;padding:18px 26px;font-size:34px;font-weight:800}
+.page .band small{display:block;font-size:22px;font-weight:600;opacity:.95}
+.page .cm{font-size:28px;gap:14px}
+.page .hd{font-size:28px;padding:8px 24px}
+.page .mrow{font-size:28px}
+.page .term{font-size:26px}
+.page .num{font-size:30px}
+.page .st{font-size:22px}
+.page .cardc .ic{width:46px;height:46px;font-size:24px}
+.page .legend{font-size:28px}
+.page .two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.page .two canvas{width:100%;height:auto;border-radius:14px}
+.page .cap{font-size:26px;font-weight:800;text-align:center;margin-bottom:6px}
+.page .scorebox{font-size:28px}
+.page .scorenum{font-size:64px}
+.page .item{font-size:30px}
+.page .small{font-size:22px;color:#5b6776}
+.page .mrow.good{background:#e3f4ea}.page .mrow.bad{background:#fdebdc}.page .mrow.same{background:#eeeeee}
+.page .good .term,.page .good .num{color:#0d8c47}.page .bad .term,.page .bad .num{color:#e06100}
+.plansheet{width:1560px;height:1084px;background:#fff;padding:56px 72px;box-sizing:border-box;display:flex;flex-direction:column;gap:24px;color:#2e3035;
+  font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;line-height:1.5;text-align:left}
+.plansheet .min{font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif}
+.plansheet .ph-head{display:flex;align-items:flex-end;padding-bottom:14px;border-bottom:1px solid #c9a24a}
+.plansheet .ph-title{flex:1}
+.plansheet .ph-clinic{font-size:24px;letter-spacing:1px;color:#a07e2e}
+.plansheet .ph-main{font-size:40px;line-height:1.3}
+.plansheet .ph-fields{width:560px;display:flex;flex-direction:column;gap:6px}
+.plansheet .ph-f{display:flex;align-items:flex-end;gap:12px;font-size:24px}
+.plansheet .ph-f .l{width:112px}
+.plansheet .ph-f .v{flex:1;min-height:52px;display:flex;align-items:flex-end;border-bottom:1px solid #c9a24a}
+.plansheet .card{background:#f4f5f7;border:0;border-radius:4px;padding:28px 32px}
+.plansheet .h2{font-size:28px;margin-bottom:6px}
+.plansheet .items{display:flex;gap:32px}
+.plansheet .it{flex:1;display:flex;align-items:flex-end;gap:12px;font-size:24px}
+.plansheet .it .n{width:20px;color:#a07e2e;font-size:28px;font-family:Georgia,"Times New Roman",serif}
+.plansheet .it .v{flex:1;min-height:52px;display:flex;align-items:flex-end;border-bottom:1px solid #c9a24a;line-height:1.4}
+.plansheet .path{flex:1;display:flex;flex-direction:column}
+.plansheet .path .hrow{display:flex;justify-content:space-between;align-items:baseline}
+.plansheet .path .note2{font-size:24px;color:#5d6068}
+.plansheet .lead{font-size:24px;line-height:1.7;margin-top:8px}
+.plansheet .sp{flex:1}
+.plansheet .tl{width:1352px}
+.plansheet .cols{display:flex;gap:6px;align-items:flex-start}
+.plansheet .col{display:flex;flex-direction:column}
+.plansheet .dots{height:60px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;padding-bottom:6px;border-bottom:1px solid #d5d8de;box-sizing:border-box}
+.plansheet .clab{font-size:24px;color:#5d6068;text-align:center;white-space:nowrap;padding-top:2px}
+.plansheet .dot1{width:18px;height:18px;border-radius:50%;background:#fff;border:2px solid #a07e2e;box-sizing:border-box}
+.plansheet .dot2{width:22px;height:22px;border-radius:50%;background:#c9a24a}
+.plansheet .dot3{width:18px;height:18px;border-radius:50%;background:#fff;border:2px dashed #c9a24a;box-sizing:border-box}
+.plansheet .phases{display:flex;gap:6px;margin-top:8px}
+.plansheet .phase{padding-top:8px;font-size:24px;white-space:nowrap;border-top:2px solid #c9a24a}
+.plansheet .phase.dashed{border-top-style:dashed}
+.plansheet .phase .st{color:#a07e2e;font-family:Georgia,"Times New Roman",serif}
+.plansheet .cards{display:flex;gap:14px;align-items:stretch}
+.plansheet .pc{flex:1;background:#fff;padding:14px 18px;border-top:2px solid #c9a24a}
+.plansheet .pc.maint{border-top-style:dashed}
+.plansheet .pc .t{font-size:28px;color:#a07e2e}
+.plansheet .pc .b{font-size:24px;color:#4a4d54;line-height:1.7;margin-top:4px}
+.plansheet .foot{font-size:24px;color:#5d6068}
+.planprev{width:100%;aspect-ratio:1560/1084;overflow:hidden;border:1px solid var(--line);position:relative;background:#fff}
+.planprev .plansheet{transform-origin:top left;position:absolute;left:0;top:0}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="pages" id="pages"></div>
+<input type="file" id="fileCam" accept="image/*" capture="environment" hidden>
+<input type="file" id="fileLib" accept="image/*" hidden>
+<input type="file" id="fileImport" accept="application/json,.json" hidden>
+<script src="lib/html2canvas.min.js"></script>
+<script>
+const ADVICE={"headTilt": {"t": "頭が左右どちらかに傾いています", "why": "頭が傾くと、首の左右で筋肉の使われ方に差が出て、片側の首まわりに緊張がたまりやすくなります。", "today": ["枕の高さを見直す（仰向け・横向きで首が傾かない高さが目安）", "画面や書類を体の正面に置き、頭を傾けて見る時間を減らす"], "care": ["首の横のばし：座って片手で頭を軽く支え、気持ちよく伸びるところで20秒。左右各2回（痛みが出る手前で止める）"], "clinic": "背中や骨盤など土台になる部分も含めて、首の傾きの背景を確かめていきます。"}, "shTilt": {"t": "肩の高さに左右差があります", "why": "片側の肩が下がると、首から肩にかけて負担が偏りやすくなります。荷物の持ち方、頬杖、座り方のクセが影響しやすい部分です。", "today": ["バッグは左右交互に持つ（リュックなら両肩にかける）", "頬杖や足組みの回数に気づく（やめようとせず、まずは気づくだけでOK）"], "care": ["肩甲骨ごと大きく回す：両肩を前から後ろへ大きく10回。1日2〜3回", "肩を耳に近づけて、ストンと落とす：5回"], "clinic": "肩だけでなく、背中や骨盤の高さとの関係も見ながら、首から肩まわりの緊張にアプローチします。"}, "hipTilt": {"t": "骨盤の高さに左右差があります", "why": "骨盤は上半身を支える土台です。傾くと背骨や首でバランスを取ることになり、肩や首の負担につながることがあります。", "today": ["立つときは、左右の足に体重を均等にのせる", "足を組むなら左右交互に（組む側が決まっていないか確認）"], "care": ["お尻のストレッチ：仰向けで片ひざを胸に引き寄せて20秒。左右各2回", "椅子に座り、骨盤を立てて座骨で座る練習を1日数回"], "clinic": "骨盤まわりの緊張や体の使い方のクセを確かめ、土台から整えていきます。"}, "knTilt": {"t": "ひざの高さに左右差があります", "why": "ひざの高さの差は、骨盤や足元の体重のかけ方とつながっていることが多く、上半身のバランスにも影響します。", "today": ["片足に体重をのせて立つクセがないか意識する", "靴底の減り方に左右差がないか見てみる"], "care": ["足首まわし：座って左右各10回", "ふくらはぎのストレッチ：壁に手をつき、後ろ足のかかとを床につけて20秒。左右各2回"], "clinic": "足元から骨盤、背中までの流れを見ながら、負担の偏りを確かめます。"}, "headSway": {"t": "頭の位置が左右どちらかに寄っています", "why": "頭が体の中心から外れると、首の片側で頭を支える形になり、緊張が偏りやすくなります。", "today": ["パソコン・書類・テレビを体の正面に置く", "座っているとき、頭が横に流れていないか1日数回確認する"], "care": ["壁立ち：かかと・お尻・背中・後頭部を壁につけて1分。頭が中心に戻る感覚を覚える"], "clinic": "首から背中にかけての左右差を確かめ、頭が中心に戻りやすい状態を目指します。"}, "shSway": {"t": "上半身（肩）が左右どちらかに寄っています", "why": "上半身が片側に流れると、体重も片足に寄りやすくなり、腰や首で補うことになります。", "today": ["立つときに、足裏の真ん中で体を支える意識を持つ", "荷物を持つ側を日替わりにする"], "care": ["体側のばし：両手を組んで上に伸ばし、左右にゆっくり倒して各15秒"], "clinic": "背中と骨盤の左右差を確かめながら、上半身の中心を整えていきます。"}, "hipSway": {"t": "腰が左右どちらかに流れています", "why": "腰が横に流れるのは片足重心のクセで出やすく、反対側の腰や背中に負担が集まりやすくなります。", "today": ["立ち話や電車待ちで、片足に寄りかかっていないか確認する", "両足を腰幅に開いて立つ"], "care": ["その場足踏み：体が左右に揺れないよう、30秒ゆっくり行う"], "clinic": "足元から骨盤までの体重のかけ方を確かめ、立ち方のコツをお伝えします。"}, "headFwd": {"t": "頭の位置が前に出ています", "why": "頭は成人で約5kgと意外に重く、前に出るほど首の後ろの筋肉が支え続けることになります。首まわりの緊張がたまりやすく、頭痛やこりに関わることがあると考えています。", "today": ["画面（スマホ・パソコン）を目の高さに近づける", "5〜10分に1回、耳が肩の真上にくる位置に頭を戻す"], "care": ["あご引き運動：壁に背中をつけて立ち、あごを軽く引いて後頭部を壁に近づけ、5秒キープ。1日3〜5回"], "clinic": "首の後ろから背中、骨盤まで、頭を前に出している緊張の背景を一緒に確かめます。"}, "headAngle": {"t": "耳が肩より前に出ています", "why": "耳が肩の真上にあると、首への負担は小さくなります。前に出るほど、首から肩の筋肉が頭を支え続けることになります。", "today": ["座るとき、耳が肩の真上にくる位置を意識して、5〜10分に1回戻す", "スマホは目の高さまで持ち上げて見る"], "care": ["壁に背中をつけて立ち、頭のてっぺんが上に引っ張られるイメージで背すじを伸ばす。30秒×3回", "おでこに手を当て、頭と手で5秒ほど軽く押し合う：前後左右で各3回（痛みが出る強さは避ける）"], "clinic": "首の姿勢を支える筋肉の状態を確かめ、日常で保ちやすい姿勢のコツをお伝えします。"}, "shFwd": {"t": "肩が前に入っています", "why": "肩が前に入ると、胸が縮んで背中が丸まり、頭も前に出やすくなります。", "today": ["作業の合間に、両肘を後ろに引いて胸を開く", "キーボードやマウスは、肘が体の近くにくる位置に置く"], "care": ["胸のストレッチ：壁に手をついて体を反対側にひねり、胸を伸ばして20秒。左右各2回", "肩甲骨寄せ：両肘を後ろに引いて肩甲骨を寄せ、5秒キープ×5回"], "clinic": "胸まわりと背中の緊張を確かめ、肩が自然な位置に戻りやすい状態を目指します。"}, "hipFwd": {"t": "腰（骨盤）の位置が前後に偏っています", "why": "骨盤が前や後ろに偏ると、腰の反りや丸まりが強くなり、背中や首で補う形になりやすくなります。", "today": ["立つときは、おなかを軽く引き込み、骨盤を立てる意識を持つ", "座面に深く座り、腰を丸めすぎない"], "care": ["骨盤ゆらし：椅子に座り、骨盤を前後にゆっくり傾ける動きを10回", "太ももの前のばし：立ってかかとをお尻に近づけ、20秒。左右各2回"], "clinic": "背中や骨盤など土台になる部分の緊張を確かめ、立ち方・座り方のコツをお伝えします。"}, "pelvisTilt": {"t": "骨盤が前や後ろに傾いています", "why": "骨盤が前に倒れると腰が反り、後ろに倒れると背中が丸まりやすくなります。どちらも腰や背中の負担につながります。", "today": ["立つときは、おへそを軽く引き込み、骨盤を立てる意識を持つ", "座るときは、お尻の座骨で座り、腰を丸めすぎない・反らせすぎない"], "care": ["骨盤ゆらし：椅子に座り、骨盤を前後にゆっくり傾ける動きを10回", "前傾ぎみ：太ももの前のばし（20秒×左右2回）／後傾ぎみ：太もも裏のばし（20秒×左右2回）"], "clinic": "骨盤まわりと股関節の緊張を確かめ、骨盤が中間の位置に戻りやすい状態を目指します。"}, "ankleJoint": {"t": "足首の角度（足の甲とすね）に偏りがあります", "why": "足首が曲がりにくい・伸びにくいと、体重のかかり方が変わり、ひざ・骨盤・腰に負担が移りやすくなります。", "today": ["立つとき、かかと・親指の付け根・小指の付け根の3点で体重を受ける", "足首を回したり、つま先を上げ下げしたりして、動きを確かめる"], "care": ["足首まわし：座って左右各10回", "ふくらはぎのストレッチ：壁に手をつき、後ろ足のかかとを床につけて20秒。左右各2回"], "clinic": "足首の動きとふくらはぎの硬さを確かめ、足元から骨盤・背中までの流れを整えます。"}, "shinAngle": {"t": "足首（すね）の角度に偏りがあります", "why": "すねが前や後ろに傾くと、体重がつま先やかかとに偏り、ひざ・骨盤・腰の使われ方が変わります。", "today": ["立つとき、かかと・親指の付け根・小指の付け根の3点で体重を受ける", "靴底の減り方に偏りがないか見てみる"], "care": ["足首まわし：座って左右各10回", "ふくらはぎのストレッチ：壁に手をつき、後ろ足のかかとを床につけて20秒。左右各2回"], "clinic": "足首の硬さと体重のかけ方を確かめ、足元から骨盤・背中までの流れを整えます。"}, "knFwd": {"t": "ひざの位置が前後に偏っています", "why": "ひざが突っ張る、または曲がりすぎると、体重のかかる位置が変わり、骨盤や腰の負担につながります。", "today": ["立つときにひざを伸ばしきらず、少しゆるめる", "かかと・親指の付け根・小指の付け根の3点で体重を受ける意識を持つ"], "care": ["ふくらはぎと太もも裏のストレッチ：各20秒×2回"], "clinic": "足元から骨盤までの体重のかかり方を確かめます。"}};
+// ===== 測定値・採点・言い方（Logic.swift の移植） =====
+const DEF = {
+  front: [
+    ['右耳','耳の穴あたり（画面の左側）'],['左耳','耳の穴あたり（画面の右側）'],
+    ['右肩','肩の先端（画面の左側）'],['左肩','肩の先端（画面の右側）'],
+    ['右腰骨','腰骨の出っ張り（画面の左側）'],['左腰骨','腰骨の出っ張り（画面の右側）'],
+    ['右ひざ','ひざのお皿の中心（画面の左側）'],['左ひざ','ひざのお皿の中心（画面の右側）'],
+    ['右足首','くるぶし（画面の左側）'],['左足首','くるぶし（画面の右側）']
+  ],
+  side: [
+    ['耳','耳の穴あたり'],['肩','肩の先端'],['腰','太ももの付け根の外側'],['ひざ','ひざの外側の中心'],['足首','外くるぶし']
+  ]
+};
+const M = (id,isFront,label,unit,kind,part)=>({id,isFront,label,unit,kind,part});
+const ALL_METRICS = [
+  M('headTilt',true,'頭の傾き（両耳の高さの差）','°','tilt','頭'),
+  M('shTilt',true,'肩の高さの差','°','tilt','肩'),
+  M('hipTilt',true,'骨盤の傾き','°','tilt','骨盤'),
+  M('knTilt',true,'ひざの高さの差','°','tilt','ひざ'),
+  M('headSway',true,'頭の左右のズレ','%','sway','頭'),
+  M('shSway',true,'肩の左右のズレ','%','sway','肩'),
+  M('hipSway',true,'腰の左右のズレ','%','sway','腰'),
+  M('headFwd',false,'頭の前方位置','%','fwdHead','頭'),
+  M('headAngle',false,'耳と肩の前傾角','°','angle','頭'),
+  M('shFwd',false,'肩の前方位置','%','fwdSh','肩'),
+  M('hipFwd',false,'腰の前方位置','%','fwdHip','腰'),
+  M('knFwd',false,'ひざの前方位置','%','fwdKn','ひざ'),
+  M('shinAngle',false,'足首（すねの傾き）','°','shin','足首'),
+  M('ankleJoint',false,'足首の角度（足の甲とすね・目安90°）','°','ankle','足首'),
+  M('pelvisTilt',false,'骨盤の前傾・後傾（目安からのズレ）','°','pelvis','骨盤')
+];
+const METRIC_BY_ID = Object.fromEntries(ALL_METRICS.map(m=>[m.id,m]));
+const PELVIS_NEUTRAL = 7.0;
+const STRICTNESS = 0.7;
+function threshold(kind){
+  const t = {tilt:[1.5,3.5],sway:[1.5,3.5],fwdHead:[4,8],angle:[10,18],fwdSh:[3,6.5],fwdHip:[2.5,5.5],fwdKn:[2.5,5.5],shin:[3,6],ankle:[4,8],pelvis:[4,8]}[kind]||[2,4];
+  return [t[0]*STRICTNESS, t[1]*STRICTNESS];
+}
+const epsilon = unit => unit==='°' ? 0.5 : 0.7;
+const RAD = 180/Math.PI;
+
+function computeMetrics(isFront, pts, W, H, facingRight, pelvis, toe){
+  const o = {};
+  const p = pts.map(q=>({x:q.x*W,y:q.y*H}));
+  const mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
+  const tilt=(r,l)=>Math.atan2(r.y-l.y, Math.max(1,Math.abs(l.x-r.x)))*RAD;
+  if(isFront){
+    if(p.length<10) return o;
+    const em=mid(p[0],p[1]), sm=mid(p[2],p[3]), hm=mid(p[4],p[5]), am=mid(p[8],p[9]);
+    const h=Math.max(1,Math.abs(am.y-em.y));
+    o.headTilt=tilt(p[0],p[1]); o.shTilt=tilt(p[2],p[3]); o.hipTilt=tilt(p[4],p[5]); o.knTilt=tilt(p[6],p[7]);
+    o.headSway=(em.x-am.x)/h*100; o.shSway=(sm.x-am.x)/h*100; o.hipSway=(hm.x-am.x)/h*100;
+  } else {
+    if(p.length<5) return o;
+    const d=facingRight?1:-1;
+    const h=Math.max(1,Math.abs(p[4].y-p[0].y));
+    o.headFwd=d*(p[0].x-p[4].x)/h*100;
+    o.shFwd=d*(p[1].x-p[4].x)/h*100;
+    o.hipFwd=d*(p[2].x-p[4].x)/h*100;
+    o.knFwd=d*(p[3].x-p[4].x)/h*100;
+    o.headAngle=Math.atan2(d*(p[0].x-p[1].x), Math.max(1,p[1].y-p[0].y))*RAD;
+    o.shinAngle=Math.atan2(d*(p[3].x-p[4].x), Math.max(1,p[4].y-p[3].y))*RAD;
+    if(toe){
+      const tx=d*(toe.x*W-p[4].x), ty=toe.y*H-p[4].y;
+      const kx=d*(p[3].x-p[4].x), ky=p[3].y-p[4].y;
+      let diff=Math.abs(Math.atan2(ty,tx)-Math.atan2(ky,kx))*RAD;
+      if(diff>180) diff=360-diff;
+      o.ankleJoint=diff-90;
+    }
+    if(pelvis && pelvis.length===2){
+      const as={x:pelvis[0].x*W,y:pelvis[0].y*H}, ps={x:pelvis[1].x*W,y:pelvis[1].y*H};
+      o.pelvisTilt=Math.atan2(as.y-ps.y, Math.max(1,d*(as.x-ps.x)))*RAD - PELVIS_NEUTRAL;
+    }
+  }
+  return o;
+}
+function levelOf(m,v){ const t=threshold(m.kind), a=Math.abs(v); return a<t[0]?0:(a<t[1]?1:2); }
+function metricScore(m,v){
+  const [a,b]=threshold(m.kind), x=Math.abs(v);
+  if(x<=a) return 100-15*(x/a);
+  if(x<=b) return 85-20*(x-a)/(b-a);
+  if(x<=2*b) return 65-40*(x-b)/b;
+  return Math.max(10,25-15*(x-2*b)/b);
+}
+function scoreOf(vals){
+  const avg=isFront=>{
+    const xs=ALL_METRICS.filter(m=>m.isFront===isFront && vals[m.id]!=null).map(m=>metricScore(m,vals[m.id]));
+    return xs.length? xs.reduce((a,b)=>a+b,0)/xs.length : null;
+  };
+  const f=avg(true), s=avg(false), parts=[f,s].filter(x=>x!=null);
+  return {front:f!=null?Math.round(f):null, side:s!=null?Math.round(s):null, total:parts.length?Math.round(parts.reduce((a,b)=>a+b,0)/parts.length):null};
+}
+const scoreLevel = n => n>=85?0:(n>=65?1:2);
+const scoreLevelText = n => ['バランスは良好です','軽い偏りがあります','確認したい偏りがあります'][scoreLevel(n)];
+const fmtAbs = (v,m) => Math.abs(v).toFixed(1)+m.unit;
+
+function termFor(m,v){
+  const lv=levelOf(m,v); if(lv===0) return null;
+  let t='';
+  switch(m.kind){
+    case 'fwdHead': case 'angle': t=v>0?'ストレートネック':'頭が後ろに引けている'; break;
+    case 'fwdSh': t=v>0?'巻き肩':'肩が後ろに引けている（胸を張りすぎ）'; break;
+    case 'fwdHip': t=v>0?'骨盤が前に出ている（スウェイバック）':'骨盤が後ろに引けている'; break;
+    case 'fwdKn': t=v>0?'ひざが前に出ている':'ひざの反り（反張ぎみ）'; break;
+    case 'shin': t=v>0?'前荷重':'かかと荷重'; break;
+    case 'ankle': t=v<0?'前荷重':'かかと荷重'; break;
+    case 'pelvis': t=v>0?'反り腰（骨盤の前傾）':'ストレート腰（骨盤の後傾）'; break;
+    case 'tilt': {
+      const side=v>0?'右':'左';
+      if(m.part==='頭') t=`頭が${side}に傾いている（頭部の側屈）`;
+      else if(m.part==='肩') t=`${side}肩下がり`;
+      else if(m.part==='骨盤') t=`骨盤が${side}下がり（骨盤の左右の傾き）`;
+      else if(m.part==='ひざ') t=`${side}ひざが低い（ひざの高さの左右差）`;
+      else return null;
+      break; }
+    case 'sway': {
+      const side=v>0?'左':'右';
+      if(m.part==='頭') t=`頭が${side}に偏っている（頭部の側方偏位）`;
+      else if(m.part==='肩') t=`上半身が${side}に流れている（肩の側方偏位）`;
+      else if(m.part==='腰') t=`骨盤が${side}にスライド（骨盤の側方偏位）`;
+      else return null;
+      break; }
+    default: return null;
+  }
+  return lv===1 ? t+'ぎみ' : t;
+}
+function termChange(r){
+  const b=termFor(r.m,r.b), a=termFor(r.m,r.a);
+  if(b==null && a==null) return '良好';
+  if(b===a) return a;
+  return (b||'良好')+' → '+(a||'良好');
+}
+function phrase(m,v){
+  const a=fmtAbs(v,m), tt=termFor(m,v), t=tt?tt+'：':'';
+  switch(m.kind){
+    case 'tilt': return `${t}${m.part}は${v>0?'右':'左'}側が下がっています（${a}）`;
+    case 'sway': return `${t}${m.part}が足元の中心より${v>0?'左':'右'}に寄っています（${a}）`;
+    case 'angle': return `${t}耳が肩より${v>0?'前':'後ろ'}にあります（約${a}）`;
+    case 'shin': return `${t}すねが${v>0?'前':'後ろ'}に傾いています（${a}）`;
+    case 'ankle': { const deg=(90+v).toFixed(0); return t+(v<0?`足首の角度は約${deg}°（背屈ぎみ・すねが前に倒れています）`:`足首の角度は約${deg}°（底屈ぎみ・つま先が伸びています）`); }
+    case 'pelvis': return t+(v>0?`骨盤が前に傾いています（前傾・目安より${a}）`:`骨盤が後ろに傾いています（後傾・目安より${a}）`);
+    default: return `${t}${m.part}が足首の真上より${v>0?'前':'後ろ'}にあります（${a}）`;
+  }
+}
+
+// ----- ビフォーアフター -----
+function compareRows(bv,av){
+  const rows=[];
+  for(const m of ALL_METRICS){
+    const b=bv[m.id], a=av[m.id]; if(b==null||a==null) continue;
+    const d=Math.abs(a)-Math.abs(b), e=epsilon(m.unit);
+    const status=d<=-e?'improve':(d>=e?'worse':'same');
+    rows.push({m,b,a,lb:levelOf(m,b),la:levelOf(m,a),status,gain:(Math.abs(b)-Math.abs(a))/threshold(m.kind)[1]});
+  }
+  return rows;
+}
+const STATUS_TEXT={improve:'よくなった',same:'変わらない',worse:'悪くなった'};
+const moodFor = s => s==='improve'?1:(s==='worse'?-1:0);
+function deltaText(r){
+  const d=Math.abs(r.a)-Math.abs(r.b);
+  if(Math.abs(d)<0.05) return '±0'+r.m.unit;
+  return (d>0?'+':'−')+Math.abs(d).toFixed(1)+r.m.unit;
+}
+function meaningFor(r){
+  const id=r.m.id, ta=termFor(r.m,r.a);
+  if(r.status==='same') return '';
+  if(r.status==='improve'){
+    let t='負担が減って、体を使いやすい状態に近づいています。';
+    const T={headTilt:'首の左右の負担が、そろってきました。',shTilt:'肩と首の力みが、左右そろってきました。',hipTilt:'体重が左右均等にのりやすくなりました。',knTilt:'足元の体重のかけ方の左右差が、減りました。',
+      headSway:'体の中心に戻り、左右の負担が偏りにくくなりました。',shSway:'体の中心に戻り、左右の負担が偏りにくくなりました。',hipSway:'体の中心に戻り、左右の負担が偏りにくくなりました。',
+      headFwd:'首の後ろで頭を支える負担が減って、首や肩が楽になりやすい状態です。',headAngle:'首の後ろで頭を支える負担が減って、首や肩が楽になりやすい状態です。',
+      shFwd:'胸が開いて、背中が丸まりにくくなりました。',hipFwd:'腰や太もも前の力みが、減りやすい状態です。',knFwd:'ひざへの負担が、減りやすい状態です。',
+      shinAngle:'体重が足の真ん中にのりやすくなりました。',ankleJoint:'体重が足の真ん中にのりやすくなりました。',pelvisTilt:'腰への負担が、減りやすい状態です。'};
+    return 'つまり：'+(T[id]||t);
+  }
+  let t='体のバランスが少し偏っています。';
+  const W={headTilt:'首の片側に負担がかかりやすくなっています。',shTilt:'片方の肩と首に、力が入りやすい状態です。',hipTilt:'体重が片足に偏りやすく、腰や背中でバランスを取っている状態です。',knTilt:'足元から骨盤にかけて、体重のかけ方に左右差が出ています。',
+    headSway:'体の中心から横にずれて、片側の筋肉に負担が偏りやすい状態です。',shSway:'体の中心から横にずれて、片側の筋肉に負担が偏りやすい状態です。',hipSway:'体の中心から横にずれて、片側の筋肉に負担が偏りやすい状態です。',
+    headFwd:'頭の重さを首の後ろで支えるため、首や肩がこりやすい状態です。',headAngle:'頭の重さを首の後ろで支えるため、首や肩がこりやすい状態です。',
+    shFwd:'胸が縮んで、背中が丸まりやすい状態です。',hipFwd:'骨盤が前にずれて、腰や太ももの前に力が入りやすい状態です。',knFwd:'ひざに負担がかかりやすい状態です。',
+    shinAngle: r.a>0?'つま先側に体重がのり、ふくらはぎやひざに力が入りやすい状態です。':'かかと側に体重がのり、ひざや腰で支える形になりやすい状態です。',
+    ankleJoint: r.a<0?'つま先側に体重がのり、ふくらはぎやひざに力が入りやすい状態です。':'かかと側に体重がのり、ひざや腰で支える形になりやすい状態です。',
+    pelvisTilt: r.a>0?'腰が反りやすく、腰まわりの筋肉が張りやすい状態です。':'腰が丸まりやすく、背中や首に負担が移りやすい状態です。'};
+  return 'つまり：'+(ta==null?'まだ基準の範囲内ですが、':'')+(W[id]||t);
+}
+
+// 比較レポート（表示用の構造データ）
+function compareReport(rows,name){
+  const imp=rows.filter(r=>r.status==='improve').sort((x,y)=>y.gain-x.gain);
+  const wor=rows.filter(r=>r.status==='worse').sort((x,y)=>x.gain-y.gain);
+  const same=rows.filter(r=>r.status==='same');
+  const rem=rows.filter(r=>r.la>0).sort((x,y)=> x.la!==y.la ? y.la-x.la : Math.abs(y.a)/threshold(y.m.kind)[1]-Math.abs(x.a)/threshold(x.m.kind)[1]);
+  const lab=r=>{const tc=termChange(r); return (tc && tc!=='良好') ? `${r.m.label}（${tc}）` : r.m.label;};
+  const vals=r=>`${fmtAbs(r.b,r.m)} → ${fmtAbs(r.a,r.m)}`;
+  const rep={greet:(name?name+'さん、':'')+'おつかれさまでした。施術の前と後で体がどう変わったか、そしていまの体に合うアドバイスを、まとめました。',
+    changes:[],noChange:imp.length===0&&wor.length===0,worseNote:wor.length>0,restCount:(same.length&&(imp.length||wor.length))?same.length:0,
+    now:{good:rem.length===0,oneLine:'',lines:[],more:0},advices:[]};
+  for(const r of imp.slice(0,4)) rep.changes.push({mood:1,label:lab(r),vals:vals(r),status:'よくなりました',meaning:meaningFor(r)});
+  for(const r of wor.slice(0,3)) rep.changes.push({mood:-1,label:lab(r),vals:vals(r),status:'悪くなっています',meaning:meaningFor(r)});
+  if(rem.length){
+    const names=[]; for(const r of rem){const t=termFor(r.m,r.a); if(t&&!names.includes(t)) names.push(t);}
+    if(names.length) rep.now.oneLine=names.slice(0,4).join('、')+'の傾向があります。';
+    rep.now.lines=rem.slice(0,3).map(r=>phrase(r.m,r.a));
+    rep.now.more=Math.max(0,rem.length-3);
+    for(const r of rem.slice(0,3)){
+      const a=ADVICE[r.m.id]; if(!a) continue;
+      rep.advices.push({t:a.t,why:(a.why.split('。')[0]||'')+'。',today:a.today[0]||'',care:a.care[0]||''});
+    }
+  }
+  return rep;
+}
+function recordValues(rec){
+  let o={};
+  if(rec.front && rec.front.pts.length===DEF.front.length) Object.assign(o,computeMetrics(true,rec.front.pts,rec.front.width,rec.front.height,rec.facingRight));
+  if(rec.side && rec.side.pts.length===DEF.side.length) Object.assign(o,computeMetrics(false,rec.side.pts,rec.side.width,rec.side.height,rec.facingRight,rec.side.pelvis,rec.side.toe));
+  return o;
+}
+const pad2=n=>String(n).padStart(2,'0');
+const dateStr=d=>{d=new Date(d);return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;};
+const dateTimeStr=d=>{d=new Date(d);return `${dateStr(d)} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;};
+const customerKey=(name,birth)=>birth?name+'_'+birth:name;
+const SAFETY='※写真から測った参考値で、診断ではありません。痛みやしびれが強いとき、いつもと違う頭痛があるときは、先に医療機関を受診してください。';
+
+// ===== 描画（シルエット・表情・ピクトグラム） =====
+const P=(x,y)=>({x,y});
+const mid=(a,b)=>P((a.x+b.x)/2,(a.y+b.y)/2);
+
+// 足首を下の中央にそろえ、頭〜足首の長さをそろえる
+function norm(arr,isFront,W,H){
+  const px=arr.map(a=>P(a[0],a[1]));
+  const ankle=isFront?mid(px[8],px[9]):px[4];
+  const topY=Math.min(...px.map(p=>p.y));
+  const span=ankle.y-topY;
+  const k=H*0.78/span, baseY=H*0.9;
+  return px.map(p=>P(W/2+(p.x-ankle.x)*k, baseY-(ankle.y-p.y)*k));
+}
+
+function normPelvis(sideArr,pelv,W,H){
+  const px=sideArr.map(a=>P(a[0],a[1])), ankle=px[4];
+  const topY=Math.min(...px.map(p=>p.y)), k=H*0.78/(ankle.y-topY), baseY=H*0.9;
+  const f=q=>P(W/2+(q.x-ankle.x)*k, baseY-(ankle.y-q.y)*k);
+  const t=[f(P(pelv[0][0],pelv[0][1])),f(P(pelv[1][0],pelv[1][1])),f(px[2])];
+  const gx=(t[0].x+t[1].x+t[2].x)/3, gy=(t[0].y+t[1].y+t[2].y)/3;
+  return t.map(q=>P(gx+(q.x-gx)*1.4,gy+(q.y-gy)*1.4));
+}
+function pelvisTri(c,t,color,fill){
+  c.beginPath();c.moveTo(t[0].x,t[0].y);c.lineTo(t[1].x,t[1].y);c.lineTo(t[2].x,t[2].y);c.closePath();
+  c.globalAlpha=0.4;c.fillStyle=fill;c.fill();c.globalAlpha=1;c.strokeStyle=color;c.lineWidth=4;c.lineJoin='round';c.stroke();
+}
+function ankleWedge(sideArr,toe,W,H,nq){
+  const px=sideArr.map(a=>P(a[0],a[1])), ankle=px[4];
+  const topY=Math.min(...px.map(p=>p.y)), k=H*0.78/(ankle.y-topY), baseY=H*0.9;
+  const tp=P(W/2+(toe[0]-ankle.x)*k, baseY-(ankle.y-toe[1])*k);
+  const an=nq[4], kn=nq[3];
+  return [an,P(an.x+(kn.x-an.x)*0.3,an.y+(kn.y-an.y)*0.3),P(an.x+(tp.x-an.x)*0.5,an.y+(tp.y-an.y)*0.5),tp];
+}
+function drawWedge(c,w,color){
+  c.strokeStyle=color;c.lineWidth=5;c.lineCap='round';c.beginPath();c.moveTo(w[0].x,w[0].y);c.lineTo(w[3].x,w[3].y);c.stroke();
+}
+function limb(c,a,b,wa,wb){
+  const dx=b.x-a.x, dy=b.y-a.y, len=Math.max(Math.hypot(dx,dy),0.001);
+  const nx=-dy/len, ny=dx/len;
+  c.beginPath();
+  c.moveTo(a.x+nx*wa/2,a.y+ny*wa/2);
+  c.lineTo(b.x+nx*wb/2,b.y+ny*wb/2);
+  c.lineTo(b.x-nx*wb/2,b.y-ny*wb/2);
+  c.lineTo(a.x-nx*wa/2,a.y-ny*wa/2);
+  c.closePath(); c.fill();
+  c.beginPath(); c.arc(a.x,a.y,wa/2,0,7); c.fill();
+  c.beginPath(); c.arc(b.x,b.y,wb/2,0,7); c.fill();
+}
+function smoothClosed(c,q){
+  const n=q.length;
+  c.beginPath(); c.moveTo(q[0].x,q[0].y);
+  for(let i=0;i<n;i++){
+    const p0=q[(i-1+n)%n],p1=q[i],p2=q[(i+1)%n],p3=q[(i+2)%n];
+    c.bezierCurveTo(p1.x+(p2.x-p0.x)/6,p1.y+(p2.y-p0.y)/6,p2.x-(p3.x-p1.x)/6,p2.y-(p3.y-p1.y)/6,p2.x,p2.y);
+  }
+  c.closePath(); c.fill();
+}
+function ell(c,x,y,w,h){c.beginPath();c.ellipse(x+w/2,y+h/2,w/2,h/2,0,0,7);c.fill();}
+
+function bodyShape(c,p,isFront,facingRight){
+  if(isFront){
+    const ankleY=(p[8].y+p[9].y)/2, topY=Math.min(p[0].y,p[1].y);
+    const u=Math.max(ankleY-topY,1);
+    const earMid=mid(p[0],p[1]), shMid=mid(p[2],p[3]), hipMid=mid(p[4],p[5]);
+    const headR=u*0.062, shW=Math.abs(p[3].x-p[2].x);
+    limb(c,P(earMid.x,earMid.y+headR*0.8),P(shMid.x,shMid.y-u*0.01),u*0.056,u*0.072);
+    ell(c,earMid.x-headR*0.85,earMid.y-headR*0.15-headR,headR*1.7,headR*2.1);
+    const hipL=P(p[4].x+(p[4].x-hipMid.x)*0.4,p[4].y), hipR=P(p[5].x+(p[5].x-hipMid.x)*0.4,p[5].y);
+    const wMidL=mid(p[2],p[4]), wMidR=mid(p[3],p[5]);
+    const cx=(wMidL.x+wMidR.x)/2;
+    const waistL=P(wMidL.x+(cx-wMidL.x)*0.08,wMidL.y), waistR=P(wMidR.x+(cx-wMidR.x)*0.08,wMidR.y);
+    const crotch=P(hipMid.x,hipMid.y+u*0.05);
+    const neckY=shMid.y-u*0.022, neckR=P(shMid.x+u*0.032,neckY), neckL=P(shMid.x-u*0.032,neckY);
+    const tipR=P(p[3].x+(p[3].x-cx)*0.02,p[3].y+u*0.004), tipL=P(p[2].x+(p[2].x-cx)*0.02,p[2].y+u*0.004);
+    const slopeR=P(neckR.x*0.4+tipR.x*0.6,neckR.y*0.45+tipR.y*0.55-u*0.004), slopeL=P(neckL.x*0.4+tipL.x*0.6,neckL.y*0.45+tipL.y*0.55-u*0.004);
+    smoothClosed(c,[
+      neckR,slopeR,tipR,waistR,
+      P(hipR.x,hipR.y-u*0.01),
+      P(hipR.x-(hipR.x-hipMid.x)*0.2,hipR.y+u*0.035),
+      crotch,
+      P(hipL.x-(hipL.x-hipMid.x)*0.2,hipL.y+u*0.035),
+      P(hipL.x,hipL.y-u*0.01),
+      waistL,tipL,slopeL,neckL
+    ]);
+    const dL=p[2].x<p[3].x?-1:1;
+    const elbowY=(p[2].y+hipMid.y)/2+u*0.04, wristY=hipMid.y+u*0.07;
+    [[p[2],dL],[p[3],-dL]].forEach(([sh,sg])=>{
+      const elbow=P(sh.x+sg*shW*0.1,elbowY), wrist=P(sh.x+sg*shW*0.17,wristY);
+      limb(c,P(sh.x-sg*u*0.012,sh.y+u*0.022),elbow,u*0.046,u*0.04); limb(c,elbow,wrist,u*0.04,u*0.028);
+      ell(c,wrist.x-u*0.02,wrist.y-u*0.005,u*0.04,u*0.055);
+    });
+    const out=p[8].x<p[9].x?-1:1;
+    limb(c,P(p[4].x,p[4].y+u*0.01),p[6],u*0.105,u*0.07); limb(c,p[6],p[8],u*0.065,u*0.04);
+    limb(c,p[8],P(p[8].x+out*u*0.03,p[8].y+u*0.012),u*0.04,u*0.04);
+    limb(c,P(p[5].x,p[5].y+u*0.01),p[7],u*0.105,u*0.07); limb(c,p[7],p[9],u*0.065,u*0.04);
+    limb(c,p[9],P(p[9].x-out*u*0.03,p[9].y+u*0.012),u*0.04,u*0.04);
+  } else {
+    const u=Math.max(p[4].y-p[0].y,1), d=facingRight?1:-1, headR=u*0.062;
+    const hc=P(p[0].x+d*headR*0.1,p[0].y-headR*0.15);
+    limb(c,P(p[0].x-d*headR*0.1,p[0].y+headR*0.7),P(p[1].x-d*u*0.005,p[1].y-u*0.01),u*0.05,u*0.066);
+    ell(c,hc.x-headR*0.95,hc.y-headR,headR*1.9,headR*2.1);
+    ell(c,hc.x+d*headR*0.75-headR*0.25,hc.y+headR*0.1,headR*0.5,headR*0.5);
+    const t1=0.35, cm=P(p[1].x+(p[2].x-p[1].x)*t1,p[1].y+(p[2].y-p[1].y)*t1);
+    const sF=P(p[1].x+d*u*0.055,p[1].y), sB=P(p[1].x-d*u*0.055,p[1].y);
+    const cF=P(cm.x+d*u*0.075,cm.y), cB=P(cm.x-d*u*0.062,cm.y);
+    const wm=P(p[1].x+(p[2].x-p[1].x)*0.65,p[1].y+(p[2].y-p[1].y)*0.65);
+    const wF=P(wm.x+d*u*0.058,wm.y), wB=P(wm.x-d*u*0.06,wm.y);
+    const hF=P(p[2].x+d*u*0.062,p[2].y+u*0.005), hB=P(p[2].x-d*u*0.09,p[2].y+u*0.01);
+    const bottom=P(p[2].x-d*u*0.015,p[2].y+u*0.055);
+    const topM=P(p[1].x,p[1].y-u*0.022);
+    smoothClosed(c,[topM,sF,cF,wF,hF,P(p[2].x+d*u*0.03,p[2].y+u*0.05),bottom,P(hB.x,hB.y+u*0.03),hB,wB,cB,sB]);
+    const elbow=P(p[1].x+d*u*0.01,(p[1].y+p[2].y)/2+u*0.02), wrist=P(p[1].x+d*u*0.03,p[2].y+u*0.05);
+    limb(c,P(p[1].x,p[1].y+u*0.015),elbow,u*0.05,u*0.04); limb(c,elbow,wrist,u*0.04,u*0.028);
+    limb(c,P(p[2].x-d*u*0.01,p[2].y+u*0.01),p[3],u*0.11,u*0.07); limb(c,p[3],p[4],u*0.065,u*0.04);
+    limb(c,P(p[4].x-d*u*0.015,p[4].y),P(p[4].x+d*u*0.075,p[4].y+u*0.012),u*0.04,u*0.03);
+  }
+}
+
+function tiltLines(c,q,color,isFront){
+  c.strokeStyle=color; c.lineWidth=5; c.lineCap='round'; c.lineJoin='round';
+  c.beginPath();
+  if(isFront){
+    [[0,1],[2,3],[4,5],[6,7]].forEach(([i,j])=>{
+      const a=q[i],b=q[j],dx=b.x-a.x,dy=b.y-a.y;
+      c.moveTo(a.x-dx*0.3,a.y-dy*0.3); c.lineTo(b.x+dx*0.3,b.y+dy*0.3);
+    });
+  } else {
+    c.moveTo(q[0].x,q[0].y); for(let k=1;k<5;k++) c.lineTo(q[k].x,q[k].y);
+  }
+  c.stroke();
+}
+function dots(c,q,color){c.fillStyle=color;q.forEach(p=>{c.beginPath();c.arc(p.x,p.y,6,0,7);c.fill();});}
+
+function drawBody(c,W,H,pts,isFront,right,color,alpha){
+  const off=document.createElement('canvas'); off.width=W; off.height=H;
+  const o=off.getContext('2d'); o.fillStyle=color; bodyShape(o,pts,isFront,right);
+  c.globalAlpha=alpha; c.drawImage(off,0,0); c.globalAlpha=1;
+}
+// ---------- 表情マーク ----------
+const FACE={2:'#ffd126',1:'#8cd966',0:'#bfc7d1','-1':'#ffa659'};
+function face(cv,mood){
+  const c=cv.getContext('2d'), w=cv.width, dark='#33292600'.slice(0,7);
+  const D='#332b26';
+  c.clearRect(0,0,w,w);
+  c.fillStyle=FACE[mood]; c.beginPath(); c.arc(w/2,w/2,w*0.47,0,7); c.fill();
+  c.strokeStyle='rgba(51,43,38,.55)'; c.lineWidth=w*0.04; c.stroke();
+  const ey=w*0.38;
+  if(mood===2){
+    c.strokeStyle=D; c.lineWidth=w*0.045; c.lineCap='round';
+    [w*0.33,w*0.67].forEach(x=>{c.beginPath();c.arc(x,ey+w*0.04,w*0.07,Math.PI*1.11,Math.PI*1.89);c.stroke();});
+  } else {
+    c.fillStyle=D; [w*0.33,w*0.67].forEach(x=>{c.beginPath();c.ellipse(x,ey+w*0.01,w*0.05,w*0.06,0,0,7);c.fill();});
+  }
+  c.strokeStyle=D; c.lineWidth=w*0.05; c.lineCap='round'; c.fillStyle=D;
+  c.beginPath();
+  if(mood===2){c.moveTo(w*0.27,w*0.58);c.quadraticCurveTo(w*0.5,w*0.98,w*0.73,w*0.58);c.closePath();c.fill();}
+  else if(mood===1){c.moveTo(w*0.3,w*0.62);c.quadraticCurveTo(w*0.5,w*0.82,w*0.7,w*0.62);c.stroke();}
+  else if(mood===0){c.moveTo(w*0.34,w*0.68);c.lineTo(w*0.66,w*0.68);c.stroke();}
+  else{
+    c.moveTo(w*0.3,w*0.74);c.quadraticCurveTo(w*0.5,w*0.56,w*0.7,w*0.74);c.stroke();
+    c.fillStyle='#66b3ff';c.beginPath();c.moveTo(w*0.86,w*0.22);c.quadraticCurveTo(w*0.96,w*0.34,w*0.86,w*0.4);c.quadraticCurveTo(w*0.76,w*0.34,w*0.86,w*0.22);c.fill();
+  }
+}
+function faceEl(mood,size){const cv=document.createElement('canvas');cv.width=cv.height=size*2;cv.style.width=cv.style.height=size+'px';face(cv,mood);return cv;}
+
+// ---------- ピクトグラム ----------
+function partIcon(m,size){
+  const cv=document.createElement('canvas'); cv.width=size*2; cv.height=Math.round(size*2*1.45);
+  cv.style.width=size+'px'; cv.style.height=Math.round(size*1.45)+'px';
+  const c=cv.getContext('2d'), s=cv.width/100, tint='#f2594d', fig='#b8c2d1';
+  const X=(x)=>x*s;
+  c.lineCap='round'; c.lineJoin='round';
+  const side=!m.isFront, hx=side?56:50;
+  c.fillStyle=fig; c.beginPath(); c.arc(X(hx),X(18),X(12),0,7); c.fill();
+  c.strokeStyle=fig; c.lineWidth=9*s; c.beginPath();
+  if(side){c.moveTo(X(52),X(36));c.lineTo(X(48),X(88));c.moveTo(X(48),X(88));c.lineTo(X(50),X(112));c.moveTo(X(50),X(112));c.lineTo(X(48),X(140));}
+  else{c.moveTo(X(50),X(36));c.lineTo(X(50),X(86));c.moveTo(X(50),X(86));c.lineTo(X(40),X(140));c.moveTo(X(50),X(86));c.lineTo(X(60),X(140));c.moveTo(X(30),X(42));c.lineTo(X(70),X(42));}
+  c.stroke();
+  const y={'頭':18,'肩':42,'骨盤':86,'腰':86,'ひざ':112,'足首':134}[m.part];
+  const cx=side?({'頭':56,'肩':52,'ひざ':50,'足首':49}[m.part]||48):50;
+  c.strokeStyle=tint; c.fillStyle=tint; c.lineWidth=6*s;
+  c.beginPath();
+  if(m.kind==='tilt'){
+    c.moveTo(X(cx-26),X(y+7));c.lineTo(X(cx+26),X(y-7));c.stroke();
+    c.beginPath();c.arc(X(cx-26),X(y+7),5*s,0,7);c.fill();c.beginPath();c.arc(X(cx+26),X(y-7),5*s,0,7);c.fill();
+  } else if(m.kind==='pelvis'){
+    c.globalAlpha=0.55;c.beginPath();c.moveTo(X(cx+12),X(y-8));c.lineTo(X(cx-12),X(y-12));c.lineTo(X(cx-2),X(y+8));c.closePath();c.fill();c.globalAlpha=1;
+    c.lineWidth=4*s;c.lineJoin='round';c.stroke();
+  } else if(m.kind==='sway'){
+    c.moveTo(X(cx-30),X(y));c.lineTo(X(cx+30),X(y));
+    c.moveTo(X(cx-30),X(y));c.lineTo(X(cx-20),X(y-8));c.moveTo(X(cx-30),X(y));c.lineTo(X(cx-20),X(y+8));
+    c.moveTo(X(cx+30),X(y));c.lineTo(X(cx+20),X(y-8));c.moveTo(X(cx+30),X(y));c.lineTo(X(cx+20),X(y+8));c.stroke();
+  } else if(m.kind==='angle'){
+    c.moveTo(X(56),X(20));c.lineTo(X(52),X(42));c.stroke();
+    c.lineWidth=4*s;c.beginPath();c.arc(X(52),X(42),16*s,-95*Math.PI/180,-40*Math.PI/180);c.stroke();
+  } else {
+    c.save();c.strokeStyle='rgba(128,128,128,.6)';c.lineWidth=2.5*s;c.setLineDash([4*s,4*s]);
+    c.beginPath();c.moveTo(X(40),X(4));c.lineTo(X(40),X(146));c.stroke();c.restore();
+    c.beginPath();c.moveTo(X(cx-6),X(y));c.lineTo(X(cx+34),X(y));
+    c.moveTo(X(cx+34),X(y));c.lineTo(X(cx+24),X(y-9));c.moveTo(X(cx+34),X(y));c.lineTo(X(cx+24),X(y+9));c.stroke();
+  }
+  return cv;
+}
+
+// ===== 重ね比較・写真への描き込み =====
+const CLR = {before:{fill:'#808080',line:'#4d4d4d',dot:'#666',tri:'#595959'}, after:{fill:'#1fa666',line:'#00803f',dot:'#0d7340',tri:'#008c4d'}};
+const toPx = v => v.pts.map(p=>[p.x*v.width,p.y*v.height]);
+
+function drawOverlayCanvas(cv, B, A, isFront, bg){
+  const c=cv.getContext('2d'), W=cv.width, H=cv.height;
+  c.fillStyle=bg||'#f4f4f4'; c.fillRect(0,0,W,H);
+  c.strokeStyle='#0a8a9e'; c.lineWidth=2; c.setLineDash([8,6]);
+  c.beginPath(); c.moveTo(W/2,0); c.lineTo(W/2,H); c.stroke(); c.setLineDash([]);
+  const one=(v,tone)=>{
+    const arr=toPx(v), q=norm(arr,isFront,W,H), col=CLR[tone];
+    drawBody(c,W,H,q,isFront,v.facingRight!==false,col.fill,0.5);
+    if(isFront){
+      const a=q[4],b=q[5],w=Math.hypot(b.x-a.x,b.y-a.y);
+      pelvisTri(c,[a,b,P((a.x+b.x)/2,(a.y+b.y)/2+w*0.42)],col.tri,col.fill);
+    } else {
+      if(v.toe) drawWedge(c,ankleWedge(arr,[v.toe.x*v.width,v.toe.y*v.height],W,H,q),col.line);
+      if(v.pelvis && v.pelvis.length===2) pelvisTri(c,normPelvis(arr,v.pelvis.map(p=>[p.x*v.width,p.y*v.height]),W,H),col.tri,col.fill);
+    }
+    tiltLines(c,q,col.line,isFront);
+    dots(c,q,col.dot);
+  };
+  one(B,'before'); one(A,'after');
+}
+
+// 写真の上に、傾きの線・骨盤の三角形などを描く（並べる表示・測定画面）
+function drawPhotoOverlay(cv, img, v, isFront, opt){
+  opt=opt||{};
+  const W=img.width, H=img.height;
+  cv.width=W; cv.height=H;
+  const c=cv.getContext('2d'); c.drawImage(img,0,0,W,H);
+  const tone=opt.tone||'after', col=CLR[tone];
+  const lw=Math.max(3,W/180), pr=Math.max(6,W/90);
+  if(v.pts.length===(isFront?10:5)){
+    const q=v.pts.map(p=>P(p.x*W,p.y*H));
+    c.save(); c.lineCap='round'; c.lineJoin='round'; c.lineWidth=lw;
+    c.strokeStyle=opt.lineColor||'#ffb020';
+    c.beginPath();
+    if(isFront){
+      [[0,1],[2,3],[4,5],[6,7]].forEach(([i,j])=>{const a=q[i],b=q[j],dx=b.x-a.x,dy=b.y-a.y;c.moveTo(a.x-dx*0.35,a.y-dy*0.35);c.lineTo(b.x+dx*0.35,b.y+dy*0.35);});
+    } else { c.moveTo(q[0].x,q[0].y); for(let k=1;k<5;k++) c.lineTo(q[k].x,q[k].y); }
+    c.stroke();
+    // 骨盤の三角形
+    if(isFront){
+      const a=q[4],b=q[5],w=Math.hypot(b.x-a.x,b.y-a.y);
+      pelvisTri(c,[a,b,P((a.x+b.x)/2,(a.y+b.y)/2+w*0.42)],'#7340cc','#7340cc');
+    } else if(v.pelvis && v.pelvis.length===2){
+      const as=P(v.pelvis[0].x*W,v.pelvis[0].y*H), ps=P(v.pelvis[1].x*W,v.pelvis[1].y*H), hip=q[2];
+      const t=[as,ps,hip]; const gx=(t[0].x+t[1].x+t[2].x)/3, gy=(t[0].y+t[1].y+t[2].y)/3;
+      pelvisTri(c,t.map(p=>P(gx+(p.x-gx)*1.4,gy+(p.y-gy)*1.4)),'#7340cc','#7340cc');
+    }
+    // 足首：足の甲とすね
+    if(!isFront && v.toe){
+      c.strokeStyle='#0a8a9e'; c.lineWidth=lw;
+      c.beginPath(); c.moveTo(q[4].x,q[4].y); c.lineTo(v.toe.x*W,v.toe.y*H); c.stroke();
+    }
+    c.restore();
+  }
+}
+
+// ===== 保存（端末内のIndexedDB） =====
+const DB = {
+  db:null,
+  open(){
+    if(this.db) return Promise.resolve(this.db);
+    return new Promise((res,rej)=>{
+      const rq=indexedDB.open('shiseicheck-web',1);
+      rq.onupgradeneeded=()=>{ rq.result.createObjectStore('records',{keyPath:'id'}); };
+      rq.onsuccess=()=>{ this.db=rq.result; res(this.db); };
+      rq.onerror=()=>rej(rq.error);
+    });
+  },
+  async all(){ const db=await this.open(); return new Promise((res,rej)=>{ const r=db.transaction('records').objectStore('records').getAll(); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); },
+  async put(rec){ const db=await this.open(); return new Promise((res,rej)=>{ const t=db.transaction('records','readwrite'); t.objectStore('records').put(rec); t.oncomplete=()=>res(); t.onerror=()=>rej(t.error); }); },
+  async del(id){ const db=await this.open(); return new Promise((res,rej)=>{ const t=db.transaction('records','readwrite'); t.objectStore('records').delete(id); t.oncomplete=()=>res(); t.onerror=()=>rej(t.error); }); }
+};
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())+Math.random().toString(16).slice(2));
+
+// 写真を、向きを直して長辺1600px以下にし、JPEGにする
+async function prepareImage(file){
+  const bmp = await createImageBitmap(file,{imageOrientation:'from-image'});
+  const s = Math.min(1, 1600/Math.max(bmp.width,bmp.height));
+  const w=Math.round(bmp.width*s), h=Math.round(bmp.height*s);
+  const cv=document.createElement('canvas'); cv.width=w; cv.height=h;
+  cv.getContext('2d').drawImage(bmp,0,0,w,h);
+  const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',0.86));
+  return {blob,width:w,height:h,canvas:cv};
+}
+async function blobToBitmap(blob){ return await createImageBitmap(blob); }
+
+// ===== 自動検出（MediaPipe 高精度モデル） =====
+const DET = { lib:null, lm:null, loading:null, info:'' };
+async function loadLandmarker(onStatus){
+  if(DET.lm) return DET.lm;
+  if(DET.loading) return DET.loading;
+  DET.loading=(async()=>{
+    const t0=performance.now();
+    onStatus&&onStatus('検出モデルを読み込み中…（初回だけ時間がかかります）');
+    DET.lib=await import('./mp/vision_bundle.mjs');
+    const fs=await DET.lib.FilesetResolver.forVisionTasks(new URL('./mp/wasm',document.baseURI).href);
+    const parts=[];
+    for(let i=0;i<3;i++){
+      const r=await fetch(`mp/heavy.part0${i}.wasm`); if(!r.ok) throw new Error('モデルを読み込めません');
+      parts.push(new Uint8Array(await r.arrayBuffer()));
+      onStatus&&onStatus(`検出モデルを読み込み中…（${i+1}/3）`);
+    }
+    const buf=new Uint8Array(parts.reduce((a,p)=>a+p.length,0)); let o=0; for(const p of parts){buf.set(p,o);o+=p.length;}
+    const make=del=>DET.lib.PoseLandmarker.createFromOptions(fs,{baseOptions:{modelAssetBuffer:buf,delegate:del},runningMode:'IMAGE',numPoses:2});
+    let del='GPU';
+    try{ DET.lm=await make('GPU'); }catch(e){ del='CPU'; DET.lm=await make('CPU'); }
+    DET.info=del+'・読み込み'+Math.round(performance.now()-t0)+'ms';
+    return DET.lm;
+  })();
+  try{ return await DET.loading; } finally { DET.loading=null; }
+}
+function defaultPoints(isFront){
+  const p=(x,y)=>({x,y});
+  return isFront
+    ? [p(.44,.10),p(.56,.10),p(.34,.22),p(.66,.22),p(.40,.50),p(.60,.50),p(.41,.72),p(.59,.72),p(.42,.93),p(.58,.93)]
+    : [p(.50,.10),p(.50,.22),p(.50,.50),p(.50,.72),p(.50,.93)];
+}
+// 戻り値: {pts, vis, facingRight, toe} か null
+async function detectPose(canvas,isFront,onStatus){
+  const lm=await loadLandmarker(onStatus);
+  onStatus&&onStatus('自動検出中…');
+  await new Promise(r=>setTimeout(r,30));
+  const out=lm.detect(canvas);
+  if(!out.landmarks||!out.landmarks.length) return null;
+  const sum=(l,ids)=>ids.reduce((s,i)=>s+(l[i].visibility??0),0);
+  let best=out.landmarks[0], bs=-1;
+  out.landmarks.forEach(l=>{const s=sum(l,[7,8,11,12,23,24,25,26,27,28]); if(s>bs){bs=s;best=l;}});
+  const g=(l,i)=>({x:l[i].x,y:l[i].y});
+  if(isFront){
+    const ids=[8,7,12,11,24,23,26,25,28,27];
+    return {pts:ids.map(i=>g(best,i)),vis:ids.map(i=>best[i].visibility??0),facingRight:null,toe:null};
+  }
+  const L=[7,11,23,25,27], R=[8,12,24,26,28];
+  const useL=sum(best,L)>=sum(best,R), ids=useL?L:R;
+  const pts=ids.map(i=>g(best,i));
+  const nose=best[0];
+  const facingRight=(nose.visibility??0)>0.1 ? nose.x>pts[0].x : null;
+  const toeI=useL?31:32;
+  const toe=(best[toeI].visibility??0)>0.3 ? g(best,toeI) : null;
+  return {pts,vis:ids.map(i=>best[i].visibility??0),facingRight,toe};
+}
+// 骨盤の点（前・後）を、腰のまわりに仮に置く
+function defaultPelvis(hip,facingRight){
+  const d=facingRight?1:-1;
+  return [{x:hip.x+d*0.06,y:hip.y-0.045},{x:hip.x-d*0.06,y:hip.y-0.058}];
+}
+function defaultToe(ankle,facingRight){ return {x:ankle.x+(facingRight?1:-1)*0.09,y:ankle.y+0.01}; }
+
+// ===== 施術計画シート（PlanContent.swift / PlanSheet.swift の移植） =====
+const PLAN_FOOT='お身体の様子やご都合に合わせて、ご相談しながら進めます。';
+function planContent(kind){
+  if(kind==='headache'){
+    const n='n';
+    const cols=[
+      {label:'今日',dots:['f'],u:1},{label:'1週目',dots:[n,n],u:1},{label:'2週目',dots:[n,n],u:1},{label:'3週目',dots:[n,n],u:1},
+      {label:'4週目',dots:[n],u:1},{label:'5週目',dots:[n],u:1},{label:'6週目',dots:[n],u:1},{label:'7週目',dots:[n],u:1},
+      {label:'8週目',dots:[],u:1},{label:'9週目',dots:[n],u:1},{label:'10週目',dots:[],u:1},{label:'11週目',dots:[n],u:1},
+      {label:'そのあと',dots:['m'],u:2.6}];
+    return {note:'12回で、およそ3か月が目安です',lead:'間隔を広げていくのは、院に頼りきりにならず、ご自身で身体を保てる時間を長くしていくためです。',cols,
+      phases:[{step:'Step 01 ',name:'整える時期',from:1,to:3,dashed:false},{step:'Step 02 ',name:'保つ時期',from:4,to:11,dashed:false},{step:'Step 03 ',name:'続ける',from:12,to:12,dashed:true}],
+      cards:[{t:'週2回',b:'首まわりの緊張や姿勢のくせは、間があくと元に戻りやすいと考えています。最初は間をあけずに続けます。'},
+        {t:'週1回',b:'お身体の様子を確かめながら、間隔を少しずつあけます。その間は、ご自宅でのセルフケアも大切にします。'},
+        {t:'2週に1回',b:'間隔をあけても、首や姿勢の状態がどう変わるかを、一緒に確かめていきます。'},
+        {t:'月1回',b:'ご自身のペースで、身体と向き合い続けるためのメンテナンスです。',maint:true}]};
+  }
+  return {note:'最初の3回は、およそ10日間が目安です',lead:'',
+    cols:[{label:'今日',dots:['f'],u:1},{label:'3日目',dots:['n'],u:1},{label:'6日目',dots:['n'],u:1},{label:'9日目',dots:['n'],u:1},
+      {label:'1か月後',dots:['m'],u:1},{label:'2か月後',dots:['m'],u:1},{label:'3か月後〜',dots:['m'],u:1}],
+    phases:[{step:'Step 01 ',name:'続けて確かめる時期',from:1,to:3,dashed:false},{step:'Step 02 ',name:'続ける',from:4,to:6,dashed:true}],
+    cards:[{t:'3日に1回（3回）',b:'肩や首のこわばり、姿勢のくせを、間をあけずに続けて確かめます。'},
+      {t:'毎日の過ごし方',b:'デスクワークや家事など、毎日の姿勢とも関わります。施術の間の過ごし方も、一緒に見直します。'},
+      {t:'月1回',b:'ご自身のペースで、身体と向き合い続けるためのメンテナンスです。',maint:true}]};
+}
+function shortPhrase(m,v){
+  const r=v>0;
+  const T={headTilt:['頭が右に傾いている','頭が左に傾いている'],shTilt:['右肩が下がっている','左肩が下がっている'],hipTilt:['骨盤の右側が下がっている','骨盤の左側が下がっている'],
+    knTilt:['右ひざの位置が低い','左ひざの位置が低い'],headSway:['頭が左に寄っている','頭が右に寄っている'],shSway:['肩が左に寄っている','肩が右に寄っている'],
+    hipSway:['腰が左に寄っている','腰が右に寄っている'],headFwd:['頭が前に出ている','頭が後ろに引けている'],headAngle:['首が前に出ている','首が後ろに引けている'],
+    shFwd:['肩が前に出ている','肩が後ろに引けている'],shinAngle:['前荷重（すねが前に傾いている）','かかと荷重（すねが後ろに傾いている）'],ankleJoint:['かかと荷重','前荷重'],pelvisTilt:['反り腰（骨盤が前に傾いている）','ストレート腰（骨盤が後ろに傾いている）'],hipFwd:['腰が前に出ている','腰が後ろに引けている'],knFwd:['ひざが前に出ている','ひざが後ろに引けている']};
+  return T[m.id]?T[m.id][r?0:1]:m.label;
+}
+function axisKey(m){ let ax='傾き'; if(m.kind==='sway') ax='左右'; if(m.kind.startsWith('fwd')||m.kind==='angle') ax='前後'; return m.part+ax; }
+function planItems(vals){
+  const all=[];
+  for(const m of ALL_METRICS){ const v=vals[m.id]; if(v==null) continue; const lv=levelOf(m,v); if(lv>0) all.push({m,v,lv}); }
+  all.sort((x,y)=> x.lv!==y.lv ? y.lv-x.lv : Math.abs(y.v)/threshold(y.m.kind)[1]-Math.abs(x.v)/threshold(x.m.kind)[1]);
+  const seen=new Set(), out=[];
+  for(const f of all){ const k=axisKey(f.m); if(seen.has(k)) continue; seen.add(k); out.push(shortPhrase(f.m,f.v)); if(out.length===3) break; }
+  if(!out.length && Object.keys(vals).length) out.push('大きな偏りは見られませんでした');
+  while(out.length<3) out.push('');
+  return out;
+}
+const planDateText=d=>{d=new Date(d);return `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日`;};
+
+function planSheetEl(kind,name,dateText,items){
+  const c=planContent(kind), total=c.cols.reduce((a,x)=>a+x.u,0), gap=6, W=1352;
+  const unit=(W-gap*(c.cols.length-1))/total, colW=i=>unit*c.cols[i].u;
+  const span=(f,t)=>{let w=0; for(let i=f;i<=t;i++) w+=colW(i); return w+gap*(t-f);};
+  const dotEl=d=>h('div',{class:d==='f'?'dot1':(d==='n'?'dot2':'dot3')});
+  const tl=h('div',{class:'tl'},
+    h('div',{class:'cols'},c.cols.map((col,i)=>h('div',{class:'col',style:`width:${colW(i)}px`},h('div',{class:'dots'},col.dots.map(dotEl)),h('div',{class:'clab'},col.label)))),
+    h('div',{class:'phases'},
+      c.phases[0].from>0?h('div',{style:`width:${span(0,c.phases[0].from-1)}px;height:1px`}):null,
+      c.phases.map(p=>h('div',{class:'phase'+(p.dashed?' dashed':''),style:`width:${span(p.from,p.to)}px`},h('span',{class:'st'},p.step),h('span',{class:'min'},p.name)))));
+  return h('div',{class:'plansheet'},
+    h('div',{class:'ph-head'},
+      h('div',{class:'ph-title'},h('div',{class:'ph-clinic min'},'頭痛専門 整体セキネ尾山台'),h('div',{class:'ph-main min'},'これからの施術計画')),
+      h('div',{class:'ph-fields'},
+        h('div',{class:'ph-f'},h('span',{class:'l min'},'お名前'),h('span',{class:'v'},name||' '),h('span',null,'様')),
+        h('div',{class:'ph-f'},h('span',{class:'l min'},'ご来院日'),h('span',{class:'v'},dateText||' ')))),
+    h('div',{class:'card'},h('div',{class:'h2 min'},'姿勢分析で気になったところ'),
+      h('div',{class:'items'},[0,1,2].map(i=>h('div',{class:'it'},h('span',{class:'n'},String(i+1)),h('span',{class:'v'},items[i]||' '))))),
+    h('div',{class:'card path'},
+      h('div',{class:'hrow'},h('div',{class:'h2 min'},'これからの道のりと、通うペース'),h('div',{class:'note2'},c.note)),
+      c.lead?h('div',{class:'lead'},c.lead):null,
+      h('div',{class:'sp'}),tl,h('div',{class:'sp'}),
+      h('div',{class:'cards'},c.cards.map(cd=>h('div',{class:'pc'+(cd.maint?' maint':'')},h('div',{class:'t min'},cd.t),h('div',{class:'b'},cd.b)))),
+      h('div',{class:'sp'}),h('div',{class:'foot'},PLAN_FOOT)));
+}
+
+// 計画シートの画面
+const PL={kind:null,name:'',date:Date.now(),items:['','','']};
+function openPlan(rec){
+  PL.kind=null; PL.name=rec.customerName||''; PL.date=rec.date; PL.items=planItems(recordValues(rec)); PL.rec=rec;
+  S.screen='plan'; renderPlan(); window.scrollTo(0,0);
+}
+function renderPlan(){
+  const root=app();
+  const prev=h('div',{class:'planprev',id:'planprev'});
+  const redo=()=>{
+    prev.replaceChildren();
+    if(!PL.kind) return;
+    const el=planSheetEl(PL.kind,PL.name,planDateText(PL.date),PL.items); prev.append(el);
+    const k=prev.clientWidth/1560; el.style.transform=`scale(${k})`;
+  };
+  root.replaceChildren(
+    h('div',{class:'top'},h('button',{class:'btn s',onclick:()=>{S.screen='measure';render();}},'← 測定にもどる'),h('h1',null,'施術計画シート')),
+    h('div',{class:'note'},'どちらのシートにするかは、来院の目的（いちばん直したいお悩み）で選びます。肩こりが目的の方は、頭痛があっても肩こり用です。'),
+    h('div',{class:'seg'},[['headache','頭痛用'],['shoulder','肩こり用']].map(([k,t])=>h('button',{class:PL.kind===k?'on':'',onclick:()=>{PL.kind=k;renderPlan();}},t))),
+    h('div',{class:'card'},h('h3',null,'書き込む内容（直接書き換えられます）'),
+      h('div',{class:'list'},
+        h('input',{type:'text',placeholder:'お名前',value:PL.name,oninput:e=>{PL.name=e.target.value;redo();}}),
+        h('input',{type:'date',value:new Date(PL.date).toISOString().slice(0,10),onchange:e=>{if(e.target.value){PL.date=new Date(e.target.value+'T12:00:00').getTime();redo();}}}),
+        h('div',{class:'small'},'姿勢分析で気になったところ（上位3つ）'),
+        [0,1,2].map(i=>h('input',{type:'text',placeholder:`${i+1}つ目`,value:PL.items[i],oninput:e=>{PL.items[i]=e.target.value;redo();}})))),
+    PL.kind?h('div',null,prev):h('div',{class:'small'},'上でシートを選ぶと、見本が表示されます。'),
+    PL.kind?h('div',{class:'row'},h('button',{class:'btn p',onclick:makePlanImage},'画像を作る（共有・保存）')):null,
+    h('div',{class:'small'},'この画像には、姿勢バランス点は入りません。'));
+  requestAnimationFrame(redo);
+}
+async function makePlanImage(){
+  const modal=h('div',{class:'modal'},h('div',{class:'in'},h('b',null,'画像を作っています…')));
+  document.body.append(modal);
+  try{
+    const host=$('pages'); host.replaceChildren(); const el=planSheetEl(PL.kind,PL.name,planDateText(PL.date),PL.items); host.append(el);
+    await new Promise(r=>setTimeout(r,120));
+    const cv=await html2canvas(el,{scale:2360/1560,backgroundColor:'#ffffff',logging:false,useCORS:true});
+    const blob=await new Promise(r=>cv.toBlob(r,'image/png')); host.replaceChildren();
+    const file=new File([blob],'shisei_plan_'+dateStr(PL.date)+'.png',{type:'image/png'}), url=URL.createObjectURL(blob);
+    const canShare=navigator.canShare&&navigator.canShare({files:[file]});
+    modal.replaceChildren(h('div',{class:'in'},h('b',null,'施術計画シートができました'),
+      h('div',{class:'small'},'うまく共有できないときは、画像を長押しして「“写真”に追加」を選んでください。'),
+      h('div',{class:'row'},canShare?h('button',{class:'btn p',onclick:async()=>{try{await navigator.share({files:[file]});}catch(e){}}},'共有（LINEなど）'):null,h('button',{class:'btn',onclick:()=>modal.remove()},'閉じる')),
+      h('img',{src:url})));
+  }catch(e){ console.error(e); modal.replaceChildren(h('div',{class:'in'},h('b',null,'画像を作れませんでした'),h('div',{class:'small'},String(e&&e.message||e)),h('button',{class:'btn',onclick:()=>modal.remove()},'閉じる'))); }
+}
+
+// ===== 画面 =====
+const $ = id => document.getElementById(id);
+function h(tag, attrs, ...kids){
+  const e=document.createElement(tag);
+  if(attrs) for(const k in attrs){
+    const v=attrs[k];
+    if(k==='class') e.className=v; else if(k==='style') e.style.cssText=v;
+    else if(k.startsWith('on')) e.addEventListener(k.slice(2),v);
+    else if(k==='html') e.innerHTML=v;
+    else if(v===true) e.setAttribute(k,''); else if(v!==false && v!=null) e.setAttribute(k,v);
+  }
+  for(const c of kids.flat()){ if(c==null||c===false) continue; e.append(c.nodeType?c:document.createTextNode(c)); }
+  return e;
+}
+const app = () => $('app');
+
+let ALL = [];
+const S = { screen:'home', rec:null, view:'front', bm:{front:null,side:null}, vis:{front:[],side:[]}, msg:'', err:false, busy:false,
+            cust:null, sel:[], cmp:null };
+
+async function loadAll(){ ALL = await DB.all(); }
+function goto(screen, extra){ Object.assign(S,{screen},extra||{}); render(); window.scrollTo(0,0); }
+
+function newRec(name,birth){
+  return {id:uid(), customerID:customerKey(name||'',birth||''), customerName:name||'', birth:birth||'', date:Date.now(), facingRight:true,
+          front:{blob:null,width:0,height:0,pts:[]}, side:{blob:null,width:0,height:0,pts:[],toe:null,pelvis:null}};
+}
+function customers(){
+  const d={}; for(const r of ALL) (d[r.customerID]=d[r.customerID]||[]).push(r);
+  return Object.entries(d).map(([k,v])=>{const l=v.reduce((a,b)=>a.date>b.date?a:b); return {id:k,name:l.customerName,birth:l.birth,count:v.length,last:l.date};}).sort((a,b)=>b.last-a.last);
+}
+async function bitmapsFor(rec){
+  const o={front:null,side:null};
+  for(const v of ['front','side']) if(rec[v] && rec[v].blob) o[v]=await createImageBitmap(rec[v].blob);
+  return o;
+}
+
+function render(){
+  const s=S.screen;
+  if(s==='home') renderHome();
+  else if(s==='measure') renderMeasure();
+  else if(s==='history') renderHistory();
+  else if(s==='compare') renderCompare();
+  else if(s==='plan') renderPlan();
+}
+
+// ---------- ホーム ----------
+function renderHome(){
+  const cs=customers();
+  const root=app(); root.replaceChildren(
+    h('div',{class:'top'}, h('h1',null,'姿勢チェック Web版'), h('div',{class:'sp'}),
+      h('button',{class:'btn p',onclick:()=>startMeasure()},'＋ 新しい測定')),
+    h('div',{class:'note'},'写真と測定結果は、このiPadの中（ブラウザ内）だけに保存され、外には送られません。Safariの「履歴とWebサイトデータを消去」を行うと保存したデータも消えるので、ときどき下の「バックアップ」を書き出してください。'),
+    h('div',{class:'card'}, h('h2',null,'お客様の履歴'),
+      cs.length? h('div',{class:'list'}, cs.map(c=>h('div',{class:'item-row'},
+        h('div',{class:'grow'}, h('b',null,c.name||'（名前なし）'), c.birth?h('span',{class:'small'},'　'+c.birth):null, h('div',{class:'small'},`${c.count}回　最新：${dateTimeStr(c.last)}`)),
+        h('button',{class:'btn s',onclick:()=>goto('history',{cust:c.id,sel:[]})},'履歴を見る'),
+        h('button',{class:'btn s p',onclick:()=>startMeasure(c)},'この方を測る'))))
+        : h('div',{class:'small'},'まだ測定がありません。「新しい測定」から始めてください。')),
+    h('div',{class:'card'}, h('h2',null,'バックアップ'),
+      h('div',{class:'row'},
+        h('button',{class:'btn',onclick:exportBackup},'バックアップを書き出す'),
+        h('button',{class:'btn',onclick:()=>$('fileImport').click()},'バックアップを読み込む')),
+      h('div',{class:'small',style:'margin-top:6px'},'書き出したファイルは「ファイル」アプリやiCloud Driveに保存しておくと安心です。'))
+  );
+}
+function startMeasure(c){
+  S.rec=newRec(c?c.name:'',c?c.birth:''); S.view='front'; S.bm={front:null,side:null}; S.vis={front:[],side:[]}; S.msg=''; S.err=false;
+  goto('measure');
+}
+
+// ---------- 測定 ----------
+const curV = () => S.rec[S.view];
+function setMsg(t,err){ S.msg=t; S.err=!!err; const m=$('msg'); if(m){m.textContent=t; m.className='msg'+(err?' err':'');} }
+
+function renderMeasure(){
+  const r=S.rec, isFront=S.view==='front';
+  const root=app();
+  root.replaceChildren(
+    h('div',{class:'top'},
+      h('button',{class:'btn s',onclick:()=>goto('home')},'← ホーム'),
+      h('h1',null,'測定'), h('div',{class:'sp'}),
+      h('button',{class:'btn',onclick:()=>openPlan(S.rec)},'施術計画シート'),
+      h('button',{class:'btn g',onclick:saveRec},'保存する')),
+    h('div',{class:'card'},
+      h('div',{class:'row'},
+        h('label',null,'お名前　',h('input',{type:'text',id:'inName',value:r.customerName,placeholder:'例：関根 健太',oninput:e=>{r.customerName=e.target.value;}})),
+        h('label',null,'生年月日　',h('input',{type:'date',id:'inBirth',value:r.birth,oninput:e=>{r.birth=e.target.value;}})))),
+    h('div',{class:'row'},
+      h('div',{class:'seg'},
+        h('button',{class:isFront?'on':'',onclick:()=>{S.view='front';render();}},'正面'),
+        h('button',{class:!isFront?'on':'',onclick:()=>{S.view='side';render();}},'側面')),
+      !isFront? h('div',{class:'seg'},
+        h('button',{class:r.facingRight?'on':'',onclick:()=>{r.facingRight=true;render();}},'右向き'),
+        h('button',{class:!r.facingRight?'on':'',onclick:()=>{r.facingRight=false;render();}},'左向き')):null),
+    h('div',{class:'grid2'},
+      h('div',{class:'card'},
+        h('div',{class:'row',style:'margin-bottom:8px'},
+          h('button',{class:'btn p',onclick:openLiveCamera},'水平を見ながら撮る'),
+          h('button',{class:'btn',onclick:()=>{$('fileCam').value='';$('fileCam').click();}},'写真を撮る（標準カメラ）'),
+          h('button',{class:'btn',onclick:()=>{$('fileLib').value='';$('fileLib').click();}},'写真を選ぶ'),
+          h('button',{class:'btn',disabled:!S.bm[S.view]||S.busy,onclick:()=>autoDetect(S.view)},'自動検出をやり直す')),
+        h('div',{class:'msg'+(S.err?' err':''),id:'msg'},S.msg),
+        h('canvas',{class:'ed',id:'ed',width:600,height:800}),
+        h('div',{class:'small',style:'margin-top:6px'},
+          DEF[isFront?'front':'side'].map((d,i)=>`${i+1} ${d[0]}`).join('　'),
+          h('br'),'番号つきの点は、指でドラッグして直せます。オレンジの輪は自動検出の自信が低い点です。')),
+      h('div',{class:'card',id:'panel'}))
+  );
+  setupEditor(); redrawEditor(); updatePanel();
+}
+
+// 点の編集
+let DRAG=null;
+function handles(){
+  const v=curV(), isFront=S.view==='front', list=[];
+  v.pts.forEach((p,i)=>list.push({k:'pt',i,p,label:String(i+1),color:'#e0a020'}));
+  if(!isFront){
+    if(v.pelvis) v.pelvis.forEach((p,i)=>list.push({k:'pel',i,p,label:i?'後':'前',color:'#7340cc'}));
+    if(v.toe) list.push({k:'toe',p:v.toe,label:'先',color:'#0a8a9e'});
+  }
+  return list;
+}
+function redrawEditor(){
+  const cv=$('ed'); if(!cv) return;
+  const img=S.bm[S.view], v=curV(), isFront=S.view==='front';
+  if(!img){
+    cv.width=600; cv.height=800; const c=cv.getContext('2d');
+    c.fillStyle='#e8ecf0'; c.fillRect(0,0,600,800); c.fillStyle='#7a8696'; c.font='28px sans-serif'; c.textAlign='center';
+    c.fillText('「写真を撮る」か「写真を選ぶ」を押してください',300,400); return;
+  }
+  drawPhotoOverlay(cv,img,v,isFront,{lineColor:'#ffb020'});
+  const c=cv.getContext('2d'), W=cv.width, H=cv.height, r=Math.max(12,W/46);
+  const vis=S.vis[S.view]||[];
+  handles().forEach(hd=>{
+    const x=hd.p.x*W, y=hd.p.y*H;
+    c.beginPath(); c.arc(x,y,r,0,7); c.fillStyle=hd.color; c.fill();
+    c.lineWidth=Math.max(2,W/300); c.strokeStyle='#fff'; c.stroke();
+    if(hd.k==='pt' && vis[hd.i]!=null && vis[hd.i]<0.5){ c.beginPath(); c.arc(x,y,r*1.55,0,7); c.lineWidth=Math.max(3,W/220); c.strokeStyle='#ff7a00'; c.stroke(); }
+    c.fillStyle='#fff'; c.font=`bold ${Math.round(r*1.1)}px sans-serif`; c.textAlign='center'; c.textBaseline='middle'; c.fillText(hd.label,x,y+1);
+  });
+  if(DRAG){
+    c.save(); c.strokeStyle='rgba(255,255,255,.9)'; c.lineWidth=Math.max(1.5,W/500); c.setLineDash([10,8]);
+    const p=DRAG.hd.p; c.beginPath(); c.moveTo(0,p.y*H); c.lineTo(W,p.y*H); c.moveTo(p.x*W,0); c.lineTo(p.x*W,H); c.stroke(); c.restore();
+  }
+}
+function setupEditor(){
+  const cv=$('ed'); if(!cv) return;
+  const pos=e=>{const b=cv.getBoundingClientRect(); return {x:(e.clientX-b.left)/b.width, y:(e.clientY-b.top)/b.height, px:cv.width/b.width};};
+  cv.onpointerdown=e=>{
+    if(!S.bm[S.view]) return;
+    const q=pos(e); let best=null,bd=1e9;
+    handles().forEach(hd=>{const d=Math.hypot((hd.p.x-q.x)*cv.width,(hd.p.y-q.y)*cv.height); if(d<bd){bd=d;best=hd;}});
+    if(best && bd<cv.width/9){ DRAG={hd:best}; cv.setPointerCapture(e.pointerId); e.preventDefault(); }
+  };
+  cv.onpointermove=e=>{
+    if(!DRAG) return; const q=pos(e);
+    DRAG.hd.p.x=Math.min(1,Math.max(0,q.x)); DRAG.hd.p.y=Math.min(1,Math.max(0,q.y));
+    redrawEditor(); updatePanel(true); e.preventDefault();
+  };
+  const end=()=>{ if(DRAG){ DRAG=null; redrawEditor(); updatePanel(); } };
+  cv.onpointerup=end; cv.onpointercancel=end;
+}
+
+function viewValues(){
+  const v=curV(), isFront=S.view==='front';
+  if(v.pts.length!==(isFront?10:5)) return {};
+  return computeMetrics(isFront,v.pts,v.width,v.height,S.rec.facingRight,isFront?null:v.pelvis,isFront?null:v.toe);
+}
+function updatePanel(){
+  const p=$('panel'); if(!p) return;
+  const isFront=S.view==='front', vals=viewValues(), v=curV(), kids=[];
+  const sc=scoreOf(recordValues(S.rec));
+  if(sc.total!=null){
+    kids.push(h('div',{class:'scorebox'},
+      faceEl(sc.total>=85?2:(sc.total>=65?1:-1),60),
+      h('div',null,h('div',{class:'small'},'バランス点（総合）'),h('span',{class:'scorenum'},String(sc.total)),h('span',null,' 点')),
+      h('div',null,sc.front!=null?h('div',{class:'small'},'正面 '+sc.front+'点'):null,sc.side!=null?h('div',{class:'small'},'側面 '+sc.side+'点'):null,
+        h('div',{style:'font-weight:700'},scoreLevelText(sc.total)))));
+  }
+  kids.push(h('h2',{style:'margin-top:10px'},'測定値'));
+  if(!Object.keys(vals).length) kids.push(h('div',{class:'small'},'写真を入れると、数値が表示されます。'));
+  else {
+    const list=h('div',{class:'mlist'});
+    for(const m of ALL_METRICS.filter(m=>m.isFront===isFront)){
+      const val=vals[m.id]; if(val==null) continue;
+      const lv=levelOf(m,val), t=termFor(m,val);
+      list.append(h('div',{class:'mrow '+(lv===0?'good':'bad')},
+        partIcon(m,36),
+        h('div',{class:'lab'},m.label, t?h('div',{class:'term',style:'color:var(--orange)'},t):null),
+        h('div',{class:'num'},fmtAbs(val,m)),
+        h('span',{class:'badge lv'+lv},['良好','軽度','要確認'][lv])));
+    }
+    kids.push(list);
+  }
+  if(!isFront){
+    const r=S.rec;
+    kids.push(h('h3',{style:'margin-top:12px'},'任意の測定'));
+    kids.push(h('div',{class:'row'},
+      v.pelvis? h('button',{class:'btn s d',onclick:()=>{v.pelvis=null;redrawEditor();updatePanel();}},'骨盤の点を消す')
+              : h('button',{class:'btn s',disabled:v.pts.length<3,onclick:()=>{v.pelvis=defaultPelvis(v.pts[2],r.facingRight);redrawEditor();updatePanel();}},'骨盤の傾き（前傾・後傾）も測る'),
+      v.toe? h('button',{class:'btn s d',onclick:()=>{v.toe=null;redrawEditor();updatePanel();}},'つま先の点を消す')
+           : h('button',{class:'btn s',disabled:v.pts.length<5,onclick:()=>{v.toe=defaultToe(v.pts[4],r.facingRight);redrawEditor();updatePanel();}},'足首の角度（足の甲とすね）も測る')));
+    kids.push(h('div',{class:'small'},'紫の「前」「後」を腰骨の前・後ろの出っ張りに、青緑の「先」をつま先に合わせます。'));
+  }
+  p.replaceChildren(...kids);
+}
+
+async function onPicked(file){
+  if(!file) return;
+  setMsg('写真を読み込み中…');
+  try{ await usePrepared(await prepareImage(file)); }
+  catch(e){ console.error(e); setMsg('写真を読み込めませんでした：'+(e&&e.message||e),true); }
+}
+async function usePrepared(pr){
+  const view=S.view, v=S.rec[view];
+  v.blob=pr.blob; v.width=pr.width; v.height=pr.height; v.pts=[]; if(view==='side'){v.toe=null;v.pelvis=null;}
+  S.bm[view]=pr.canvas; S.vis[view]=[];
+  redrawEditor();
+  await autoDetect(view);
+}
+async function autoDetect(view){
+  if(!S.bm[view]) return;
+  S.busy=true; const isFront=view==='front', v=S.rec[view];
+  try{
+    const t0=performance.now();
+    const res=await detectPose(S.bm[view],isFront,t=>setMsg(t));
+    if(res){
+      v.pts=res.pts; S.vis[view]=res.vis;
+      if(!isFront){
+        if(res.facingRight!=null) S.rec.facingRight=res.facingRight;
+        v.pelvis=defaultPelvis(v.pts[2],S.rec.facingRight);
+        v.toe=res.toe||defaultToe(v.pts[4],S.rec.facingRight);
+      }
+      const low=res.vis.some(x=>x<0.5);
+      setMsg(`自動検出しました（${((performance.now()-t0)/1000).toFixed(1)}秒）。`+(low?'オレンジの輪の点は自信が低いので、位置を確かめてください。':'ずれている点はドラッグで直せます。')+(!isFront?'骨盤の「前」「後」の点は仮の位置です。合わせてください。':''));
+    } else {
+      v.pts=defaultPoints(isFront); S.vis[view]=[];
+      if(!isFront){ v.pelvis=defaultPelvis(v.pts[2],S.rec.facingRight); v.toe=defaultToe(v.pts[4],S.rec.facingRight); }
+      setMsg('自動検出できませんでした。仮の位置に点を置いたので、ドラッグして合わせてください（全身が写っているか、明るさも確認してください）。',true);
+    }
+  }catch(e){
+    console.error(e); v.pts=defaultPoints(isFront); S.vis[view]=[];
+    if(!isFront){ v.pelvis=defaultPelvis(v.pts[2],S.rec.facingRight); v.toe=defaultToe(v.pts[4],S.rec.facingRight); }
+    setMsg('自動検出でエラーが出ました。仮の位置に点を置きました。'+(e&&e.message?'（'+e.message+'）':''),true);
+  }
+  S.busy=false;
+  if(S.screen==='measure'){ renderMeasure(); }
+}
+async function saveRec(){
+  const r=S.rec;
+  r.customerID=customerKey((r.customerName||'').trim(),r.birth||''); r.customerName=(r.customerName||'').trim();
+  if(!r.front.blob && !r.side.blob){ setMsg('写真が入っていません。',true); return; }
+  await DB.put(r); await loadAll();
+  setMsg('保存しました。');
+  goto('history',{cust:r.customerID,sel:[]});
+}
+
+// ---------- 履歴 ----------
+function renderHistory(){
+  const recs=ALL.filter(r=>r.customerID===S.cust).sort((a,b)=>b.date-a.date);
+  const name=recs[0]?recs[0].customerName:'';
+  const root=app();
+  root.replaceChildren(
+    h('div',{class:'top'}, h('button',{class:'btn s',onclick:()=>goto('home')},'← ホーム'),
+      h('h1',null,(name||'（名前なし）')+'さんの履歴'), h('div',{class:'sp'}),
+      h('button',{class:'btn p',onclick:()=>startMeasure(customers().find(c=>c.id===S.cust))},'＋ 新しい測定')),
+    h('div',{class:'note'},'2つ選んで「比べる」を押すと、古いほうがビフォー、新しいほうがアフターになります。'),
+    h('div',{class:'list'}, recs.map(r=>{
+      const sc=scoreOf(recordValues(r)), on=S.sel.includes(r.id);
+      return h('div',{class:'item-row'},
+        h('input',{type:'checkbox',checked:on,style:'width:26px;height:26px',onchange:e=>{
+          if(e.target.checked){ S.sel.push(r.id); if(S.sel.length>2) S.sel.shift(); } else S.sel=S.sel.filter(x=>x!==r.id); renderHistory(); }}),
+        h('div',{class:'grow'}, h('b',null,dateTimeStr(r.date)), h('div',{class:'small'},(r.front.blob?'正面あり　':'')+(r.side.blob?'側面あり':'')+(sc.total!=null?`　${sc.total}点`:''))),
+        h('button',{class:'btn s',onclick:()=>openRec(r)},'開く'),
+        h('button',{class:'btn s',onclick:async()=>{await openRec(r); openPlan(S.rec);}},'計画シート'),
+        h('button',{class:'btn s d',onclick:async()=>{ if(confirm('この測定を削除します。元に戻せません。よろしいですか？')){ await DB.del(r.id); await loadAll(); renderHistory(); } }},'削除'));
+    })),
+    h('div',{class:'row'}, h('button',{class:'btn g',disabled:S.sel.length!==2,onclick:startCompare},'選んだ2つを比べる'))
+  );
+}
+async function openRec(r){
+  S.rec=JSON.parse(JSON.stringify({...r,front:{...r.front,blob:null},side:{...r.side,blob:null}}));
+  S.rec.front.blob=r.front.blob; S.rec.side.blob=r.side.blob;
+  S.bm=await bitmapsFor(r); S.vis={front:[],side:[]}; S.view=r.front.blob?'front':'side'; S.msg=''; S.err=false;
+  goto('measure');
+}
+
+// ---------- 比較 ----------
+async function startCompare(){
+  const [x,y]=S.sel.map(id=>ALL.find(r=>r.id===id)).sort((a,b)=>a.date-b.date);
+  const bb=await bitmapsFor(x), ab=await bitmapsFor(y);
+  S.cmp={b:x,a:y,bb,ab,view:(x.front.blob&&y.front.blob)?'front':'side',mode:'overlay'};
+  goto('compare');
+}
+const cmpHas=v=>S.cmp.b[v].blob&&S.cmp.a[v].blob&&S.cmp.b[v].pts.length&&S.cmp.a[v].pts.length;
+const viewData=(rec,v)=>({...rec[v],facingRight:rec.facingRight});
+
+function buildOverlayCanvas(view,w,hgt){
+  const C=S.cmp, cv=document.createElement('canvas'); cv.width=w; cv.height=hgt; cv.className='fit';
+  drawOverlayCanvas(cv,viewData(C.b,view),viewData(C.a,view),view==='front','#f4f4f4'); return cv;
+}
+function buildSideBySide(view){
+  const C=S.cmp, mk=(rec,bm,tone)=>{const cv=document.createElement('canvas'); cv.className='fit'; drawPhotoOverlay(cv,bm[view],rec[view],view==='front',{tone,lineColor:tone==='before'?'#9aa3ad':'#ffb020'}); return cv;};
+  return h('div',{class:'two'},
+    h('div',null,h('div',{class:'cap'},'ビフォー　'+dateTimeStr(C.b.date)),mk(C.b,C.bb,'before')),
+    h('div',null,h('div',{class:'cap'},'アフター　'+dateTimeStr(C.a.date)),mk(C.a,C.ab,'after')));
+}
+function legendEl(){ return h('div',{class:'legend'},h('span',null,h('span',{class:'dot',style:'background:#808080'}),'ビフォー（灰）'),h('span',null,h('span',{class:'dot',style:'background:#1fa666'}),'アフター（緑）')); }
+function scoreBlock(){
+  const C=S.cmp, sb=scoreOf(recordValues(C.b)), sa=scoreOf(recordValues(C.a));
+  if(sb.total==null||sa.total==null) return null;
+  const d=sa.total-sb.total, mood=d>=10?2:(d>0?1:(d===0?0:-1));
+  return h('div',{class:'scorebox'},
+    h('div',null,h('div',{class:'small'},'ビフォー'),h('span',{class:'scorenum'},String(sb.total)),' 点'),
+    h('div',{style:'font-size:2rem'},'→'),
+    h('div',null,h('div',{class:'small'},'アフター'),h('span',{class:'scorenum'},String(sa.total)),' 点'),
+    faceEl(mood,64),
+    h('div',{style:'font-weight:800'},d===0?'変化なし':(d>0?`＋${d}点`:`${d}点`)));
+}
+function rowEl(r){
+  const col=r.status==='improve'?'var(--green)':(r.status==='worse'?'var(--orange)':'var(--muted)');
+  const tc=termChange(r);
+  const termEl=h('div',{class:'term',style:'color:'+col});
+  const parts=tc.split(' → ');
+  if(parts.length===2){ termEl.append(h('div',{style:'opacity:.75'},parts[0]),h('div',null,'→ '+parts[1])); } else termEl.append(tc);
+  return h('div',{class:'mrow '+(r.status==='improve'?'good':(r.status==='worse'?'bad':'same'))},
+    partIcon(r.m,46),
+    h('div',{class:'lab'},r.m.label,termEl),
+    h('div',{class:'num'},fmtAbs(r.b,r.m)+' → ',h('span',{style:'font-size:1.2em'},fmtAbs(r.a,r.m))),
+    h('div',{class:'st',style:'color:'+col},faceEl(moodFor(r.status),44),h('div',null,STATUS_TEXT[r.status])),
+    h('div',{class:'num',style:'color:'+col},deltaText(r)));
+}
+function reportEl(){
+  const C=S.cmp, rows=compareRows(recordValues(C.b),recordValues(C.a)), rep=compareReport(rows,C.a.customerName);
+  const cm=h('div',{class:'cm'});
+  const hd=(t,c,i)=>cm.append(h('div',{class:'hd',style:'background:'+c},i+' '+t));
+  const p=t=>cm.append(h('div',null,t));
+  const card=(sym,color,label,text)=>cm.append(h('div',{class:'cardc',style:'background:'+({'#d9a000':'rgba(217,160,0,.13)','var(--teal)':'rgba(10,138,158,.13)','var(--purple)':'rgba(115,64,204,.13)'}[color]||'rgba(128,128,128,.12)')},h('div',{class:'ic',style:'background:'+color},sym),h('div',null,h('b',{style:'color:'+color},label+'：'),text)));
+  p(rep.greet);
+  hd('施術の前と後で、変わったところ','var(--green)','↗');
+  if(rep.noChange) p('・写真で見た数値は、ほぼ変わりませんでした。');
+  for(const c of rep.changes){
+    const col=c.mood>0?'var(--green)':'var(--orange)';
+    cm.append(h('div',{class:'mrow '+(c.mood>0?'good':'bad')},faceEl(c.mood,44),
+      h('div',{style:'flex:1;min-width:0'},h('b',null,c.label),h('br'),h('span',{style:'font-weight:800;color:'+col},c.vals+'　'+c.status),c.meaning?h('div',{style:'font-size:.95em'},c.meaning):null)));
+  }
+  if(rep.worseNote) p('立ち位置や力の入り方でも変わるので、次回あわせて確認しましょう。');
+  if(rep.restCount) p(`・ほかの${rep.restCount}項目は、ほぼ変わりません。`);
+  hd('いまの体の状態','var(--teal)','◉');
+  if(rep.now.good) p('全体にバランスが整っています。この調子で続けましょう。');
+  else {
+    if(rep.now.oneLine) cm.append(h('div',null,h('b',null,'一言でいうと：'),rep.now.oneLine));
+    cm.append(h('div',null,rep.now.lines.map(l=>h('div',null,'・'+l))));
+    if(rep.now.more) p(`ほかにも気になる点が${rep.now.more}項目あります。`);
+    hd(`いまの体に合う、おすすめのアドバイス（${rep.advices.length}つ）`,'var(--red)','◆');
+    const nums=['①','②','③'];
+    rep.advices.forEach((a,i)=>{
+      cm.append(h('div',{class:'item'},nums[i]+' '+a.t));
+      if(a.why) card('i','#d9a000','ポイント',a.why);
+      if(a.today) card('→','var(--teal)','今日から',a.today);
+      if(a.care) card('♥','var(--purple)','セルフケア',a.care);
+    });
+  }
+  hd('毎日のひとこと','var(--blue)','★');
+  p('5〜10分に1回、姿勢をリセットするだけでOK。完璧を目指さなくて大丈夫です。');
+  cm.append(h('div',{class:'small'},SAFETY));
+  return cm;
+}
+
+function renderCompare(){
+  const C=S.cmp, rows=compareRows(recordValues(C.b),recordValues(C.a)), v=C.view;
+  const root=app();
+  const body=[];
+  const vs=['front','side'].filter(cmpHas);
+  if(vs.length&&!vs.includes(v)) C.view=vs[0];
+  if(vs.length){
+    body.push(h('div',{class:'row'},
+      h('div',{class:'seg'},['front','side'].map(x=>h('button',{class:C.view===x?'on':'',disabled:!vs.includes(x),onclick:()=>{C.view=x;renderCompare();}},x==='front'?'正面':'側面'))),
+      h('div',{class:'seg'},[['side','並べる'],['overlay','重ねる']].map(([k,t])=>h('button',{class:C.mode===(k==='side'?'side':'overlay')?'on':'',onclick:()=>{C.mode=k==='side'?'side':'overlay';renderCompare();}},t)))));
+    const card=h('div',{class:'card'});
+    if(C.mode==='overlay'){
+      const w=C.view==='front'?750:750, hh=1000;
+      card.append(legendEl(),h('div',{style:'max-width:620px;margin:0 auto'},buildOverlayCanvas(C.view,w,hh)),
+        h('div',{class:'small'},'足首をそろえて重ねた、体の線の図です。写真ではなく、測った点から描いています。'));
+    } else card.append(buildSideBySide(C.view));
+    body.push(card);
+  } else body.push(h('div',{class:'note'},'ビフォーとアフターの両方に写真と点がある向き（正面か側面）がありません。'));
+  const sb=scoreBlock(); if(sb) body.push(h('div',{class:'card'},h('h2',null,'バランス点の変化'),sb));
+  body.push(h('div',{class:'card'},h('h2',null,'数値の変化'),h('div',{class:'small',style:'margin-bottom:6px'},'数字は「まっすぐ・水平からのズレ」です。小さいほど良い姿勢です。'),h('div',{class:'mlist'},rows.map(rowEl))));
+  body.push(h('div',{class:'card'},h('h2',null,'ひとことレポート'),reportEl()));
+  root.replaceChildren(
+    h('div',{class:'top'},h('button',{class:'btn s',onclick:()=>goto('history')},'← 履歴'),
+      h('h1',null,'ビフォー・アフター'), h('div',{class:'sp'}),
+      h('button',{class:'btn p',onclick:makeImages},'LINE用の画像を作る')),
+    h('div',{class:'small'},`${dateTimeStr(C.b.date)} → ${dateTimeStr(C.a.date)}`),
+    ...body);
+}
+
+// ---------- 画像を作る・共有 ----------
+function pageShell(title,sub){
+  const C=S.cmp;
+  return h('div',{class:'page'}, h('div',{class:'band'},title,h('small',null,(C.a.customerName?C.a.customerName+'さん　':'')+dateStr(C.b.date)+' → '+dateStr(C.a.date)+(sub?'　'+sub:''))));
+}
+function buildPages(){
+  const C=S.cmp, rows=compareRows(recordValues(C.b),recordValues(C.a)), pages=[];
+  const p1=pageShell('からだの変化レポート','写真で比べる');
+  for(const v of ['front','side']) if(cmpHas(v)) p1.append(h('div',{style:'font-size:28px;font-weight:800'},v==='front'?'■ 正面':'■ 側面'),buildSideBySide(v));
+  pages.push(p1);
+  const p2=pageShell('からだの変化レポート','重ねて見くらべ');
+  const two=h('div',{class:'two'});
+  for(const v of ['front','side']) if(cmpHas(v)) two.append(h('div',null,h('div',{class:'cap'},v==='front'?'正面':'側面'),buildOverlayCanvas(v,750,1000)));
+  p2.append(legendEl(),two);
+  const sb=scoreBlock(); if(sb) p2.append(sb);
+  pages.push(p2);
+  const p2b=pageShell('からだの変化レポート','数値の変化');
+  p2b.append(h('div',{class:'mlist'},rows.map(rowEl)));
+  pages.push(p2b);
+  const p3=pageShell('からだの変化レポート','ひとことレポート');
+  p3.append(reportEl());
+  pages.push(p3);
+  return pages;
+}
+async function makeImages(){
+  const modal=h('div',{class:'modal'},h('div',{class:'in'},h('b',null,'画像を作っています…（数秒かかります）')));
+  document.body.append(modal);
+  try{
+    const host=$('pages'); host.replaceChildren(); const pages=buildPages(); pages.forEach(p=>host.append(p));
+    await new Promise(r=>setTimeout(r,120));
+    const files=[], urls=[];
+    for(let i=0;i<pages.length;i++){
+      const cv=await html2canvas(pages[i],{scale:1,backgroundColor:'#ffffff',useCORS:true,logging:false,windowWidth:1180});
+      const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',0.88));
+      files.push(new File([blob],`shisei_${dateStr(S.cmp.a.date)}_${i+1}.jpg`,{type:'image/jpeg'})); urls.push(URL.createObjectURL(blob));
+    }
+    host.replaceChildren();
+    const canShare=navigator.canShare&&navigator.canShare({files});
+    modal.replaceChildren(h('div',{class:'in'},
+      h('b',null,`${files.length}枚の画像ができました`),
+      h('div',{class:'small'},'「共有」からLINEなどに送れます。うまくいかないときは、画像を長押しして「“写真”に追加」を選んでください。'),
+      h('div',{class:'row'},
+        canShare?h('button',{class:'btn p',onclick:async()=>{try{await navigator.share({files,title:'からだの変化レポート'});}catch(e){}}},'共有（LINEなど）'):null,
+        h('button',{class:'btn',onclick:()=>modal.remove()},'閉じる')),
+      urls.map(u=>h('img',{src:u}))));
+  }catch(e){
+    console.error(e);
+    modal.replaceChildren(h('div',{class:'in'},h('b',null,'画像を作れませんでした'),h('div',{class:'small'},String(e&&e.message||e)),h('button',{class:'btn',onclick:()=>modal.remove()},'閉じる')));
+  }
+}
+
+// ---------- バックアップ ----------
+const blobToDataURL = b => new Promise(r=>{const f=new FileReader(); f.onload=()=>r(f.result); f.readAsDataURL(b);});
+async function exportBackup(){
+  try{
+    const out=[];
+    for(const r of ALL){
+      const c=JSON.parse(JSON.stringify({...r,front:{...r.front,blob:null},side:{...r.side,blob:null}}));
+      if(r.front.blob) c.front.img=await blobToDataURL(r.front.blob);
+      if(r.side.blob) c.side.img=await blobToDataURL(r.side.blob);
+      out.push(c);
+    }
+    const blob=new Blob([JSON.stringify({app:'shiseicheck-web',version:1,records:out})],{type:'application/json'});
+    const file=new File([blob],`shiseicheck_backup_${dateStr(Date.now())}.json`,{type:'application/json'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file]}); return; }catch(e){ if(e&&e.name==='AbortError') return; } }
+    const a=h('a',{href:URL.createObjectURL(blob),download:file.name}); document.body.append(a); a.click(); a.remove();
+  }catch(e){ alert('書き出せませんでした：'+(e&&e.message||e)); }
+}
+async function importBackup(file){
+  try{
+    const j=JSON.parse(await file.text()); let n=0;
+    for(const c of j.records||[]){
+      const toBlob=async s=>s?await (await fetch(s)).blob():null;
+      c.front.blob=await toBlob(c.front.img); delete c.front.img;
+      c.side.blob=await toBlob(c.side.img); delete c.side.img;
+      await DB.put(c); n++;
+    }
+    await loadAll(); render(); alert(n+'件を読み込みました。');
+  }catch(e){ alert('読み込めませんでした：'+(e&&e.message||e)); }
+}
+
+// ---------- 起動 ----------
+$('fileCam').addEventListener('change',e=>onPicked(e.target.files[0]));
+$('fileLib').addEventListener('change',e=>onPicked(e.target.files[0]));
+$('fileImport').addEventListener('change',e=>{ if(e.target.files[0]) importBackup(e.target.files[0]); e.target.value=''; });
+(async()=>{
+  try{ await loadAll(); }catch(e){ console.error(e); }
+  render();
+  // 検出モデルを先に読み込んでおく（待ち時間を減らす）
+  setTimeout(()=>{ loadLandmarker(()=>{}).catch(e=>console.error('model preload',e)); },800);
+})();
+
+// ---------- ライブカメラ（水平の傾きをリアルタイム表示） ----------
+async function openLiveCamera(){
+  // 傾きセンサーの許可は、押した直後に求める
+  let motionOK=false;
+  try{
+    if(typeof DeviceOrientationEvent!=='undefined'){
+      if(typeof DeviceOrientationEvent.requestPermission==='function'){ motionOK=(await DeviceOrientationEvent.requestPermission())==='granted'; }
+      else motionOK=true;
+    }
+  }catch(e){ motionOK=false; }
+  let stream=null;
+  try{
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) throw new Error('no getUserMedia');
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
+  }catch(e){
+    console.error(e);
+    setMsg('このページからはカメラを直接使えませんでした。「写真を撮る（標準カメラ）」で撮ってください。',true);
+    return;
+  }
+  const video=h('video',{playsinline:true,muted:true,autoplay:true,style:'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000'});
+  video.srcObject=stream; video.muted=true;
+  const hud=h('div',{style:'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;color:#fff;font-weight:800;text-shadow:0 0 6px #000,0 0 12px #000;pointer-events:none'});
+  const bar=h('div',{style:'width:min(60vw,420px);height:6px;border-radius:3px;background:#fff;margin:10px auto;box-shadow:0 0 6px #000'});
+  const t1=h('div',{style:'font-size:34px'}); const t2=h('div',{style:'font-size:26px'}); const t3=h('div',{style:'font-size:24px'});
+  hud.append(t1,bar,t2,t3);
+  const center=h('div',{style:'position:absolute;left:50%;top:0;bottom:0;width:2px;background:rgba(255,255,255,.55);pointer-events:none'});
+  const close=()=>{ window.removeEventListener('deviceorientation',onO); stream.getTracks().forEach(t=>t.stop()); wrap.remove(); };
+  const shutter=h('button',{style:'position:absolute;right:max(24px,env(safe-area-inset-right,0px));top:50%;transform:translateY(-50%);width:84px;height:84px;border-radius:50%;border:6px solid #fff;background:rgba(255,255,255,.35);',
+    onclick:async()=>{
+      const vw=video.videoWidth, vh=video.videoHeight; if(!vw) return;
+      const s=Math.min(1,1600/Math.max(vw,vh)), w=Math.round(vw*s), hh=Math.round(vh*s);
+      const cv=document.createElement('canvas'); cv.width=w; cv.height=hh; cv.getContext('2d').drawImage(video,0,0,w,hh);
+      const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',0.86));
+      close(); setMsg('撮影しました。'); await usePrepared({blob,width:w,height:hh,canvas:cv});
+    }});
+  const x=h('button',{class:'btn',style:'position:absolute;left:max(16px,env(safe-area-inset-left,0px));top:max(16px,env(safe-area-inset-top,0px))',onclick:close},'やめる');
+  const wrap=h('div',{style:'position:fixed;inset:0;background:#000;z-index:60'},video,center,hud,shutter,x);
+  document.body.append(wrap);
+  let lastRoll=null,lastPitch=null;
+  const TH=1.0;
+  function onO(e){
+    if(e.gamma==null||e.beta==null) return;
+    const a=((screen.orientation&&screen.orientation.angle)||window.orientation||0)%360;
+    let r,p;
+    if(a===0){ r=e.gamma; p=e.beta-90; }
+    else if(a===180){ r=-e.gamma; p=-(e.beta-90); }
+    else if(a===90){ r=e.beta-90; p=-e.gamma; }
+    else { r=-(e.beta-90); p=e.gamma; }
+    lastRoll=lastRoll==null?r:lastRoll*0.8+r*0.2; lastPitch=lastPitch==null?p:lastPitch*0.8+p*0.2;
+    const okR=Math.abs(lastRoll)<TH, okP=Math.abs(lastPitch)<TH;
+    t1.textContent=okR&&okP?'水平・垂直OK  いま撮れます':'傾きをなおしてください';
+    t1.style.color=okR&&okP?'#5dff9a':'#ffd34d';
+    bar.style.transform=`rotate(${(-lastRoll).toFixed(1)}deg)`; bar.style.background=okR?'#5dff9a':'#ffd34d';
+    t2.textContent=`左右の傾き ${Math.abs(lastRoll).toFixed(1)}°`; t2.style.color=okR?'#5dff9a':'#fff';
+    t3.textContent=`前後の傾き ${Math.abs(lastPitch).toFixed(1)}°`; t3.style.color=okP?'#5dff9a':'#fff';
+  }
+  if(motionOK){ window.addEventListener('deviceorientation',onO); t1.textContent='傾きを読み取り中…'; }
+  else { t1.textContent='傾きセンサーを使えません'; t2.textContent='カメラだけで撮れます'; }
+}
+
+</script>
+</body>
+</html>
