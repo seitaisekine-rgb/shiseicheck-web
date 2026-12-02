@@ -741,12 +741,13 @@ async function detectPose(canvas,isFront,onStatus){
   const asp=canvas.height/canvas.width; DET.asp=asp;
   const heel=best[useL?29:30];
   if((heel.visibility??0)>0.3 && toe){
-    const lowY=Math.max(heel.y,toe.y), H0=(lowY-pts[0].y)/0.93, floorY=lowY+0.03*H0;
+    const lowY=Math.max(heel.y,toe.y), H0=(lowY-pts[0].y)/0.93, floorY=lowY+0.04*H0;
     const H=(floorY-pts[0].y)/0.93;
     if(H>0.2){
       DET.H=H;
       const ax=heel.x+(toe.x-heel.x)*0.3, ay=floorY-0.04*H;
       pts[4]={x:ax,y:ay};
+      if(facingRight!=null) pts[0]={x:pts[0].x-(facingRight?1:-1)*0.02*H*asp,y:pts[0].y}; // 耳の点は頬寄り(前)に出やすいので少し後ろへ
       pts[3]={x:(pts[2].x+(ax-pts[2].x)*0.5+pts[3].x)/2,y:pts[2].y+(ay-pts[2].y)*0.5};
     }
   }
