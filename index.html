@@ -1369,8 +1369,7 @@ async function openLiveCamera(){
   const x=h('button',{class:'btn',style:'position:absolute;left:max(16px,env(safe-area-inset-left,0px));top:max(16px,env(safe-area-inset-top,0px))',onclick:close},'やめる');
   const wrap=h('div',{style:'position:fixed;inset:0;background:#000;z-index:60'},video,center,hud,shutter,x);
   document.body.append(wrap);
-  let lastRoll=null,lastPitch=null;
-  const TH=1.0;
+  let lastRoll=null,lastPitch=null,latched=false;
   function onO(e){
     if(e.gamma==null||e.beta==null) return;
     const a=((screen.orientation&&screen.orientation.angle)||window.orientation||0)%360;
@@ -1380,12 +1379,17 @@ async function openLiveCamera(){
     else if(a===90){ r=e.beta-90; p=-e.gamma; }
     else { r=-(e.beta-90); p=e.gamma; }
     lastRoll=lastRoll==null?r:lastRoll*0.8+r*0.2; lastPitch=lastPitch==null?p:lastPitch*0.8+p*0.2;
-    const okR=Math.abs(lastRoll)<TH, okP=Math.abs(lastPitch)<TH;
-    t1.textContent=okR&&okP?'水平・垂直OK  いま撮れます':'傾きをなおしてください';
-    t1.style.color=okR&&okP?'#5dff9a':'#ffd34d';
-    bar.style.transform=`rotate(${(-lastRoll).toFixed(1)}deg)`; bar.style.background=okR?'#5dff9a':'#ffd34d';
-    t2.textContent=`左右の傾き ${Math.abs(lastRoll).toFixed(1)}°`; t2.style.color=okR?'#5dff9a':'#fff';
-    t3.textContent=`前後の傾き ${Math.abs(lastPitch).toFixed(1)}°`; t3.style.color=okP?'#5dff9a':'#fff';
+    // ゆるめの基準。いったん合ったら、少し動いても「OK」を保つ
+    const okR=Math.abs(lastRoll)<=(latched?2.5:1.5), okP=Math.abs(lastPitch)<=(latched?5.0:3.5);
+    latched=okR&&okP;
+    const near=Math.abs(lastRoll)<=4.0&&Math.abs(lastPitch)<=7.0;
+    const col=latched?'#5dff9a':(near?'#ffd34d':'#ff7a6b');
+    t1.textContent=latched?'OK  いま撮れます':(near?'もう少しです':'傾きをなおしてください');
+    t1.style.color=col;
+    bar.style.transform=`rotate(${(-lastRoll).toFixed(1)}deg)`; bar.style.background=okR?'#5dff9a':col;
+    t2.textContent=`左右 ${Math.abs(lastRoll).toFixed(1)}°`+(okR?'':(lastRoll>0?'　右に傾いています':'　左に傾いています')); t2.style.color=okR?'#5dff9a':'#fff';
+    t3.textContent=`前後 ${Math.abs(lastPitch).toFixed(1)}°`+(okP?'':(lastPitch>0?'　上を向いています':'　下を向いています')); t3.style.color=okP?'#5dff9a':'#fff';
+    shutter.style.borderColor=latched?'#5dff9a':'#fff'; shutter.style.background=latched?'rgba(93,255,154,.55)':'rgba(255,255,255,.35)';
   }
   if(motionOK){ window.addEventListener('deviceorientation',onO); t1.textContent='傾きを読み取り中…'; }
   else { t1.textContent='傾きセンサーを使えません'; t2.textContent='カメラだけで撮れます'; }
