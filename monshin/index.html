@@ -669,7 +669,7 @@ function startHTML(){
   ''+(draft?draftHTML():'<button type="button" class="btn primary wide" data-act="begin">はじめる</button>')+
   '<div class="updbox"><button type="button" class="btn sm" data-act="reloadapp">最新版に更新する</button><div class="small">更新があったときは、このボタンを押すと最新の状態になります。<br><span style="white-space:nowrap">（この版の更新日時：'+APP_VER+'）</span></div></div></main>';
 }
-const APP_VER='2026年12月3日 17:50';
+const APP_VER='2026年12月3日 17:55';
 function draftHTML(){
   const d=new Date(draft.savedAt), hm=d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
   return '<div class="alert pre draftb"><b>前回の続きがあります（'+hm+'に保存）。</b><br>画面が読み込み直されたときの、自動保存です。</div><button type="button" class="btn primary wide" data-act="resume">続きから始める</button><button type="button" class="btn wide" data-act="newstart">新しく始める（前回の内容は消えます）</button>';
@@ -1033,16 +1033,18 @@ app.addEventListener('click',(ev)=>{
   else if(act==='reclateryes'){ recLater=false; consent.strokes=[]; consent.resign=true; staff=false; st='consent'; saveDraftSoon(); render(true); }
   else if(act==='recon'){ recState='on'; recAsk=false; render(false); }
   else if(act==='recskip'){ recState='skip'; recAsk=false; render(false); }
-  else if(act==='recend'){ recState=(recState==='ended')?'on':'ended'; render(false); if(staffTab==='sv') buildReviewKeep(); }
-  else if(act==='recfile'){ consent.sent=!consent.sent; render(false); if(staffTab==='sv') buildReviewKeep(); }
+  else if(act==='recend'){ recState=(recState==='ended')?'on':'ended'; rerenderKeep(); }
+  else if(act==='recfile'){ consent.sent=!consent.sent; rerenderKeep(); }
   else if(act==='tab'){ staffTab=t.dataset.t; render(true); if(staffTab==='sv'){ sheets=null; buildReview(); } }
   else if(act==='pdf') saveFile('pdf');
   else if(act==='data') saveFile('data');
   else if(act==='copy') copyText();
   else if(act==='edit'){ st='q'; idx=PG().length-1; render(true); }
-  else if(act==='reset'){ if(recState==='on'||recState==='todo') return; if(resetArmed){ clearTimeout(resetTimer); resetAll(); } else { resetArmed=true; render(false); buildReviewKeep(); resetTimer=setTimeout(()=>{resetArmed=false; if(st==='review'){render(false); buildReviewKeep();}},5000); } }
+  else if(act==='reset'){ if(recState==='on'||recState==='todo') return; if(resetArmed){ clearTimeout(resetTimer); resetAll(); } else { resetArmed=true; t.textContent='もう一度押すと、回答を消して終了します'; resetTimer=setTimeout(()=>{resetArmed=false; const b=document.querySelector('[data-act=reset]'); if(b&&!(recState==='on'||recState==='todo')) b.textContent='回答を消して終了';},5000); } }
 });
 function buildReviewKeep(){ if(sheets) paintPreview(); }
+/* 保存タブなどで、押した場所から画面が飛ばないように、スクロール位置を保ったまま描き直す */
+function rerenderKeep(){ const y=window.scrollY; render(false); if(staffTab==='sv') buildReviewKeep(); window.scrollTo(0,y); requestAnimationFrame(()=>window.scrollTo(0,y)); setTimeout(()=>window.scrollTo(0,y),120); }
 function toKata(s){ return s.replace(/[\u3041-\u3096]/g,(ch)=>String.fromCharCode(ch.charCodeAt(0)+0x60)); }
 function kataFix(el){ const p=PARTS[el.dataset.bind]; if(!p||!p.kata) return; const pos=el.selectionStart, nv=toKata(el.value); if(nv!==el.value){ el.value=nv; try{el.setSelectionRange(pos,pos);}catch(e){} } }
 app.addEventListener('compositionend',(ev)=>{ if(ev.target.dataset&&ev.target.dataset.bind){ if(ev.target.dataset.bind==='zip'){ onZipInput(ev.target); return; } kataFix(ev.target); a[ev.target.dataset.bind]=ev.target.value; } });
