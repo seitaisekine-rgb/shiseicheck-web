@@ -855,7 +855,7 @@ function planSheetEl(kind,name,dateText,items){
 // 計画シートの画面
 const PL={kind:null,name:'',date:Date.now(),items:['','','']};
 function openPlan(rec){
-  PL.kind=null; PL.name=rec.customerName||''; PL.date=rec.date; PL.items=planItems(recordValues(rec)); PL.rec=rec;
+  PL.kind=null; PL.back=null; PL.name=rec.customerName||''; PL.date=rec.date; PL.items=planItems(recordValues(rec)); PL.rec=rec;
   S.screen='plan'; renderPlan(); window.scrollTo(0,0);
 }
 function renderPlan(){
@@ -899,7 +899,7 @@ async function makePlanImage(){
   }catch(e){ console.error(e); modal.replaceChildren(h('div',{class:'in'},h('b',null,'画像を作れませんでした'),h('div',{class:'small'},String(e&&e.message||e)),h('button',{class:'btn',onclick:()=>modal.remove()},'閉じる'))); }
 }
 
-const APP_VER='2026年12月3日 13:23';
+const APP_VER='2026年12月3日 17:12';
 // ===== 画面 =====
 const $ = id => document.getElementById(id);
 function h(tag, attrs, ...kids){
