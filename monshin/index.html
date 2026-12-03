@@ -186,6 +186,17 @@ textarea.inp{line-height:1.7;resize:vertical}
 body{word-break:auto-phrase;line-break:strict;text-wrap:pretty}
 .inkw{margin-top:8px}
 canvas.ink.sm{height:104px}
+canvas.ink.big3{height:176px}
+canvas.ink.big6{height:308px}
+.srow .smemo{grid-column:1 / -1;margin-top:6px}
+.srow canvas.ink.memoink{background:#fffdf6;border-color:#e4d6a8}
+canvas.ink.memoink{height:64px}
+.smemo .inkw{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:stretch}
+.smemo .inkb{flex-direction:column;justify-content:flex-start;margin-top:0;gap:6px}
+.smemo .inkb .small{display:none}
+.smemo .inkb .btn.sm{padding:4px 10px;min-height:0;font-size:13px;width:100%}
+.sfig{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.sfig .mapr{display:flex;flex-wrap:wrap;gap:6px}
 canvas.ink{display:block;width:100%;height:300px;border:1.5px solid var(--line);border-radius:4px;background:#fff;touch-action:none}
 .inkb{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:6px;flex-wrap:wrap}
 .inkb .small{margin-right:auto;font-size:13px;color:#6b6f78}
@@ -411,7 +422,7 @@ function buildBlocks(d){
   const secs=[]; activeQ(a).forEach(q=>{let s=secs.find(x=>x.t===q.sec); if(!s){s={t:q.sec,qs:[]};secs.push(s);} s.qs.push(q);});
   secs.forEach(s=>{
     const nts=(d.staff&&d.staff.notes)||{};
-    const rows=s.qs.filter(q=>!q.skipRow).map(q=>{const v=qValue(q,a,now); const ink=inkImgOf(q,a,520); const mm=(nts[q.id]||'').trim(); return '<div class="row"><div class="rl">'+esc(q.label)+'</div><div class="rv'+(v?'':' empty')+'">'+((ink&&isInkQ(q))?ink:((v?esc(v):'—')+ink))+(mm?'<div class="rn">メモ：'+esc(mm)+'</div>':'')+'</div></div>';});
+    const rows=s.qs.filter(q=>!q.skipRow).map(q=>{const v=qValue(q,a,now); const ink=inkImgOf(q,a,520); const mm=(nts[q.id]||'').trim(), mi=inkImgTag(((d.staff&&d.staff.ink)||{})['S_m_'+q.id],420); return '<div class="row"><div class="rl">'+esc(q.label)+'</div><div class="rv'+(v?'':' empty')+'">'+((ink&&isInkQ(q))?ink:((v?esc(v):'—')+ink))+(mm?'<div class="rn">メモ：'+esc(mm)+'</div>':'')+(mi?'<div class="rn">メモ：'+mi+'</div>':'')+'</div></div>';});
     for(let i=0;i<rows.length;i+=8){blocks.push('<section class="blk"><h2>'+esc(s.t)+(i?'（つづき）':'')+'</h2>'+rows.slice(i,i+8).join('')+'</section>');}
     if(s.t==='お悩みについて'){
       const ps=VIEWS.filter(v=>v.k[0]==='h').map(v=>viewHTML(v,marks,{w:112})).join('');
@@ -421,9 +432,10 @@ function buildBlocks(d){
     }
   });
   const sf=d.staff||{}, cn=sf.counseling||{}, gl=(sf.general||'').trim();
-  if(gl) blocks.push('<section class="blk"><h2>口頭問診の全体メモ</h2><div class="memo-t">'+esc(gl)+'</div></section>');
-  const cl=[['ご提案した内容',cn.proposal],['お話しの記録',cn.talk],['次回に向けて',cn.next]].filter(x=>(x[1]||'').trim());
-  if(cl.length) blocks.push('<section class="blk"><h2>カウンセリング記録</h2>'+cl.map(x=>'<div class="row"><div class="rl">'+x[0]+'</div><div class="rv memo-t">'+esc(x[1].trim())+'</div></div>').join('')+'</section>');
+  const sink=sf.ink||{}, shw={}; Object.keys(sink).forEach(k=>{ if(Array.isArray(sink[k])&&sink[k].length) shw[k.slice(2)]=1; }); const im=(k,w)=>inkImgTag(sink['S_'+k],w||600);
+  if(gl||shw.general) blocks.push('<section class="blk"><h2>口頭問診の全体メモ</h2>'+(gl?'<div class="memo-t">'+esc(gl)+'</div>':'')+im('general')+'</section>');
+  const cl=[['ご提案した内容',cn.proposal,'proposal'],['お話しの記録',cn.talk,'talk'],['次回に向けて',cn.next,'next']].filter(x=>(x[1]||'').trim()||shw[x[2]]);
+  cl.forEach(x=>blocks.push('<section class="blk"><h2>カウンセリング記録：'+x[0]+'</h2>'+((x[1]||'').trim()?'<div class="memo-t">'+esc(x[1].trim())+'</div>':'')+im(x[2])+'</section>'));
   if(d.consent&&d.consent.signed){ const sd=new Date(d.consent.signedAt); blocks.push('<section class="blk"><h2>免責事項同意書</h2><div class="row"><div class="rl">署名日時</div><div class="rv">'+fmtDateJP(sd)+'</div></div><div class="row"><div class="rl">録音への了承</div><div class="rv">'+(d.consent.recordingAgreed?'了承あり':'了承なし')+'</div></div><div class="row"><div class="rl">ご署名</div><div class="rv"><img src="'+d.consent.signature+'" alt="署名" style="width:300px;height:100px;display:block;border-bottom:1px solid #c9ccd2"></div></div>'+(d.consent.guardianSignature?'<div class="row"><div class="rl">保護者ご署名</div><div class="rv"><img src="'+d.consent.guardianSignature+'" alt="保護者署名" style="width:300px;height:100px;display:block;border-bottom:1px solid #c9ccd2"></div></div>':'')+'</section>'); }
   blocks.push('<div class="foot">ご記入いただいた内容は、施術とご案内のためにのみ使用します。</div>');
   return blocks;
@@ -467,7 +479,11 @@ const app=document.getElementById('app');
 let st='start', idx=0, a={}, marks=[], sheets=null, resetArmed=false, resetTimer=null, createdAt=new Date().toISOString();
 let rid=newId();
 let staff=false, pinOpen=false, pin='', pinErr=false;
-let staffTab='ans', staffNotes={}, gnote='', counsel={proposal:'',talk:'',next:''};
+let staffTab='ans', staffNotes={}, gnote='', counsel={proposal:'',talk:'',next:''}, staffInk={};
+function inkGet(k){ return k.slice(0,2)==='S_'?staffInk[k]:a[k+'Ink']; }
+function inkSet(k,v){ if(k.slice(0,2)==='S_') staffInk[k]=v; else a[k+'Ink']=v; }
+function staffHw(){ const o={}; Object.keys(staffInk).forEach(k=>{ if(Array.isArray(staffInk[k])&&staffInk[k].length) o[k.slice(2)]=inkPng(staffInk[k],900); }); return o; }
+function sInkBox(k,cls,hint){ return '<div class="inkw"><canvas class="ink '+cls+'" data-ink="S_'+k+'" aria-label="手書きの枠"></canvas><div class="inkb"><span class="small">'+(hint||'Apple Pencilで書けます')+'</span><button type="button" class="btn sm" data-act="inkundo" data-k="S_'+k+'">1つ戻す</button><button type="button" class="btn sm" data-act="inkclear" data-k="S_'+k+'">すべて消す</button></div></div>'; }
 /* ---- 同意書・録音（録音はiPadの「ボイスメモ」。このアプリは促しと確認だけ） ---- */
 const CONSENT_VER='2026-11-30-B';
 let consent={signed:false,rec:false,strokes:[],png:'',gstrokes:[],gpng:'',signedAt:''}, recState='none', recAsk=false;
@@ -504,13 +520,13 @@ function zipAuto(d){
 const DRAFT_KEY='sekine_intake_draft_v1', DRAFT_MAX_MS=12*60*60*1000;
 let draft=readDraft(), draftTimer=null;
 function readDraft(){ try{ const s=localStorage.getItem(DRAFT_KEY); if(!s) return null; const d=JSON.parse(s); if(!d||!d.savedAt||Date.now()-d.savedAt>DRAFT_MAX_MS){ localStorage.removeItem(DRAFT_KEY); return null; } return d; }catch(e){ return null; } }
-function hasData(){ return consent.signed || consent.rec || Object.keys(a).some(k=>{const v=a[k]; return Array.isArray(v)?v.length:!!v;}) || marks.length>0 || gnote.trim() || Object.keys(staffNotes).some(k=>(staffNotes[k]||'').trim()) || Object.keys(counsel).some(k=>(counsel[k]||'').trim()); }
-function saveDraftNow(){ try{ if(!hasData()){ if(st!=='start') localStorage.removeItem(DRAFT_KEY); return; } localStorage.setItem(DRAFT_KEY,JSON.stringify({savedAt:Date.now(),st:st==='start'?'q':st,idx:idx,consent:consent,recState:recState,a:a,marks:marks,createdAt:createdAt,rid:rid,staff:staff,staffTab:staffTab,staffNotes:staffNotes,gnote:gnote,counsel:counsel})); }catch(e){} }
+function hasData(){ return consent.signed || consent.rec || Object.keys(a).some(k=>{const v=a[k]; return Array.isArray(v)?v.length:!!v;}) || marks.length>0 || gnote.trim() || Object.keys(staffNotes).some(k=>(staffNotes[k]||'').trim()) || Object.keys(counsel).some(k=>(counsel[k]||'').trim()) || Object.keys(staffInk).some(k=>Array.isArray(staffInk[k])&&staffInk[k].length); }
+function saveDraftNow(){ try{ if(!hasData()){ if(st!=='start') localStorage.removeItem(DRAFT_KEY); return; } localStorage.setItem(DRAFT_KEY,JSON.stringify({savedAt:Date.now(),st:st==='start'?'q':st,idx:idx,consent:consent,recState:recState,a:a,marks:marks,createdAt:createdAt,rid:rid,staff:staff,staffTab:staffTab,staffNotes:staffNotes,gnote:gnote,counsel:counsel,staffInk:staffInk})); }catch(e){} }
 function saveDraftSoon(){ clearTimeout(draftTimer); draftTimer=setTimeout(saveDraftNow,400); }
 function clearDraft(){ clearTimeout(draftTimer); try{ localStorage.removeItem(DRAFT_KEY); }catch(e){} draft=null; }
 function restoreDraft(){
   const d=draft; if(!d) return;
-  a=d.a||{}; marks=d.marks||[]; createdAt=d.createdAt||createdAt; rid=d.rid||rid; staff=!!d.staff; staffTab=d.staffTab||'ans'; staffNotes=d.staffNotes||{}; gnote=d.gnote||''; counsel=Object.assign({proposal:'',talk:'',next:''},d.counsel||{});
+  a=d.a||{}; marks=d.marks||[]; createdAt=d.createdAt||createdAt; rid=d.rid||rid; staff=!!d.staff; staffTab=d.staffTab||'ans'; staffNotes=d.staffNotes||{}; gnote=d.gnote||''; counsel=Object.assign({proposal:'',talk:'',next:''},d.counsel||{}); staffInk=d.staffInk||{};
   consent=Object.assign({signed:false,rec:false,strokes:[],png:'',gstrokes:[],gpng:'',signedAt:''},d.consent||{}); recState=d.recState||'none'; recAsk=false;
   st=(d.st==='review')?'review':(d.st==='consent'?'consent':'q'); idx=Math.max(0,Math.min(d.idx||0,PG().length-1)); draft=null;
 }
@@ -519,7 +535,7 @@ function birthISO(){const y=+a.by,m=+a.bm,d=+a.bd; return (y&&m&&d)?(y+'-'+Strin
 function record(){return {app:'seitai-sekine',kind:'intake',v:1,id:rid,visitId:rid,createdAt:createdAt,
   patient:{name:(a.name||'').trim(),kana:(a.kana||'').trim(),birth:birthISO(),tel:(a.tel||'').trim()},
   a:JSON.parse(JSON.stringify(a)),marks:JSON.parse(JSON.stringify(marks)),
-  staff:{notes:cleanNotes(),general:gnote,counseling:JSON.parse(JSON.stringify(counsel))},
+  staff:{notes:cleanNotes(),general:gnote,counseling:JSON.parse(JSON.stringify(counsel)),ink:JSON.parse(JSON.stringify(staffInk)),handwriting:staffHw()},
   consent:consent.signed?{version:CONSENT_VER,signed:true,signedAt:consent.signedAt,recordingAgreed:!!consent.rec,signature:consent.png,guardianSignature:consent.gpng||''}:null,
   recording:{agreed:!!consent.rec,state:recState},
   handwriting:Object.assign({main:inkPng(a.mainInk,900)},...Object.keys(PARTS).filter(k=>Array.isArray(a[k+'__oInk'])&&a[k+'__oInk'].length).map(k=>({[k+'_other']:inkPng(a[k+'__oInk'],900)})),...Object.keys(PARTS).filter(k=>k!=='main'&&Array.isArray(a[k+'Ink'])&&a[k+'Ink'].length).map(k=>({[k]:inkPng(a[k+'Ink'],900)})))};}
@@ -534,7 +550,7 @@ function startHTML(){
   ''+(draft?draftHTML():'<button type="button" class="btn primary wide" data-act="begin">はじめる</button>')+
   '<div class="updbox"><button type="button" class="btn sm" data-act="reloadapp">最新版に更新する</button><div class="small">更新があったときは、このボタンを押すと最新の状態になります。<br><span style="white-space:nowrap">（この版の更新日時：'+APP_VER+'）</span></div></div></main>';
 }
-const APP_VER='2026年12月3日 15:30';
+const APP_VER='2026年12月3日 15:54';
 function draftHTML(){
   const d=new Date(draft.savedAt), hm=d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
   return '<div class="alert pre draftb"><b>前回の続きがあります（'+hm+'に保存）。</b><br>画面が読み込み直されたときの、自動保存です。</div><button type="button" class="btn primary wide" data-act="resume">続きから始める</button><button type="button" class="btn wide" data-act="newstart">新しく始める（前回の内容は消えます）</button>';
@@ -581,6 +597,7 @@ function partHTML(p,q){
   }
   return h+'</div>';
 }
+function mapFigHTML(hw,bw){ return '<div class="mapw sfig"><div class="mapr">'+VIEWS.filter(v=>v.k[0]==='h').map(v=>viewHTML(v,marks,{w:hw})).join('')+'</div><div class="mapr">'+VIEWS.filter(v=>v.k[0]==='b').map(v=>viewHTML(v,marks,{w:bw})).join('')+'</div></div>'; }
 function mapCountText(){const o=marks.filter(m=>m.t==='o').length,d=marks.filter(m=>m.t==='d').length; return marks.length?('○ '+o+'か所　◎ '+d+'か所'):'まだ印はありません';}
 function PG(){return pagesOf(a);}
 function pgNow(){return PG()[idx];}
@@ -678,7 +695,7 @@ function staffRows(){
     if(q.sec!==sec){sec=q.sec; h+='<h3 class="ssec">'+esc(sec)+'</h3>';}
     const v=q.skipRow?mapCountText():qValue(q,a,now);
     const ink=q.skipRow?'':inkImgOf(q,a,440);
-    h+='<div class="srow"><div class="sl">'+esc(q.label)+'</div><div class="sv'+(v?'':' empty')+'">'+((ink&&isInkQ(q))?ink:((v?esc(v):'—')+ink))+'</div><input class="inp memo" type="text"'+TXT_ATTR+' data-memo="'+q.id+'" placeholder="ペンでメモ" value="'+esc(staffNotes[q.id]||'')+'"></div>';
+    h+='<div class="srow"><div class="sl">'+esc(q.label)+'</div><div class="sv'+(v?'':' empty')+'">'+((ink&&isInkQ(q))?ink:((v?esc(v):'—')+ink))+(q.skipRow&&marks.length?mapFigHTML(96,128):'')+'</div><div class="smemo">'+((staffNotes[q.id]||'').trim()?'<div class="small">メモ：'+esc(staffNotes[q.id])+'</div>':'')+sInkBox('m_'+q.id,'sm memoink','メモ（Apple Pencil）')+'</div></div>';
   });
   return h;
 }
@@ -691,9 +708,9 @@ function staffHTML(){
   const tabs=[['ans','回答とメモ'],['cn','カウンセリング'],['sv','保存']].map(x=>'<button type="button" class="tab'+(staffTab===x[0]?' on':'')+'" data-act="tab" data-t="'+x[0]+'">'+x[1]+'</button>').join('');
   let h=topHTML('スタッフ用',false)+'<div class="tabs">'+recBarHTML()+'<div class="tabsin">'+tabs+'</div></div>'+(recAsk?recOverlayHTML():'')+'<main class="wrap multi stf">'+ptHTML();
   if(staffTab==='ans'){
-    h+='<section class="qb"><h2>口頭問診の全体メモ</h2><p class="hint">回答の一覧を見ながら、聞き取った内容を、ペンでそのまま書き込めます。</p><textarea class="inp" rows="3"'+TXT_ATTR+' data-gn="1" placeholder="この枠に、ペンで書けます">'+esc(gnote)+'</textarea></section>'+staffRows();
+    h+='<section class="qb"><h2>口頭問診の全体メモ</h2><p class="hint">回答の一覧を見ながら、聞き取った内容を、Apple Pencilで書き込めます。</p>'+(gnote.trim()?'<div class="memo-t">'+esc(gnote)+'</div>':'')+sInkBox('general','big3')+'</section>'+staffRows();
   } else if(staffTab==='cn'){
-    const f=(k,t,hint)=>'<section class="qb"><h2>'+t+'</h2>'+(hint?'<p class="hint">'+hint+'</p>':'')+'<textarea class="inp" rows="6"'+TXT_ATTR+' data-cn="'+k+'" placeholder="この枠に、ペンで書けます">'+esc(counsel[k]||'')+'</textarea></section>';
+    const f=(k,t,hint)=>'<section class="qb"><h2>'+t+'</h2>'+(hint?'<p class="hint">'+hint+'</p>':'')+((counsel[k]||'').trim()?'<div class="memo-t">'+esc(counsel[k])+'</div>':'')+sInkBox(k,'big6')+'</section>';
     h+=f('proposal','ご提案した内容','施術の方針、通院のめやす、セルフケアなど。')+f('talk','お話しの記録','お客様のご希望、ご不安、ご質問など。')+f('next','次回に向けて','次回の予定、確認したいことなど。');
   } else {
     const chk=(act,on,t)=>'<button type="button" class="chip m'+(on?' on':'')+'" data-act="'+act+'" aria-pressed="'+on+'">'+t+'</button>';
@@ -803,13 +820,13 @@ function bodyTap(k,ev,el){
 function updNext(){const b=document.getElementById('nextBtn'); if(b) b.textContent=nextLabel();}
 function next(){ if(idx>=PG().length-1){ pinOpen=false; pin=''; pinErr=false; if(!consent.signed){ st='consent'; staff=false; render(true); } else { st='review'; staff=false; render(true); buildReview(); } } else { idx++; render(true); } }
 function back(){ if(idx>0){ idx--; render(true); } }
-function resetAll(){ clearDraft(); staffTab='ans'; staffNotes={}; gnote=''; counsel={proposal:'',talk:'',next:''}; staff=false; pinOpen=false; pin=''; pinErr=false; consent={signed:false,rec:false,strokes:[],png:'',gstrokes:[],gpng:'',signedAt:''}; recState='none'; recAsk=false; a={}; marks=[]; sheets=null; idx=0; st='start'; resetArmed=false; createdAt=new Date().toISOString(); rid=newId(); render(true); }
+function resetAll(){ clearDraft(); staffTab='ans'; staffNotes={}; gnote=''; staffInk={}; counsel={proposal:'',talk:'',next:''}; staff=false; pinOpen=false; pin=''; pinErr=false; consent={signed:false,rec:false,strokes:[],png:'',gstrokes:[],gpng:'',signedAt:''}; recState='none'; recAsk=false; a={}; marks=[]; sheets=null; idx=0; st='start'; resetArmed=false; createdAt=new Date().toISOString(); rid=newId(); render(true); }
 
 /* 手書きの枠：Apple Pencilの線だけを描く（ペンを一度でも使ったら、指・手のひらは無視） */
 let inkPenSeen=false, inkCur=null, inkPid=null;
 function inkSeg(c,p0,p1){ const x=c.getContext('2d'), w=c.clientWidth; x.beginPath(); x.moveTo(p0[0]*w,p0[1]*w); x.lineTo(p1[0]*w+(p0===p1?.1:0),p1[1]*w); x.stroke(); }
 function inkDraw(c){
-  const k=c.dataset.ink, S=Array.isArray(a[k+'Ink'])?a[k+'Ink']:[], w=c.clientWidth, h=c.clientHeight, r=window.devicePixelRatio||1;
+  const k=c.dataset.ink, S=Array.isArray(inkGet(k))?inkGet(k):[], w=c.clientWidth, h=c.clientHeight, r=window.devicePixelRatio||1;
   c.width=Math.round(w*r); c.height=Math.round(h*r); const x=c.getContext('2d'); x.setTransform(r,0,0,r,0,0);
   x.strokeStyle='#e6e8ec'; x.lineWidth=1; for(let y=44;y<h;y+=44){ x.beginPath(); x.moveTo(10,y); x.lineTo(w-10,y); x.stroke(); }
   x.lineWidth=2.4; x.lineCap='round'; x.lineJoin='round'; x.strokeStyle='#2e3035';
@@ -823,9 +840,9 @@ function inkInit(){
       if(e.pointerType==='pen') inkPenSeen=true;
       if(e.pointerType==='touch'&&inkPenSeen) return;   // 手のひら・指は無視
       e.preventDefault(); try{c.setPointerCapture(e.pointerId);}catch(_){}
-      if(!Array.isArray(a[k+'Ink'])) a[k+'Ink']=[];
+      if(!Array.isArray(inkGet(k))) inkSet(k,[]);
       if(inkCur) return; inkPid=e.pointerId;
-      inkCur=[pt(e)]; a[k+'Ink'].push(inkCur); inkSeg(c,inkCur[0],inkCur[0]);
+      inkCur=[pt(e)]; inkGet(k).push(inkCur); inkSeg(c,inkCur[0],inkCur[0]);
     });
     c.addEventListener('pointermove',(e)=>{ if(!inkCur||e.pointerId!==inkPid) return; e.preventDefault(); const evs=(e.getCoalescedEvents?e.getCoalescedEvents():[e]); (evs.length?evs:[e]).forEach(ev=>{ const p=pt(ev), l=inkCur[inkCur.length-1]; inkCur.push(p); inkSeg(c,l,p); }); });
     const end=(e)=>{ if(!inkCur||(e&&e.pointerId!==inkPid)) return; inkCur=null; inkPid=null; saveDraftSoon(); const nb=document.getElementById('nextBtn'); if(nb&&typeof nextLabel==='function') nb.textContent=nextLabel(); };
@@ -848,7 +865,7 @@ app.addEventListener('click',(ev)=>{
   const t=ev.target.closest('[data-act]'); if(!t) return; const act=t.dataset.act;
   if(act==='resume'){ restoreDraft(); render(true); if(st==='review'&&(!staff||staffTab==='sv')) buildReview(); }
   else if(act==='newstart'){ clearDraft(); createdAt=new Date().toISOString(); rid=newId(); st='q'; idx=0; render(true); }
-  else if(act==='inkundo'||act==='inkclear'){ const k=t.dataset.k; if(Array.isArray(a[k+'Ink'])){ if(act==='inkundo') a[k+'Ink'].pop(); else a[k+'Ink']=[]; } const c=app.querySelector('canvas.ink[data-ink="'+k+'"]'); if(c) inkDraw(c); saveDraftSoon(); }
+  else if(act==='inkundo'||act==='inkclear'){ const k=t.dataset.k; if(Array.isArray(inkGet(k))){ if(act==='inkundo') inkGet(k).pop(); else inkSet(k,[]); } const c=app.querySelector('canvas.ink[data-ink="'+k+'"]'); if(c) inkDraw(c); saveDraftSoon(); }
   else if(act==='begin'){ createdAt=new Date().toISOString(); st='q'; idx=0; render(true); }
   else if(act==='reloadapp'){ try{ if(window.parent!==window){ window.parent.location.reload(); return; } }catch(e){} try{ location.replace(location.pathname+'?v='+Date.now()); }catch(e){ location.reload(); } }
   else if(act==='next') next();
