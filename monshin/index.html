@@ -205,6 +205,8 @@ canvas.ink.memoink{height:64px}
 .docl{display:flex;flex-direction:column;gap:4px;padding:14px 16px;border:1px solid var(--line);border-left:4px solid #7ec0d0;border-radius:8px;text-decoration:none;color:inherit;background:#fff}
 .docl b{font-size:17px}
 .docl span{font-size:14px;opacity:.75}
+.posejump{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:28px;padding-top:16px;border-top:1px dotted var(--line)}
+.posejump a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .poser{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px dotted var(--line)}
 .poser a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .sfig{display:flex;flex-direction:column;gap:6px;margin-top:6px}
@@ -667,9 +669,10 @@ function startHTML(){
   '<p>全部で15ページほど、5〜10分ほどです。お悩みに合わせて、質問が変わります。分からないところは、そのまま次へ進んでください。質問の意味が分からないときは、スタッフにお声がけください。</p>'+
   '<p class="small">回答は、このiPadの中だけで扱い、外には送りません。</p><p class="small">iPadとApple Pencilをお使いの場合は、文字を入力する欄にペンでそのまま書けます（iPadの設定でScribbleがオンのとき）。</p>'+
   ''+(draft?draftHTML():'<button type="button" class="btn primary wide" data-act="begin">はじめる</button>')+
+  '<div class="posejump"><a class="btn sm" href="../">スタッフ用：姿勢チェックへ</a><span class="small"><span class="nw">2回目以降の来院など、</span><span class="nw">問診票を使わずに測るとき</span></span></div>'+
   '<div class="updbox"><button type="button" class="btn sm" data-act="reloadapp">最新版に更新する</button><div class="small">更新があったときは、このボタンを押すと最新の状態になります。<br><span style="white-space:nowrap">（この版の更新日時：'+APP_VER+'）</span></div></div></main>';
 }
-const APP_VER='2026年12月3日 18:05';
+const APP_VER='2026年12月3日 18:18';
 function draftHTML(){
   const d=new Date(draft.savedAt), hm=d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
   return '<div class="alert pre draftb"><b>前回の続きがあります（'+hm+'に保存）。</b><br>画面が読み込み直されたときの、自動保存です。</div><button type="button" class="btn primary wide" data-act="resume">続きから始める</button><button type="button" class="btn wide" data-act="newstart">新しく始める（前回の内容は消えます）</button>';
