@@ -691,7 +691,7 @@ async function recAppShare(n,auto){
   if(!all.length){ alert('録音が見つかりませんでした。'); return; }
   const whole=(n===-1), k=whole?all.length-1:Math.max(0,Math.min(isNaN(n)?(REC.si||0):n,all.length-1)), fs=whole?all.slice():[all[k]];   // 区切りが複数あるときは、1個ずつ送る（ショートカットは1個ずつ文字にするため）
   if(navigator.canShare&&navigator.canShare({files:fs})){
-    try{ await navigator.share({files:fs}); REC.needTap=false; REC.si=Math.max(REC.si||0,k+1); rerenderKeep(); return; }
+    try{ await navigator.share({files:fs}); REC.shared=true; REC.needTap=false; REC.si=Math.max(REC.si||0,k+1); rerenderKeep(); return; }
     catch(e){ if(e&&e.name==='AbortError') return; }
   }
   if(auto){ REC.needTap=true; rerenderKeep(); return; }   // 押してから時間がたつと共有できないことがある → ②のボタンを出す
@@ -704,7 +704,7 @@ function recSaveHTML(chk){
   if(app){
     if(recState==='on') h+='<div class="alert pre">録音が続いています（<span class="nw">お客様が退店されたら止めます）。</span></div>';
     h+='<div class="trbtns"><button type="button" class="btn primary" data-act="recappgo">① 録音を終えて、文字起こしする</button>'+(REC.needTap?'<button type="button" class="btn primary" data-act="recappshare" data-n="-1">① もう一度：文字起こしに送る</button>':'')+'<button type="button" class="btn primary" data-act="transpaste">② 文字起こしを貼り付ける</button></div>'+
-       ((REC.ready&&REC.ready.length>1)?'<details class="recalt"><summary>録音が'+REC.ready.length+'個に分かれています（1個ずつ送る場合）</summary><div class="trbtns">'+REC.ready.map((f,n)=>'<button type="button" class="btn'+(n<(REC.si||0)?' done':'')+'" data-act="recappshare" data-n="'+n+'">'+(n+1)+'個目を送る'+(n<(REC.si||0)?'（済）':'')+'</button>').join('')+'</div><p class="small"><span class="nw">まとめて送って一部しか文字にならないときは、</span><span class="nw">1個ずつ送って②を押します</span><span class="nw">（②の文字は後ろに足されます）。</span></p></details>':'')+'<p class="small"><span class="nw">①で出てくる一覧から</span><span class="nw">「セキネ文字起こし」を選びます。</span><span class="nw">文字起こしが終わるまで少し待ち、</span><span class="nw">この画面で②を押します。</span><br><span class="nw">（iPadの「ショートカット」に</span><span class="nw">「セキネ文字起こし」がある場合）</span></p>';
+       ((REC.ready&&REC.ready.length>1)?'<details class="recalt"><summary>録音が'+REC.ready.length+'個に分かれています（1個ずつ送る場合）</summary><div class="trbtns">'+REC.ready.map((f,n)=>'<button type="button" class="btn'+(n<(REC.si||0)?' done':'')+'" data-act="recappshare" data-n="'+n+'">'+(n+1)+'個目を送る'+(n<(REC.si||0)?'（済）':'')+'</button>').join('')+'</div><p class="small"><span class="nw">まとめて送って一部しか文字にならないときは、</span><span class="nw">1個ずつ送って②を押します</span><span class="nw">（②の文字は後ろに足されます）。</span></p></details>':'')+'<p class="small"><span class="nw">①で出てくる一覧から</span><span class="nw">「セキネ文字起こし」を選びます。</span><span class="nw">文字起こしが終わるまで少し待ち、</span><span class="nw">この画面で②を押します</span><span class="nw">（②を押さずに「MacBookへまとめて送る」を押しても、</span><span class="nw">文字起こしは自動で入ります）。</span><br><span class="nw">（iPadの「ショートカット」に</span><span class="nw">「セキネ文字起こし」がある場合）</span></p>';
     if(recState==='ended'&&!(REC.ready&&REC.ready.length)) h+='<p class="small"><button type="button" class="btn sm" data-act="recappreload">録音を読み込み直す</button></p>';
     h+='<div class="chips">'+chk('recfile',!!consent.sent,'文字起こしを、下の欄に貼った')+'</div>';
   } else {
@@ -828,7 +828,7 @@ function startHTML(){
   '<div class="posejump"><a class="btn sm" href="../">スタッフ用：姿勢チェックへ</a><span class="small"><span class="nw">2回目以降の来院など、</span><span class="nw">問診票を使わずに測るとき</span></span></div>'+
   '<div class="updbox"><button type="button" class="btn sm" data-act="reloadapp">最新版に更新する</button><div class="small">更新があったときは、このボタンを押すと最新の状態になります。<br><span style="white-space:nowrap">（この版の更新日時：'+APP_VER+'）</span></div></div></main>';
 }
-const APP_VER='2026年12月3日 23:10';
+const APP_VER='2026年12月3日 23:12';
 function draftHTML(){
   const d=new Date(draft.savedAt), hm=d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
   return '<div class="alert pre draftb"><b>前回の続きがあります（'+hm+'に保存）。</b><br>画面が読み込み直されたときの、自動保存です。</div><button type="button" class="btn primary wide" data-act="resume">続きから始める</button><button type="button" class="btn wide" data-act="newstart">新しく始める（前回の内容は消えます）</button>';
@@ -1118,11 +1118,16 @@ async function prepBundle(){
   if(el) el.textContent=bundle.rid===rid?(bundle.n?'問診票のデータと、姿勢の測定'+bundle.n+'件（写真'+bundle.files.filter(f=>/\.jpg$/.test(f.name)).length+'枚）を、1回のAirDropで送ります。':'問診票のデータを送ります。（この来院の姿勢の測定は、まだありません）'):'姿勢の測定を準備できませんでした。問診票のデータだけ送ります。';
 }
 async function sendAll(){
+  // 文字起こしがまだ欄に無ければ、ここで貼り付けまで済ませる（①のあと②を押さなくてもよい）
+  if(recMode==='app'&&REC.shared&&!(counsel.trans||'').trim()&&navigator.clipboard&&navigator.clipboard.readText){
+    try{ const t=((await navigator.clipboard.readText())||'').trim(); if(t){ counsel.trans=t; consent.sent=true; saveDraftNow(); rerenderKeep(); } }catch(e){}
+  }
   const jf=new File([JSON.stringify(record(),null,1)],fname('問診票データ','json'),{type:'application/json'});
   const all=[jf].concat(bundle.rid===rid?bundle.files:[]);
   if(navigator.canShare&&navigator.canShare({files:all})){
     try{ await navigator.share({files:all}); setMsg('送りました（'+all.length+'ファイル）。MacBookでは、届いたファイルをまとめて顧客管理アプリに入れてください。'+((recState==='on')?'　※ボイスメモの録音が続いています。':'')); return; }
-    catch(e){ if(e&&e.name==='AbortError'){ setMsg('送るのをやめました。'); return; } }
+    catch(e){ if(e&&e.name==='AbortError'){ setMsg('送るのをやめました。'); return; }
+      if(e&&e.name==='NotAllowedError'){ setMsg('文字起こしを入れました。もう一度「MacBookへまとめて送る」を押してください。'); return; } }
   }
   for(const f of all){ const u=URL.createObjectURL(f), x=document.createElement('a'); x.href=u; x.download=f.name; document.body.appendChild(x); x.click(); x.remove(); setTimeout(()=>URL.revokeObjectURL(u),60000); await new Promise(r=>setTimeout(r,300)); }
   setMsg('ファイルを保存しました（'+all.length+'ファイル）。');
