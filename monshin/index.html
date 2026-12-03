@@ -238,7 +238,9 @@ canvas.ink{display:block;width:100%;height:300px;border:1.5px solid var(--line);
 .consent .ctext h2:first-child{margin-top:0}
 .consent .ctext p,.consent .ctext li{font-size:17px;line-height:1.9;color:var(--ink);margin:0}
 .consent .ctext ul{margin:4px 0 0;padding-left:22px}
-.consent .ctext .sendall{margin:4px 0 14px}
+.consent .ctext .trh{font-size:17px;margin:16px 0 4px}
+textarea.trans{width:100%;box-sizing:border-box;font-size:16px;line-height:1.6;padding:10px 12px;border:1.5px solid #c9ccd2;border-radius:10px;font-family:inherit}
+.sendall{margin:4px 0 14px}
 .sendall .btn{font-size:19px;padding:14px 26px}
 .sendall .small{margin-top:6px}
 .recsec{margin:26px -8px 8px;padding:18px 20px 20px;border:2px solid #7ec0d0;border-radius:10px;background:#f3fafc}
@@ -502,7 +504,7 @@ const app=document.getElementById('app');
 let st='start', idx=0, a={}, marks=[], sheets=null, resetArmed=false, resetTimer=null, createdAt=new Date().toISOString();
 let rid=newId();
 let staff=false, pinOpen=false, pin='', pinErr=false;
-let staffTab='ans', staffNotes={}, gnote='', counsel={proposal:'',talk:'',next:''}, staffInk={};
+let staffTab='ans', staffNotes={}, gnote='', counsel={proposal:'',talk:'',next:'',trans:''}, staffInk={};
 const LOOKUP_Q=new Set(['job','hosp','ill','alg','sur','cur','med','exe','hob','how']);
 let staffLookup={};
 /* すべての手書き欄の読み取り（2026-12-03 院長OK）。送るのは線だけ。結果はMacの正字欄の初期値になる。キーは記録の handwriting と同じ（スタッフのメモは s:キー） */
@@ -701,7 +703,7 @@ function startHTML(){
   '<div class="posejump"><a class="btn sm" href="../">スタッフ用：姿勢チェックへ</a><span class="small"><span class="nw">2回目以降の来院など、</span><span class="nw">問診票を使わずに測るとき</span></span></div>'+
   '<div class="updbox"><button type="button" class="btn sm" data-act="reloadapp">最新版に更新する</button><div class="small">更新があったときは、このボタンを押すと最新の状態になります。<br><span style="white-space:nowrap">（この版の更新日時：'+APP_VER+'）</span></div></div></main>';
 }
-const APP_VER='2026年12月3日 20:31';
+const APP_VER='2026年12月3日 20:43';
 function draftHTML(){
   const d=new Date(draft.savedAt), hm=d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
   return '<div class="alert pre draftb"><b>前回の続きがあります（'+hm+'に保存）。</b><br>画面が読み込み直されたときの、自動保存です。</div><button type="button" class="btn primary wide" data-act="resume">続きから始める</button><button type="button" class="btn wide" data-act="newstart">新しく始める（前回の内容は消えます）</button>';
@@ -775,7 +777,7 @@ const CONSENT_HTML=
  '<h2>次に該当する方は、施術をお受けいただけません</h2><ul><li>妊娠中、または妊娠の可能性がある方</li><li>飲酒されている方</li><li>体調が優れない方（風邪・怪我・打撲・やけど・抜歯後1週間以内など）</li><li>感染症で服薬・治療中の方（予防接種後3日以内を含む）</li><li>医師から施術を受けることを止められている方</li><li>施術中に、当院が中止したほうがよいと判断した場合</li></ul>'+
  '<h2>次に該当する方は、施術をお断りする場合があります</h2><ul><li>ご自身のお身体と向き合うお気持ちをお持ちでない方</li><li>ご連絡のないキャンセルを繰り返される方</li><li>ご予約時間より大幅に早いご来院や、遅刻が続く方</li><li>施術の方法や内容をご指定される方</li><li>施術中にスマートフォン等を操作される方</li><li>施術に適した服装へのご協力をいただけない方</li></ul>'+
  '<h2>万が一のとき</h2><ul><li>当院の過失によりお怪我などが生じた場合は、当院が加入する賠償責任保険の範囲で対応いたします。</li><li>次の場合に生じた体調の変化については、当院は責任を負いかねます。<ul><li>「施術をお受けいただけない方」に該当することを申告されなかった場合</li><li>問診でのご申告が事実と異なっていた場合</li><li>好転反応など、施術に伴う一時的な反応</li></ul></li></ul>'+
- '<h2>施術中の会話の録音について</h2><p>施術中のお話を正確に記録し、お一人おひとりの施術計画に活かすため、ご来院中の会話を録音させていただきたいと考えております。</p><ul><li>録音は、記録の作成と施術計画の検討にのみ使用します。</li><li>院が管理するタブレット端末とパソコン内にのみ保存します。</li><li>院のパソコン内でAIの機能により文字にして要約します。外部のサービスには送りません。</li><li>要約を作成したあと、録音は削除します。要約は、施術の記録として保管します。</li><li>第三者への提供はしません。</li></ul>'+
+ '<h2>施術中の会話の録音について</h2><p>施術中のお話を正確に記録し、お一人おひとりの施術計画に活かすため、ご来院中の会話を録音させていただきたいと考えております。</p><ul><li>録音は、記録の作成と施術計画の検討にのみ使用します。</li><li>院が管理するタブレット端末とパソコン内にのみ保存します。</li><li>院の端末内でAIの機能により文字にして要約します。外部のサービスには送りません。</li><li>要約を作成したあと、録音は削除します。要約は、施術の記録として保管します。</li><li>第三者への提供はしません。</li></ul>'+
  '@@REC@@'+
  '<h2>個人情報・18歳未満の方</h2><ul><li>問診票・施術記録などの個人情報は、施術とご予約のご連絡にのみ使用し、法令に基づく場合を除き第三者に提供しません。</li><li>手書きでご記入いただいた内容（お名前・ご住所・お電話番号などを除く）は、内容の確認のため、外部の文字認識サービスで文字に変換する場合があります。</li><li>18歳未満の方は、保護者の方の同伴と、保護者の方のご署名が必要です。</li></ul>';
 function ymdJP(d){ return d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日'; }
@@ -872,9 +874,9 @@ function staffHTML(){
   } else {
     const chk=(act,on,t)=>'<button type="button" class="chip m'+(on?' on':'')+'" data-act="'+act+'" aria-pressed="'+on+'">'+t+'</button>';
     if(recState==='on'||recState==='todo'||recState==='skip'||recState==='ended'){
-      h+='<section class="qb"><h2>MacBookへ渡す前の確認</h2>'+(recState==='on'?'<div class="alert pre">ボイスメモの録音が、続いています。MacBookへ渡す前に、録音を止めてください。</div>':'')+(recState==='todo'?'<div class="alert pre">ボイスメモの録音が、始まっていません。録音する場合は、上の赤い帯をタップしてください。</div>':'')+'<div class="chips">'+chk('recend',recState==='ended','ボイスメモの録音を終了した')+chk('recfile',!!consent.sent,'録音ファイルを、MacBookへAirDropした')+'</div><p class="small">AirDropのあと、iPadのボイスメモの録音は、削除してください（同意書の「要約を作成したあと、録音は削除します」のため）。</p></section>';
+      h+='<section class="qb"><h2>MacBookへ渡す前の確認</h2>'+(recState==='on'?'<div class="alert pre">ボイスメモの録音が、続いています。MacBookへ渡す前に、録音を止めてください。</div>':'')+(recState==='todo'?'<div class="alert pre">ボイスメモの録音が、始まっていません。録音する場合は、上の赤い帯をタップしてください。</div>':'')+'<div class="chips">'+chk('recend',recState==='ended','ボイスメモの録音を終了した')+chk('recfile',!!consent.sent,'文字起こしを、下の欄に貼った')+'</div>'+(recState!=='skip'?'<h3 class="trh">会話の文字起こし</h3><p class="hint">ボイスメモで録音を開き、<span class=\"nw\">文字起こしを表示して、</span><span class=\"nw\">全部コピーし、</span><span class=\"nw\">ここに貼り付けます。</span><br><span class=\"nw\">「MacBookへまとめて送る」で</span><span class=\"nw\">一緒に送られ、</span><span class=\"nw\">要約はMacBookで作ります。</span></p><textarea class="trans" data-cn="trans" rows="8" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="ここに文字起こしを貼り付け">'+esc(counsel.trans||'')+'</textarea>':'')+'<p class="small">iPadのボイスメモの録音は、<span class=\"nw\">MacBookで要約ができたら</span><span class=\"nw\">削除してください。</span><br><span class=\"nw\">（同意書の「要約を作成したあと、録音は削除します」のため）</span></p></section>';
     }
-    h+='<section class="qb"><h2>保存</h2><p class="hint">口頭問診のメモとカウンセリングの記録も、一緒に保存されます。</p><div class="sendall"><button type="button" class="btn primary" data-act="sendall">MacBookへまとめて送る</button><p class="small" id="bundleinfo">問診票のデータと、この来院の姿勢の測定（写真つき）を、1回のAirDropで送ります。</p></div><div class="acts"><button type="button" class="btn" data-act="pdf">PDFを保存</button><button type="button" class="btn" data-act="data">データを保存（管理表用）</button><button type="button" class="btn" data-act="copy">回答をコピー</button></div><div id="msg" class="msg" aria-live="polite"></div></section>'+
+    h+='<section class="qb"><h2>保存</h2><p class="hint">口頭問診のメモとカウンセリングの記録も、一緒に保存されます。</p><div class="sendall"><button type="button" class="btn primary" data-act="sendall">MacBookへまとめて送る</button><p class="small" id="bundleinfo">問診票のデータ（会話の文字起こしを含む）と、この来院の姿勢の測定（写真つき）を、1回のAirDropで送ります。</p></div><div class="acts"><button type="button" class="btn" data-act="pdf">PDFを保存</button><button type="button" class="btn" data-act="data">データを保存（管理表用）</button><button type="button" class="btn" data-act="copy">回答をコピー</button></div><div id="msg" class="msg" aria-live="polite"></div></section>'+
     '<section class="qb"><h2>一覧のプレビュー</h2><div id="pv" class="pv"><p class="hint">一覧を作成しています…</p></div></section>'+
     '<section class="qb"><div class="acts"><button type="button" class="btn" data-act="edit">回答をなおす</button><button type="button" class="btn danger" data-act="reset">'+((recState==='on'||recState==='todo')?'録音を終了してから、押してください':(resetArmed?'もう一度押すと、回答を消して終了します':'回答を消して終了'))+'</button></div><p class="small">スタッフの方へ：「データを保存」のファイルは、姿勢分析アプリでの読み込みと、MacBookの管理表への取り込みに使います。MacBookへ渡したら、タブレットに保存されたファイルは削除してください。</p></section>';
   }
@@ -1038,7 +1040,7 @@ function bodyTap(k,ev,el){
 function updNext(){const b=document.getElementById('nextBtn'); if(b) b.textContent=nextLabel();}
 function next(){ if(idx>=PG().length-1){ pinOpen=false; pin=''; pinErr=false; if(!consent.signed){ st='consent'; staff=false; render(true); } else { st='review'; staff=false; render(true); buildReview(); } } else { idx++; render(true); } }
 function back(){ if(idx>0){ idx--; render(true); } }
-function resetAll(){ clearDraft(); staffTab='ans'; staffNotes={}; gnote=''; staffInk={}; staffLookup={}; hwRead={}; counsel={proposal:'',talk:'',next:''}; staff=false; pinOpen=false; pin=''; pinErr=false; consent={signed:false,rec:false,strokes:[],png:'',gstrokes:[],gpng:'',signedAt:''}; recState='none'; recAsk=false; a={}; marks=[]; sheets=null; idx=0; st='start'; resetArmed=false; createdAt=new Date().toISOString(); rid=newId(); render(true); }
+function resetAll(){ clearDraft(); staffTab='ans'; staffNotes={}; gnote=''; staffInk={}; staffLookup={}; hwRead={}; counsel={proposal:'',talk:'',next:'',trans:''}; staff=false; pinOpen=false; pin=''; pinErr=false; consent={signed:false,rec:false,strokes:[],png:'',gstrokes:[],gpng:'',signedAt:''}; recState='none'; recAsk=false; a={}; marks=[]; sheets=null; idx=0; st='start'; resetArmed=false; createdAt=new Date().toISOString(); rid=newId(); render(true); }
 
 /* 手書きの枠：Apple Pencilの線だけを描く（ペンを一度でも使ったら、指・手のひらは無視） */
 let inkPenSeen=false, inkCur=null, inkPid=null;
@@ -1127,7 +1129,7 @@ function rerenderKeep(){ const y=window.scrollY; render(false); if(staffTab==='s
 function toKata(s){ return s.replace(/[\u3041-\u3096]/g,(ch)=>String.fromCharCode(ch.charCodeAt(0)+0x60)); }
 function kataFix(el){ const p=PARTS[el.dataset.bind]; if(!p||!p.kata) return; const pos=el.selectionStart, nv=toKata(el.value); if(nv!==el.value){ el.value=nv; try{el.setSelectionRange(pos,pos);}catch(e){} } }
 app.addEventListener('compositionend',(ev)=>{ if(ev.target.dataset&&ev.target.dataset.bind){ if(ev.target.dataset.bind==='zip'){ onZipInput(ev.target); return; } kataFix(ev.target); a[ev.target.dataset.bind]=ev.target.value; } });
-app.addEventListener('input',(ev)=>{ saveDraftSoon(); const ds=ev.target.dataset||{}; if(ds.memo!==undefined){ staffNotes[ds.memo]=ev.target.value; return; } if(ds.lk!==undefined){ staffLookup[ds.lk]=staffLookup[ds.lk]||{}; staffLookup[ds.lk].word=ev.target.value; staffLookup[ds.lk].typed=true; return; } if(ds.gn!==undefined){ gnote=ev.target.value; return; } if(ds.cn!==undefined){ counsel[ds.cn]=ev.target.value; return; } const id=ev.target.dataset&&ev.target.dataset.bind; if(id==='zip'){ if(!ev.isComposing) onZipInput(ev.target); else a.zip=ev.target.value; updNext(); return; } if(id){ if(!ev.isComposing) kataFix(ev.target); a[id]=ev.target.value; if(id==='by'||id==='bm'){ if(+a.bd>maxDay()) a.bd=''; render(false); } updNext(); } });
+app.addEventListener('input',(ev)=>{ saveDraftSoon(); const ds=ev.target.dataset||{}; if(ds.cn!==undefined){ counsel[ds.cn]=ev.target.value; return; } if(ds.memo!==undefined){ staffNotes[ds.memo]=ev.target.value; return; } if(ds.lk!==undefined){ staffLookup[ds.lk]=staffLookup[ds.lk]||{}; staffLookup[ds.lk].word=ev.target.value; staffLookup[ds.lk].typed=true; return; } if(ds.gn!==undefined){ gnote=ev.target.value; return; } if(ds.cn!==undefined){ counsel[ds.cn]=ev.target.value; return; } const id=ev.target.dataset&&ev.target.dataset.bind; if(id==='zip'){ if(!ev.isComposing) onZipInput(ev.target); else a.zip=ev.target.value; updNext(); return; } if(id){ if(!ev.isComposing) kataFix(ev.target); a[id]=ev.target.value; if(id==='by'||id==='bm'){ if(+a.bd>maxDay()) a.bd=''; render(false); } updNext(); } });
 app.addEventListener('keydown',(ev)=>{ if(ev.key==='Enter'&&ev.target.dataset&&ev.target.dataset.lk!==undefined&&!ev.isComposing){ ev.preventDefault(); staffLookup[ev.target.dataset.lk]=staffLookup[ev.target.dataset.lk]||{}; staffLookup[ev.target.dataset.lk].word=ev.target.value; doLookup(ev.target.dataset.lk); return; } if(ev.key==='Enter'&&ev.target.tagName==='INPUT'&&st==='q'){ ev.preventDefault(); next(); } });
 
 window.addEventListener('pagehide',saveDraftNow); document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden') saveDraftNow(); });
