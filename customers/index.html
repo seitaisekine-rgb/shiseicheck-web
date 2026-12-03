@@ -99,7 +99,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月3日 20:30';
+const APP_VER='2026年12月3日 21:00';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -141,6 +141,7 @@ async function importRecord(d){
   if(old){ // 上書き更新。customerId・正字は引き継ぐ
     d.customerId=old.customerId;
     if(d.kind==="intake"&&old.transcript)d.transcript=old.transcript;
+    if(d.kind==="intake"&&old.conv)d.conv=old.conv;
     d.__imported=old.__imported;
     await put("records",{key,...d});return;
   }
@@ -217,6 +218,18 @@ const hwItems=r=>{const o=[];
   return o};
 const LOOKMAP={job:["job"],hosp:["hospDept","hospRes_other"],ill:["ill_other"],alg:["algText"],sur:["surText"],cur:["curText"],med:["medText"],exe:["exeText"],hob:["hob"],how:["howSns","how_other","howRef"]};
 const safeUrl=u=>/^https:\/\//.test(u||"")?u:"";
+function convHtml(r){
+  const cv=r.conv||{};
+  return `<div class="card" style="margin:10px 0;border-top-width:2px"><b>会話の記録(録音)</b>
+    <p class="muted small" style="margin:4px 0">iPadで文字にした会話を貼り、要約はこのMacの中で作ります。外部のサービスには送りません。</p>
+    <div class="muted">文字起こし</div>
+    <textarea rows="6" data-cv="${esc(r.key)}" data-f="transcript" placeholder="ボイスメモの文字起こしを貼り付けてください">${esc(cv.transcript||"")}</textarea>
+    <p><button class="ghost" data-copyprompt="${esc(r.key)}">要約の依頼文をコピー</button> <span class="muted small">コピーして、Macの「メモ」などのAppleのライティングツール(要約)や、院内で使うMac内の道具に貼ります。</span></p>
+    <div class="muted">要約(施術の記録として保管)</div>
+    <textarea rows="6" data-cv="${esc(r.key)}" data-f="summary" placeholder="要約を貼り付けるか、直接入力してください">${esc(cv.summary||"")}</textarea>
+    <label class="opt" style="margin-top:8px"><input type="checkbox" data-cv="${esc(r.key)}" data-f="recordingDeleted" ${cv.recordingDeleted?"checked":""}> iPadとMacの録音ファイルを削除しました</label>
+    <p><button data-savecv="${esc(r.key)}">会話の記録を保存</button>${cv.at?` <span class="muted small">保存:${esc(new Date(cv.at).toLocaleString("ja-JP"))}</span>`:""}</p></div>`;
+}
 function lookupBlock(id,L){
   if(!L)return "";
   return `<div class="card" style="margin:6px 0;padding:8px 12px;border-top-width:2px"><div class="muted">口頭問診で調べた内容:${esc(HWQ[id]||id)}(${esc(L.word)})${L.at?" ／ "+esc(isNaN(new Date(L.at))?String(L.at):new Date(L.at).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})):""}</div>`+
@@ -273,7 +286,14 @@ async function renderDetail(){
     // 押したときだけ、正字した言葉だけで検索を開く(お名前などは含めない)
     window.open("https://www.google.com/search?q="+encodeURIComponent(w),"_blank","noopener");
   });
-  box.querySelectorAll("textarea[data-t]").forEach(x=>x.dataset.orig=x.value);
+  box.querySelectorAll("textarea[data-t],textarea[data-cv],input[data-cv]").forEach(x=>x.dataset.orig=x.type==="checkbox"?String(x.checked):x.value);
+  box.querySelectorAll("[data-savecv]").forEach(b=>b.onclick=async()=>{await saveConv(b.dataset.savecv);await renderList();renderDetail()});
+  box.querySelectorAll("[data-copyprompt]").forEach(b=>b.onclick=async()=>{
+    const t=box.querySelector(`textarea[data-cv="${b.dataset.copyprompt}"][data-f="transcript"]`).value.trim();
+    if(!t)return alert("先に、文字起こしを入力してください");
+    const txt="次の整体の施術中の会話を、施術の記録として、日本語で簡潔に要約してください。症状・原因の見立て・提案した施術・セルフケア・次回に向けて、の順に箇条書きで。会話にないことは書かないでください。\n\n"+t;
+    try{await navigator.clipboard.writeText(txt);alert("コピーしました。要約に使う場所に貼り付けてください。")}catch{alert("コピーできませんでした。文字起こしを選んで、手でコピーしてください。")}
+  });
   box.querySelectorAll("[data-save]").forEach(b=>b.onclick=async()=>{await saveTranscripts(b.dataset.save);await renderList();renderDetail()});
 }
 async function saveTranscripts(key){
@@ -282,20 +302,26 @@ async function saveTranscripts(key){
   if(Object.keys(tr).length){tr.at=new Date().toISOString();r.transcript=tr}else delete r.transcript;
   await put("records",r);
 }
+async function saveConv(key){
+  const r=await get("records",key);const cv={...(r.conv||{})};
+  document.querySelectorAll(`#detail [data-cv="${key}"]`).forEach(x=>{cv[x.dataset.f]=x.type==="checkbox"?x.checked:x.value.trim()});
+  cv.at=new Date().toISOString();r.conv=cv;await put("records",r);
+}
 /* 保存していない正字があるとき、画面を移る前に確認する */
 function dirtyKeys(){
   const k=new Set();
   document.querySelectorAll("#detail textarea[data-t]").forEach(x=>{if(x.dataset.orig!==undefined&&x.value!==x.dataset.orig)k.add(x.dataset.t)});
+  document.querySelectorAll("#detail [data-cv]").forEach(x=>{const v=x.type==="checkbox"?String(x.checked):x.value;if(x.dataset.orig!==undefined&&v!==x.dataset.orig)k.add("c:"+x.dataset.cv)});
   return [...k];
 }
 async function confirmLeave(){
   const ks=dirtyKeys();if(!ks.length)return true;
-  const v=await ask(`<h3>保存していない正字があります</h3><p>このまま移動すると、入力した正字は消えます。</p>
+  const v=await ask(`<h3>保存していない入力があります</h3><p>このまま移動すると、入力した正字や会話の記録は消えます。</p>
     <p style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
     <button class="ghost" onclick="_done('back')">戻る</button>
     <button class="danger" onclick="_done('go')">保存せず移動する</button>
     <button onclick="_done('save')">保存して移動</button></p>`);
-  if(v==="save"){for(const k of ks)await saveTranscripts(k);return true}
+  if(v==="save"){for(const k of ks)k.startsWith("c:")?await saveConv(k.slice(2)):await saveTranscripts(k);return true}
   return v==="go";
 }
 window.addEventListener("beforeunload",e=>{if(dirtyKeys().length){e.preventDefault();e.returnValue=""}});
@@ -316,6 +342,7 @@ async function visitHtml(v){
       }else if(r.a?.main){h+=`<p><b>いちばんお困りのこと</b>:${esc(r.a.main)}</p>`}
       const a={...(r.a||{})};delete a.main;delete a.mainInk;
       h+=`<details><summary>回答の一覧</summary>${rows(a)}</details>`;
+      h+=convHtml(r);
       if(r.staff){
         h+=`<details open><summary>口頭問診・カウンセリング</summary>`;
         if(r.staff.general)h+=`<p><b>全体メモ</b><br>${esc(r.staff.general).replace(/\n/g,"<br>")}</p>`;
