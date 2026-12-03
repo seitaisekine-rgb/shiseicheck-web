@@ -203,7 +203,7 @@ canvas.ink.memoink{height:64px}
 .lkr a{color:#2f6b78}
 .sfig{display:flex;flex-direction:column;gap:6px;margin-top:6px}
 .sfig .mapr{display:flex;flex-wrap:wrap;gap:6px}
-canvas.ink{display:block;width:100%;height:300px;border:1.5px solid var(--line);border-radius:4px;background:#fff;touch-action:none}
+canvas.ink{display:block;width:100%;height:300px;border:1.5px solid var(--line);border-radius:4px;background:#fff;touch-action:pan-y pinch-zoom}
 .inkb{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:6px;flex-wrap:wrap}
 .inkb .small{margin-right:auto;font-size:13px;color:#6b6f78}
 .updbox{margin-top:36px;padding-top:14px;border-top:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
@@ -238,7 +238,7 @@ canvas.ink{display:block;width:100%;height:300px;border:1.5px solid var(--line);
 .sigw{margin-top:18px;margin-bottom:96px}
 .sigl{font-size:16px;font-weight:700;color:var(--ink);display:flex;gap:14px;align-items:baseline;flex-wrap:wrap}
 .sigl span{font-size:14px;font-weight:400;color:#6b6f78}
-.sig{display:block;width:100%;height:190px;margin-top:8px;border:1.5px solid var(--line);border-radius:4px;background:#fff;touch-action:none}
+.sig{display:block;width:100%;height:190px;margin-top:8px;border:1.5px solid var(--line);border-radius:4px;background:#fff;touch-action:pan-y pinch-zoom}
 .sigb{margin-top:8px;display:flex;justify-content:flex-end;gap:10px}
 .btn:disabled{opacity:.45;cursor:default}
 .recbar{display:block;width:100%;padding:12px 20px;font-family:inherit;font-size:17px;font-weight:700;text-align:left;border:0;color:var(--ink)}
@@ -644,7 +644,7 @@ function startHTML(){
   ''+(draft?draftHTML():'<button type="button" class="btn primary wide" data-act="begin">はじめる</button>')+
   '<div class="updbox"><button type="button" class="btn sm" data-act="reloadapp">最新版に更新する</button><div class="small">更新があったときは、このボタンを押すと最新の状態になります。<br><span style="white-space:nowrap">（この版の更新日時：'+APP_VER+'）</span></div></div></main>';
 }
-const APP_VER='2026年12月3日 16:13';
+const APP_VER='2026年12月3日 16:14';
 function draftHTML(){
   const d=new Date(draft.savedAt), hm=d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
   return '<div class="alert pre draftb"><b>前回の続きがあります（'+hm+'に保存）。</b><br>画面が読み込み直されたときの、自動保存です。</div><button type="button" class="btn primary wide" data-act="resume">続きから始める</button><button type="button" class="btn wide" data-act="newstart">新しく始める（前回の内容は消えます）</button>';
@@ -745,14 +745,14 @@ function sigInit(){
     const seg=(p0,p1)=>{ const x=c.getContext('2d'), w=c.clientWidth, h=c.clientHeight; x.beginPath(); x.moveTo(p0[0]*w,p0[1]*h); x.lineTo(p1[0]*w+(p0===p1?.1:0),p1[1]*h); x.stroke(); };
     c.addEventListener('pointerdown',(e)=>{
       if(e.pointerType==='pen') inkPenSeen=true;
-      if(e.pointerType==='touch'&&inkPenSeen) return;   // 手のひら・指は無視
+      if(e.pointerType==='touch') return;   // 指・手のひらは線にしない（スクロールに使う）
       if(sigCur) return;
       e.preventDefault(); try{c.setPointerCapture(e.pointerId);}catch(_){} pid=e.pointerId;
       sigCur=[pt(e)]; consent[key].push(sigCur); seg(sigCur[0],sigCur[0]);
     });
     c.addEventListener('pointermove',(e)=>{ if(!sigCur||e.pointerId!==pid) return; e.preventDefault(); const evs=(e.getCoalescedEvents?e.getCoalescedEvents():[e]); (evs.length?evs:[e]).forEach(ev=>{ const p=pt(ev), l=sigCur[sigCur.length-1]; sigCur.push(p); seg(l,p); }); });
     const end=(e)=>{ if(!sigCur||(e&&e.pointerId!==pid)) return; sigCur=null; pid=null; saveDraftSoon(); const b=document.getElementById('signBtn'); if(b) b.disabled=!consent.strokes.length; };
-    c.addEventListener('touchstart',(e)=>{ if(inkPenSeen&&[...e.changedTouches].every(t=>t.touchType!=='stylus')) return; e.preventDefault(); },{passive:false});
+    const stl=(e)=>{ if([...e.changedTouches].some(t=>t.touchType==='stylus')) e.preventDefault(); }; c.addEventListener('touchstart',stl,{passive:false}); c.addEventListener('touchmove',stl,{passive:false});
     c.addEventListener('pointerup',end); c.addEventListener('pointercancel',end);
   });
 }
@@ -932,7 +932,7 @@ function inkInit(){
     const pt=(e)=>{ const b=c.getBoundingClientRect(); return [+(Math.max(0,Math.min(1,(e.clientX-b.left)/b.width))).toFixed(4),+(Math.max(0,Math.min(b.height/b.width,(e.clientY-b.top)/b.width))).toFixed(4)]; };
     c.addEventListener('pointerdown',(e)=>{
       if(e.pointerType==='pen') inkPenSeen=true;
-      if(e.pointerType==='touch'&&inkPenSeen) return;   // 手のひら・指は無視
+      if(e.pointerType==='touch') return;   // 指・手のひらは線にしない（スクロールに使う）
       e.preventDefault(); try{c.setPointerCapture(e.pointerId);}catch(_){}
       if(!Array.isArray(inkGet(k))) inkSet(k,[]);
       if(inkCur) return; inkPid=e.pointerId;
@@ -941,7 +941,7 @@ function inkInit(){
     c.addEventListener('pointermove',(e)=>{ if(!inkCur||e.pointerId!==inkPid) return; e.preventDefault(); const evs=(e.getCoalescedEvents?e.getCoalescedEvents():[e]); (evs.length?evs:[e]).forEach(ev=>{ const p=pt(ev), l=inkCur[inkCur.length-1]; inkCur.push(p); inkSeg(c,l,p); }); });
     const end=(e)=>{ if(!inkCur||(e&&e.pointerId!==inkPid)) return; inkCur=null; inkPid=null; saveDraftSoon(); const nb=document.getElementById('nextBtn'); if(nb&&typeof nextLabel==='function') nb.textContent=nextLabel(); };
     c.addEventListener('pointerup',end); c.addEventListener('pointercancel',end);
-    c.addEventListener('touchstart',(e)=>{ if(inkPenSeen&&[...e.changedTouches].every(t=>t.touchType!=='stylus')) return; e.preventDefault(); },{passive:false});
+    const stl=(e)=>{ if([...e.changedTouches].some(t=>t.touchType==='stylus')) e.preventDefault(); }; c.addEventListener('touchstart',stl,{passive:false}); c.addEventListener('touchmove',stl,{passive:false});
   });
 }
 /* 「いちばんつらいこと」の手書き枠を、画面いっぱいに広げる */
