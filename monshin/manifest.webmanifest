@@ -1,0 +1,17 @@
+{
+ "name": "整体セキネ 問診票",
+ "short_name": "問診票",
+ "display": "standalone",
+ "orientation": "any",
+ "background_color": "#ffffff",
+ "theme_color": "#7ec0d0",
+ "start_url": "./",
+ "icons": [
+  {
+   "src": "pwa/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ],
+ "scope": "./"
+}
