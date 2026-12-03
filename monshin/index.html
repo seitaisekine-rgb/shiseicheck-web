@@ -669,7 +669,7 @@ function startHTML(){
   ''+(draft?draftHTML():'<button type="button" class="btn primary wide" data-act="begin">はじめる</button>')+
   '<div class="updbox"><button type="button" class="btn sm" data-act="reloadapp">最新版に更新する</button><div class="small">更新があったときは、このボタンを押すと最新の状態になります。<br><span style="white-space:nowrap">（この版の更新日時：'+APP_VER+'）</span></div></div></main>';
 }
-const APP_VER='2026年12月3日 17:55';
+const APP_VER='2026年12月3日 18:05';
 function draftHTML(){
   const d=new Date(draft.savedAt), hm=d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
   return '<div class="alert pre draftb"><b>前回の続きがあります（'+hm+'に保存）。</b><br>画面が読み込み直されたときの、自動保存です。</div><button type="button" class="btn primary wide" data-act="resume">続きから始める</button><button type="button" class="btn wide" data-act="newstart">新しく始める（前回の内容は消えます）</button>';
@@ -771,7 +771,7 @@ function sigInit(){
     c.addEventListener('pointerdown',(e)=>{
       if(e.pointerType==='pen') inkPenSeen=true;
       if(e.pointerType==='touch') return;   // 指・手のひらは線にしない（スクロールに使う）
-      if(sigCur) return;
+      sigCur=null;
       e.preventDefault(); try{c.setPointerCapture(e.pointerId);}catch(_){} pid=e.pointerId;
       sigCur=[pt(e)]; consent[key].push(sigCur); seg(sigCur[0],sigCur[0]);
     });
@@ -849,6 +849,7 @@ function staffHTML(){
   return h+'</main>';
 }
 function render(focus){
+  inkCur=null; inkPid=null; sigCur=null;
   saveDraftSoon();
   if(st==='start') app.innerHTML=startHTML();
   else if(st==='q') app.innerHTML=qHTML();
@@ -966,6 +967,8 @@ function resetAll(){ clearDraft(); staffTab='ans'; staffNotes={}; gnote=''; staf
 
 /* 手書きの枠：Apple Pencilの線だけを描く（ペンを一度でも使ったら、指・手のひらは無視） */
 let inkPenSeen=false, inkCur=null, inkPid=null;
+/* 画面の外や描き直しで線の終わりを取りこぼしたときの保険 */
+['pointerup','pointercancel'].forEach(ev=>window.addEventListener(ev,(e)=>{ if(inkCur&&e.pointerId===inkPid){ inkCur=null; inkPid=null; saveDraftSoon(); } if(sigCur){ sigCur=null; } },false));
 function inkSeg(c,p0,p1){ const x=c.getContext('2d'), w=c.clientWidth; x.beginPath(); x.moveTo(p0[0]*w,p0[1]*w); x.lineTo(p1[0]*w+(p0===p1?.1:0),p1[1]*w); x.stroke(); }
 function inkDraw(c){
   const k=c.dataset.ink, S=Array.isArray(inkGet(k))?inkGet(k):[], w=c.clientWidth, h=c.clientHeight, r=window.devicePixelRatio||1;
@@ -983,7 +986,7 @@ function inkInit(){
       if(e.pointerType==='touch') return;   // 指・手のひらは線にしない（スクロールに使う）
       e.preventDefault(); try{c.setPointerCapture(e.pointerId);}catch(_){}
       if(!Array.isArray(inkGet(k))) inkSet(k,[]);
-      if(inkCur) return; inkPid=e.pointerId;
+      inkCur=null; inkPid=e.pointerId;   // 前の線の終わりを取りこぼしていても、新しい線を描けるようにする
       inkCur=[pt(e)]; inkGet(k).push(inkCur); inkSeg(c,inkCur[0],inkCur[0]);
     });
     c.addEventListener('pointermove',(e)=>{ if(!inkCur||e.pointerId!==inkPid) return; e.preventDefault(); const evs=(e.getCoalescedEvents?e.getCoalescedEvents():[e]); (evs.length?evs:[e]).forEach(ev=>{ const p=pt(ev), l=inkCur[inkCur.length-1]; inkCur.push(p); inkSeg(c,l,p); }); });
