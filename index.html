@@ -899,7 +899,7 @@ async function makePlanImage(){
   }catch(e){ console.error(e); modal.replaceChildren(h('div',{class:'in'},h('b',null,'画像を作れませんでした'),h('div',{class:'small'},String(e&&e.message||e)),h('button',{class:'btn',onclick:()=>modal.remove()},'閉じる'))); }
 }
 
-const APP_VER='2026年12月3日 13:17';
+const APP_VER='2026年12月3日 13:23';
 // ===== 画面 =====
 const $ = id => document.getElementById(id);
 function h(tag, attrs, ...kids){
@@ -959,6 +959,9 @@ function renderHome(){
         h('button',{class:'btn s',onclick:()=>goto('history',{cust:c.id,sel:[]})},'履歴を見る'),
         h('button',{class:'btn s p',onclick:()=>startMeasure(c)},'この方を測る'))))
         : h('div',{class:'small'},'まだ測定がありません。「新しい測定」から始めてください。')),
+    h('div',{class:'card'}, h('h2',null,'問診票アプリとの連携'),
+      h('div',{class:'row'},h('button',{class:'btn',onclick:()=>$('fileImport').click()},'問診票データを読み込んで測る')),
+      h('div',{class:'small',style:'margin-top:6px'},'問診票アプリで保存したデータ（.json）を選ぶと、お名前・生年月日が引き継がれ、測定画面に進みます。測定結果は、履歴の「顧客管理へ渡す」でファイルにして、MacBookの顧客管理アプリに渡せます。')),
     h('div',{class:'card'}, h('h2',null,'バックアップ'),
       h('div',{class:'row'},
         h('button',{class:'btn',onclick:exportBackup},'バックアップを書き出す'),
@@ -1184,6 +1187,7 @@ function renderHistory(){
         h('div',{class:'grow'}, h('b',null,dateTimeStr(r.date)), h('div',{class:'small'},(r.front.blob?'正面あり　':'')+(r.side.blob?'側面あり':'')+(sc.total!=null?`　${sc.total}点`:''))),
         h('button',{class:'btn s',onclick:()=>openRec(r)},'開く'),
         h('button',{class:'btn s',onclick:async()=>{await openRec(r); openPlan(S.rec);}},'計画シート'),
+        h('button',{class:'btn s',onclick:()=>exportForCustomerApp(r)},'顧客管理へ渡す'),
         h('button',{class:'btn s d',onclick:async()=>{ if(confirm('この測定を削除します。元に戻せません。よろしいですか？')){ await DB.del(r.id); await loadAll(); renderHistory(); } }},'削除'));
     })),
     h('div',{class:'row'}, h('button',{class:'btn g',disabled:S.sel.length!==2,onclick:startCompare},'選んだ2つを比べる'))
@@ -1383,9 +1387,34 @@ async function exportBackup(){
     const a=h('a',{href:URL.createObjectURL(blob),download:file.name}); document.body.append(a); a.click(); a.remove();
   }catch(e){ alert('書き出せませんでした：'+(e&&e.message||e)); }
 }
+// 問診票アプリのデータを読み込み、お名前・生年月日などを引き継いで測定を始める
+function startFromIntake(j){
+  const p=j.patient||{};
+  S.rec=newRec((p.name||'').trim(),p.birth||''); S.rec.kana=p.kana||''; S.rec.tel=p.tel||''; S.rec.visitId=j.visitId||j.id||null;
+  S.view='front'; S.bm={front:null,side:null}; S.vis={front:[],side:[]}; S.msg=''; S.err=false;
+  goto('measure');
+}
+// 顧客管理アプリへ渡す測定結果ファイル（問診票データと同じ visitId で結びつく）
+async function exportForCustomerApp(r){
+  try{
+    const vals=recordValues(r), sc=scoreOf(vals), metrics={};
+    ALL_METRICS.forEach(m=>{ if(vals[m.id]!=null) metrics[m.id]={label:m.label,value:+vals[m.id].toFixed(2),unit:m.unit,level:levelOf(m,vals[m.id])}; });
+    const part=async(v)=>{ const x=r[v]; if(!x||!x.pts||!x.pts.length) return null;
+      return {width:x.width,height:x.height,points:x.pts,toe:x.toe||null,pelvis:x.pelvis||null,image:x.blob?await blobToDataURL(x.blob):null}; };
+    const out={app:'seitai-sekine',kind:'posture',v:1,id:r.id,visitId:r.visitId||null,measuredAt:new Date(r.date).toISOString(),
+      patient:{name:r.customerName||'',kana:r.kana||'',birth:r.birth||'',tel:r.tel||''},
+      facingRight:r.facingRight,scores:sc,metrics,front:await part('front'),side:await part('side')};
+    const nm=(r.customerName||'無記名').replace(/[\\\/:*?"<>|\s]+/g,'');
+    const blob=new Blob([JSON.stringify(out)],{type:'application/json'});
+    const file=new File([blob],`姿勢データ_${nm}_${dateStr(r.date)}.json`,{type:'application/json'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file]}); return; }catch(e){ if(e&&e.name==='AbortError') return; } }
+    const a=h('a',{href:URL.createObjectURL(blob),download:file.name}); document.body.append(a); a.click(); a.remove();
+  }catch(e){ alert('書き出せませんでした：'+(e&&e.message||e)); }
+}
 async function importBackup(file){
   try{
     const j=JSON.parse(await file.text()); let n=0;
+    if(j&&j.app==='seitai-sekine'&&j.kind==='intake'){ startFromIntake(j); return; }
     for(const c of j.records||[]){
       const toBlob=async s=>s?await (await fetch(s)).blob():null;
       c.front.blob=await toBlob(c.front.img); delete c.front.img;
