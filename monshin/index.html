@@ -240,6 +240,7 @@ canvas.ink{display:block;width:100%;height:300px;border:1.5px solid var(--line);
 .consent .ctext ul{margin:4px 0 0;padding-left:22px}
 .consent .ctext .trh{font-size:17px;margin:16px 0 4px}
 textarea.trans{width:100%;box-sizing:border-box;font-size:16px;line-height:1.6;padding:10px 12px;border:1.5px solid #c9ccd2;border-radius:10px;font-family:inherit}
+.recgo{font-size:19px;margin:8px 0 6px}
 .sendall{margin:4px 0 14px}
 .sendall .btn{font-size:19px;padding:14px 26px}
 .sendall .small{margin-top:6px}
@@ -703,7 +704,7 @@ function startHTML(){
   '<div class="posejump"><a class="btn sm" href="../">スタッフ用：姿勢チェックへ</a><span class="small"><span class="nw">2回目以降の来院など、</span><span class="nw">問診票を使わずに測るとき</span></span></div>'+
   '<div class="updbox"><button type="button" class="btn sm" data-act="reloadapp">最新版に更新する</button><div class="small">更新があったときは、このボタンを押すと最新の状態になります。<br><span style="white-space:nowrap">（この版の更新日時：'+APP_VER+'）</span></div></div></main>';
 }
-const APP_VER='2026年12月3日 20:43';
+const APP_VER='2026年12月3日 20:53';
 function draftHTML(){
   const d=new Date(draft.savedAt), hm=d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
   return '<div class="alert pre draftb"><b>前回の続きがあります（'+hm+'に保存）。</b><br>画面が読み込み直されたときの、自動保存です。</div><button type="button" class="btn primary wide" data-act="resume">続きから始める</button><button type="button" class="btn wide" data-act="newstart">新しく始める（前回の内容は消えます）</button>';
@@ -837,7 +838,7 @@ function recLaterHTML(){
   return '<div class="recov" role="dialog" aria-modal="true"><div class="recbox"><div class="reci"></div><h2>同意書に戻って、<span class="nw">録音のチェックを入れますか？</span></h2><p>お客様に録音のご了承をいただけそうなら、<span class="nw">同意書のページに戻ります。</span><br>お客様に<span class="nw">「録音にご了承いただけますか？」に</span><span class="nw">チェックを入れていただき、</span><span class="nw">もう一度ご署名をいただきます。</span></p><p class="small">ここまでのメモや回答は、そのまま残ります。</p><button type="button" class="btn primary wide" data-act="reclateryes">同意書に戻る</button><button type="button" class="btn wide" data-act="reclaterno">やめる</button></div></div>';
 }
 function recOverlayHTML(){
-  return '<div class="recov" role="dialog" aria-modal="true"><div class="recbox"><div class="reci"></div><h2>録音を始めてください</h2><ol><li>iPadの「ボイスメモ」アプリを開き、赤い録音ボタンを押します。</li><li>録音が始まったら、この画面に戻り、下のボタンを押します。</li></ol><p>録音は、退店されるまで続けます。姿勢分析アプリに移っても、ボイスメモは録音を続けます。</p><p class="small">ボイスメモのiCloud同期は、オフにしておいてください。</p><button type="button" class="btn primary wide" data-act="recon">録音を開始しました</button><button type="button" class="btn wide" data-act="recskip">今は録音しない</button></div></div>';
+  return '<div class="recov" role="dialog" aria-modal="true"><div class="recbox"><div class="reci"></div><h2>録音を始めてください</h2><button type="button" class="btn primary wide recgo" data-act="recshort">ボイスメモで録音を始める</button><p class="small">ボイスメモが開いて、録音が始まります。<span class="nw">録音が始まったら、</span><span class="nw">この画面に戻ってください。</span><br><span class="nw">（iPadの「ショートカット」に</span><span class="nw">「セキネ録音」がある場合）</span></p><p>録音は、退店されるまで続けます。<span class="nw">姿勢チェックに移っても、</span><span class="nw">ボイスメモは録音を続けます。</span></p><p class="small">ボイスメモのiCloud同期は、オフにしておいてください。</p><p class="small">ボタンで始まらないときは、<span class="nw">「ボイスメモ」アプリを開いて</span><span class="nw">赤い録音ボタンを押し、</span><span class="nw">下を押してください。</span></p><button type="button" class="btn wide" data-act="recon">録音を開始しました</button><button type="button" class="btn wide" data-act="recskip">今は録音しない</button></div></div>';
 }
 function reviewHTML(){
   if(!staff) return topHTML('ご回答ありがとうございました',false)+'<main class="wrap review cust"><h1>ご回答ありがとうございました</h1><p class="big2">iPadを、スタッフにお渡しください。</p><p class="hint">このあとは、スタッフが操作します。</p><div class="stafflink"><button type="button" class="btn primary wide" data-act="staffon">スタッフが操作する</button></div></main>';
@@ -1111,6 +1112,7 @@ app.addEventListener('click',(ev)=>{
   else if(act==='reclater'){ recLater=true; render(false); }
   else if(act==='reclaterno'){ recLater=false; render(false); }
   else if(act==='reclateryes'){ recLater=false; consent.strokes=[]; consent.resign=true; staff=false; st='consent'; saveDraftSoon(); render(true); }
+  else if(act==='recshort'){ recState='on'; recAsk=false; saveDraftNow(); render(false); location.href='shortcuts://run-shortcut?name='+encodeURIComponent('セキネ録音'); }
   else if(act==='recon'){ recState='on'; recAsk=false; render(false); }
   else if(act==='recskip'){ recState='skip'; recAsk=false; render(false); }
   else if(act==='recend'){ recState=(recState==='ended')?'on':'ended'; rerenderKeep(); }
