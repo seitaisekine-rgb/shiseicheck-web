@@ -698,7 +698,7 @@ function startHTML(){
   '<div class="posejump"><a class="btn sm" href="../">スタッフ用：姿勢チェックへ</a><span class="small"><span class="nw">2回目以降の来院など、</span><span class="nw">問診票を使わずに測るとき</span></span></div>'+
   '<div class="updbox"><button type="button" class="btn sm" data-act="reloadapp">最新版に更新する</button><div class="small">更新があったときは、このボタンを押すと最新の状態になります。<br><span style="white-space:nowrap">（この版の更新日時：'+APP_VER+'）</span></div></div></main>';
 }
-const APP_VER='2026年12月3日 19:52';
+const APP_VER='2026年12月3日 19:56';
 function draftHTML(){
   const d=new Date(draft.savedAt), hm=d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
   return '<div class="alert pre draftb"><b>前回の続きがあります（'+hm+'に保存）。</b><br>画面が読み込み直されたときの、自動保存です。</div><button type="button" class="btn primary wide" data-act="resume">続きから始める</button><button type="button" class="btn wide" data-act="newstart">新しく始める（前回の内容は消えます）</button>';
@@ -774,7 +774,7 @@ const CONSENT_HTML=
  '<h2>万が一のとき</h2><ul><li>当院の過失によりお怪我などが生じた場合は、当院が加入する賠償責任保険の範囲で対応いたします。</li><li>次の場合に生じた体調の変化については、当院は責任を負いかねます。<ul><li>「施術をお受けいただけない方」に該当することを申告されなかった場合</li><li>問診でのご申告が事実と異なっていた場合</li><li>好転反応など、施術に伴う一時的な反応</li></ul></li></ul>'+
  '<h2>施術中の会話の録音について</h2><p>施術中のお話を正確に記録し、お一人おひとりの施術計画に活かすため、ご来院中の会話を録音させていただきたいと考えております。</p><ul><li>録音は、記録の作成と施術計画の検討にのみ使用します。</li><li>院が管理するタブレット端末とパソコン内にのみ保存します。</li><li>院のパソコン内でAIの機能により文字にして要約します。外部のサービスには送りません。</li><li>要約を作成したあと、録音は削除します。要約は、施術の記録として保管します。</li><li>第三者への提供はしません。</li></ul>'+
  '@@REC@@'+
- '<h2>個人情報・18歳未満の方</h2><ul><li>問診票・施術記録などの個人情報は、施術とご予約のご連絡にのみ使用し、法令に基づく場合を除き第三者に提供しません。</li><li>お薬・既往歴などの手書きの記入は、内容の確認のため、外部の文字認識サービスで文字に変換する場合があります（お名前・ご住所などは送信しません）。</li><li>18歳未満の方は、保護者の方の同伴と、保護者の方のご署名が必要です。</li></ul>';
+ '<h2>個人情報・18歳未満の方</h2><ul><li>問診票・施術記録などの個人情報は、施術とご予約のご連絡にのみ使用し、法令に基づく場合を除き第三者に提供しません。</li><li>手書きでご記入いただいた内容（お名前・ご住所・お電話番号などを除く）は、内容の確認のため、外部の文字認識サービスで文字に変換する場合があります。</li><li>18歳未満の方は、保護者の方の同伴と、保護者の方のご署名が必要です。</li></ul>';
 function ymdJP(d){ return d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日'; }
 function consentHTML(){
   const nm=(a.name||'').trim(), rec='<button type="button" class="recck'+(consent.rec?' on':'')+'" data-act="crec" aria-pressed="'+consent.rec+'"><span class="rbox"></span><span><b>録音にご了承いただけますか？</b>　了承します<small>タップしてチェックを入れてください</small></span></button>';
