@@ -89,7 +89,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月3日 16:05';
+const APP_VER='2026年12月3日 16:20';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -173,6 +173,17 @@ const hwItems=r=>{const o=[];
   Object.keys(r.handwriting||{}).forEach(k=>{if(r.handwriting[k])o.push({tk:k,img:r.handwriting[k],label:hwLabel(k),staff:false})});
   Object.keys(r.staff?.handwriting||{}).forEach(k=>{if(r.staff.handwriting[k])o.push({tk:"s:"+k,img:r.staff.handwriting[k],label:staffLabel(k),staff:true})});
   return o};
+const LOOKMAP={ill:["ill_other"],alg:["algText"],sur:["surText"],cur:["curText"],med:["medText"],exe:["exeText"],hob:["hob"],how:["howSns","how_other","howRef"]};
+const safeUrl=u=>/^https:\/\//.test(u||"")?u:"";
+function lookupBlock(id,L){
+  if(!L)return "";
+  return `<div class="card" style="margin:6px 0;padding:8px 12px;border-top-width:2px"><div class="muted">口頭問診で調べた内容:${esc(HWQ[id]||id)}(${esc(L.word)})${L.at?" ／ "+esc(isNaN(new Date(L.at))?String(L.at):new Date(L.at).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})):""}</div>`+
+    ((L.results||[]).map(x=>`<p style="margin:4px 0"><b>${esc(x.title||x.word)}</b>${safeUrl(x.url)?` <a href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener">出典</a>`:""}<br>${esc(x.extract||"")}</p>`).join("")||'<p class="muted">該当する説明は見つかりませんでした。</p>')+"</div>";
+}
+function lookupHtml(r,tk,shown){
+  const L=r.staff?.lookup;if(!L)return "";
+  return Object.keys(LOOKMAP).filter(id=>L[id]&&LOOKMAP[id].includes(tk)&&!shown.has(id)).map(id=>{shown.add(id);return lookupBlock(id,L[id])}).join("");
+}
 const SEARCHABLE=["algText","surText","curText","medText","exeText","hob","howSns"];
 const canSearch=tk=>SEARCHABLE.includes(tk)||/_other$/.test(tk);
 const needsTranscript=r=>r.kind==="intake"&&hwItems(r).length>0;
@@ -228,11 +239,13 @@ async function visitHtml(v){
     if(r.kind==="intake"){
       h+=`<h4>問診票</h4>`;
       if(needsTranscript(r)){
-        const tr=r.transcript||{};
+        const tr=r.transcript||{};const shown=new Set();
         h+=hwItems(r).map(i=>{const t=tr[i.tk];return `<div class="two" style="margin-bottom:12px"><div><div class="muted">${esc(i.label)}(手書き)</div><img class="ink" src="${esc(i.img)}" alt="手書き"></div>
           <div><div class="muted">正字(文字に直した内容) ${t?'<span class="badge ok">済</span>':'<span class="badge">正字待ち</span>'}</div>
-          <textarea rows="5" data-t="${esc(r.key)}" data-k="${esc(i.tk)}" placeholder="画像を見ながら入力してください">${esc(t||"")}</textarea>${canSearch(i.tk)?`<button class="ghost" data-search="${esc(i.tk)}" data-rec="${esc(r.key)}" style="margin-top:6px">この言葉を調べる</button>`:""}</div></div>`}).join("")
+          <textarea rows="5" data-t="${esc(r.key)}" data-k="${esc(i.tk)}" placeholder="画像を見ながら入力してください">${esc(t||"")}</textarea>${lookupHtml(r,i.tk,shown)}${canSearch(i.tk)?`<button class="ghost" data-search="${esc(i.tk)}" data-rec="${esc(r.key)}" style="margin-top:6px">この言葉を調べる</button>`:""}</div></div>`}).join("")
           +`<p><button data-save="${esc(r.key)}">正字を保存</button></p>`;
+        const rest=Object.keys(r.staff?.lookup||{}).filter(k=>!shown.has(k));
+        if(rest.length)h+=`<details open><summary>口頭問診で調べた内容</summary>${rest.map(k=>lookupBlock(k,r.staff.lookup[k])).join("")}</details>`;
       }else if(r.a?.main){h+=`<p><b>いちばんお困りのこと</b>:${esc(r.a.main)}</p>`}
       const a={...(r.a||{})};delete a.main;delete a.mainInk;
       h+=`<details><summary>回答の一覧</summary>${rows(a)}</details>`;
