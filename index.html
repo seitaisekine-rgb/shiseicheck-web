@@ -1326,9 +1326,17 @@ function buildPages(){
   const p2b=pageShell('からだの変化レポート','数値の変化');
   p2b.append(h('div',{class:'mlist'},rows.map(rowEl)));
   pages.push(p2b);
-  const p3=pageShell('からだの変化レポート','ひとことレポート');
-  p3.append(reportEl());
-  pages.push(p3);
+  // ひとことレポートは長いので、「おすすめのアドバイス」の手前で上下に分ける
+  const full=reportEl(), kids=[...full.children];
+  const cut=kids.findIndex(k=>k.classList.contains('hd')&&k.textContent.includes('おすすめのアドバイス'));
+  if(cut>0){
+    const a=h('div',{class:'cm'}), b=h('div',{class:'cm'});
+    kids.forEach((k,i)=>(i<cut?a:b).append(k));
+    const p3=pageShell('からだの変化レポート','ひとことレポート（1/2）'); p3.append(a); pages.push(p3);
+    const p4=pageShell('からだの変化レポート','ひとことレポート（2/2）'); p4.append(b); pages.push(p4);
+  } else {
+    const p3=pageShell('からだの変化レポート','ひとことレポート'); p3.append(full); pages.push(p3);
+  }
   return pages;
 }
 async function makeImages(){
