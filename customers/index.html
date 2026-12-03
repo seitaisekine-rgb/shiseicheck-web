@@ -28,7 +28,11 @@ main{display:grid;grid-template-columns:300px 1fr;height:calc(100vh - 53px)}
 #drop{border:2px dashed var(--line);border-radius:8px;padding:14px;text-align:center;color:var(--mute);margin-bottom:12px}
 #drop.on{border-color:var(--accent);background:rgba(126,192,208,.18)}
 input[type=search],input[type=text],textarea{width:100%;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg)}
-#rows{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
+#rows{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px;align-items:flex-start}
+.rowbox{flex:1 1 100%;border:1px solid var(--line);border-radius:8px;padding:4px 8px}
+.rowbox summary{cursor:pointer;font-weight:600}
+.rowbox .chip{margin:4px 4px 2px 0}
+.rowhead small{font-weight:400;opacity:.7}
 .chip{padding:4px 10px;font-size:13px;min-height:0;background:transparent;color:var(--accent);border-color:var(--accent)}
 .chip.on{background:var(--accent);color:#fff}
 .chip small{opacity:.8}
@@ -95,7 +99,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月3日 19:00';
+const APP_VER='2026年12月3日 19:20';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -165,31 +169,43 @@ async function importRecord(d){
 
 /* ---------- 一覧 ---------- */
 let selected=null;
-const ROWS=["あ行","か行","さ行","た行","な行","は行","ま行","や行","ら行","わ行","その他"];
-const ROWCH={あ:"あいうえおぁぃぅぇぉ",か:"かきくけこがぎぐげごゕゖ",さ:"さしすせそざじずぜぞ",た:"たちつてとだぢづでどっ",な:"なにぬねの",は:"はひふへほばびぶべぼぱぴぷぺぽ",ま:"まみむめも",や:"やゆよゃゅょ",ら:"らりるれろ",わ:"わをんゎゐゑ"};
-function rowOf(kana){
+const ROWS=["あ行","か行","さ行","た行","な行","は行","ま行","や行","ら行","わ行"];
+const ROWCH={"あ行":"あいうえお","か行":"かきくけこ","さ行":"さしすせそ","た行":"たちつてと","な行":"なにぬねの","は行":"はひふへほ","ま行":"まみむめも","や行":"やゆよ","ら行":"らりるれろ","わ行":"わをん"};
+const SMALL={"ぁ":"あ","ぃ":"い","ぅ":"う","ぇ":"え","ぉ":"お","っ":"つ","ゃ":"や","ゅ":"ゆ","ょ":"よ","ゎ":"わ","ゕ":"か","ゖ":"け","ゐ":"い","ゑ":"え"};
+function charOf(kana){
   let c=String(kana||"").normalize("NFKC").replace(/[\s\u3000]/g,"").charAt(0);
-  c=c.replace(/[\u30a1-\u30f6]/g,x=>String.fromCharCode(x.charCodeAt(0)-0x60)); // カタカナ→ひらがな
   if(!c)return "その他";
-  for(const k of Object.keys(ROWCH))if(ROWCH[k].includes(c))return k+"行";
-  return "その他";
+  c=c.replace(/[\u30a1-\u30f6]/g,x=>String.fromCharCode(x.charCodeAt(0)-0x60)); // カタカナ→ひらがな
+  c=c.normalize("NFD").charAt(0);            // 濁点・半濁点を外す(が→か)
+  c=SMALL[c]||c;
+  return Object.values(ROWCH).some(v=>v.includes(c))?c:"その他";
 }
-let rowFilter="";
+const rowOfChar=c=>ROWS.find(r=>ROWCH[r].includes(c))||"";
+let charFilter="";
 async function renderList(){
   const q=norm($("q").value);
   const custs=(await getAll("customers")).sort((a,b)=>(a.kana||"").localeCompare(b.kana||"","ja"));
   const recs=await getAll("records");
   const pend=cid=>recs.some(r=>r.customerId===cid&&pendingTranscript(r));
   const hit=custs.filter(c=>!q||norm(c.name+c.kana+c.key).includes(q));
-  const cnt={};hit.forEach(c=>{const r=rowOf(c.kana);cnt[r]=(cnt[r]||0)+1});
-  $("rows").innerHTML=`<button class="chip ${rowFilter?"":"on"}" data-row="">すべて</button>`+ROWS.filter(r=>cnt[r]).map(r=>`<button class="chip ${rowFilter===r?"on":""}" data-row="${r}">${r}<small> ${cnt[r]}</small></button>`).join("");
-  $("rows").querySelectorAll(".chip").forEach(e=>e.onclick=()=>{rowFilter=e.dataset.row;renderList()});
-  if(rowFilter&&!cnt[rowFilter])rowFilter="";
-  let h="";
+  const cnt={};hit.forEach(c=>{const k=charOf(c.kana);cnt[k]=(cnt[k]||0)+1});
+  if(charFilter&&!cnt[charFilter])charFilter="";
+  const chip=(k,t)=>`<button class="chip ${charFilter===k?"on":""}" data-ch="${k}">${t}${k?`<small> ${cnt[k]}</small>`:""}</button>`;
+  let rh=`<button class="chip ${charFilter?"":"on"}" data-ch="">すべて</button>`;
   for(const r of ROWS){
-    if(rowFilter&&r!==rowFilter)continue;
-    const g=hit.filter(c=>rowOf(c.kana)===r);if(!g.length)continue;
-    h+=`<div class="rowhead">${r}</div>`+g.map(c=>
+    const chars=[...ROWCH[r]].filter(c=>cnt[c]);if(!chars.length)continue;
+    const n=chars.reduce((t,c)=>t+cnt[c],0);
+    rh+=`<details class="rowbox" ${chars.includes(charFilter)?"open":""}><summary>${r} <small>${n}</small></summary>${chars.map(c=>chip(c,c)).join("")}</details>`;
+  }
+  if(cnt["その他"])rh+=chip("その他","その他");
+  $("rows").innerHTML=rh;
+  $("rows").querySelectorAll(".chip").forEach(e=>e.onclick=()=>{charFilter=e.dataset.ch;renderList()});
+  let h="";
+  const order=ROWS.flatMap(r=>[...ROWCH[r]]).concat(["その他"]);
+  for(const ch of order){
+    if(charFilter&&ch!==charFilter)continue;
+    const g=hit.filter(c=>charOf(c.kana)===ch);if(!g.length)continue;
+    h+=`<div class="rowhead">${ch}${rowOfChar(ch)?` <small>(${rowOfChar(ch)})</small>`:""}</div>`+g.map(c=>
       `<div class="cust ${c.key===selected?"sel":""}" data-id="${esc(c.key)}">${esc(c.name)}${pend(c.key)?'<span class="badge">正字待ち</span>':""}<small>${esc(c.kana)} ／ 番号 ${esc(c.key)}</small></div>`).join("");
   }
   $("list").innerHTML=h||'<p class="muted">該当するお客様がいません。</p>';
