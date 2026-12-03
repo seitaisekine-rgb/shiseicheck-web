@@ -64,7 +64,7 @@ label.opt{display:block;padding:8px;border:1px solid var(--line);border-radius:8
 </head>
 <body>
 <header>
-  <h1>顧客管理(整体セキネ)</h1>
+  <h1>顧客管理(整体セキネ) <small id="hver" style="font-weight:400;font-size:11px;opacity:.85"></small></h1>
   <button class="ghost" id="bUpdate">最新版に更新</button>
   <button class="ghost" id="bBackup">データを書き出す</button>
   <button class="ghost" id="bRestore">データを読み込む</button>
@@ -99,7 +99,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月3日 21:30';
+const APP_VER='2026年12月3日 22:10';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -287,6 +287,7 @@ async function renderDetail(){
     window.open("https://www.google.com/search?q="+encodeURIComponent(w),"_blank","noopener");
   });
   box.querySelectorAll("textarea[data-t],textarea[data-cv],input[data-cv]").forEach(x=>x.dataset.orig=x.type==="checkbox"?String(x.checked):x.value);
+  applyDrafts(box);
   box.querySelectorAll("[data-savecv]").forEach(b=>b.onclick=async()=>{await saveConv(b.dataset.savecv);await renderList();renderDetail()});
   box.querySelectorAll("[data-delfull]").forEach(b=>b.onclick=async()=>{
     const k=b.dataset.delfull;const sm=box.querySelector(`textarea[data-cv="${k}"][data-f="summary"]`).value.trim();
@@ -305,16 +306,33 @@ async function renderDetail(){
   });
   box.querySelectorAll("[data-save]").forEach(b=>b.onclick=async()=>{await saveTranscripts(b.dataset.save);await renderList();renderDetail()});
 }
+/* 入力途中の内容を、その場で端末内に下書き保存する(消えたときの保険) */
+const draftId=x=>x.dataset.t?`d:${x.dataset.t}|${x.dataset.k}`:`d:c:${x.dataset.cv}|${x.dataset.f}`;
+async function clearDrafts(prefix){
+  for(const m of await getAll("meta"))if(m.key.startsWith("d:"+prefix))await del("meta",m.key);
+}
+document.addEventListener("input",e=>{
+  const x=e.target;if(x.tagName!=="TEXTAREA"||!(x.dataset.t||x.dataset.cv))return;
+  put("meta",{key:draftId(x),value:x.value}).catch(()=>{});
+});
+async function applyDrafts(box){
+  let n=0;
+  for(const x of box.querySelectorAll("textarea[data-t],textarea[data-cv]")){
+    const m=await get("meta",draftId(x));
+    if(m&&m.value!==x.dataset.orig){x.value=m.value;n++}
+  }
+  if(n)box.insertAdjacentHTML("afterbegin",'<div class="card" style="border-top-color:var(--warn)"><b>入力途中の内容を戻しました。</b>保存していなかった内容です。確認して、「保存」を押してください。</div>');
+}
 async function saveTranscripts(key){
   const r=await get("records",key);const tr={};
   document.querySelectorAll(`#detail textarea[data-t="${key}"]`).forEach(x=>{const t=x.value.trim();if(t)tr[x.dataset.k]=t});
   if(Object.keys(tr).length){tr.at=new Date().toISOString();r.transcript=tr}else delete r.transcript;
-  await put("records",r);
+  await put("records",r);await clearDrafts(key+"|");
 }
 async function saveConv(key){
   const r=await get("records",key);const cv={...(r.conv||{})};
   document.querySelectorAll(`#detail [data-cv="${key}"]`).forEach(x=>{cv[x.dataset.f]=x.type==="checkbox"?x.checked:x.value.trim()});
-  cv.at=new Date().toISOString();r.conv=cv;await put("records",r);
+  cv.at=new Date().toISOString();r.conv=cv;await put("records",r);await clearDrafts("c:"+key+"|");
 }
 /* 保存していない正字があるとき、画面を移る前に確認する */
 function dirtyKeys(){
@@ -331,7 +349,8 @@ async function confirmLeave(){
     <button class="danger" onclick="_done('go')">保存せず移動する</button>
     <button onclick="_done('save')">保存して移動</button></p>`);
   if(v==="save"){for(const k of ks)k.startsWith("c:")?await saveConv(k.slice(2)):await saveTranscripts(k);return true}
-  return v==="go";
+  if(v==="go"){for(const k of ks)await clearDrafts(k.startsWith("c:")?k+"|":k+"|");return true}
+  return false;
 }
 window.addEventListener("beforeunload",e=>{if(dirtyKeys().length){e.preventDefault();e.returnValue=""}});
 function vdate(v){const x=v.items[0];return (x.data?.measuredAt||x.createdAt||"").slice(0,10)}
@@ -398,7 +417,7 @@ async function editCustomer(c){
 /* ---------- バックアップ(ファイルで書き出す。保存先はこのMac) ---------- */
 $("bBackup").onclick=async()=>{
   const dump={app:"seitai-sekine-backup",v:1,at:new Date().toISOString()};
-  for(const s of STORES)dump[s]=await getAll(s);
+  for(const s of STORES)dump[s]=(await getAll(s)).filter(o=>!(s==="meta"&&String(o.key).startsWith("d:")));
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(dump)],{type:"application/json"}));
   a.download=`顧客管理バックアップ_${new Date().toISOString().slice(0,10)}.json`;a.click();
 };
@@ -422,7 +441,13 @@ $("q").oninput=renderList;
 ["dragover","dragenter"].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();$("drop").classList.add("on")}));
 ["dragleave","drop"].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();$("drop").classList.remove("on")}));
 document.addEventListener("drop",e=>{if(e.dataTransfer.files.length)importFiles(e.dataTransfer.files)});
-$("ver").textContent=APP_VER;
+$("ver").textContent=APP_VER;$("hver").textContent="版 "+APP_VER;
+fetch(location.pathname+"?c="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{
+  const m=t.match(/const APP_VER=.([^'"]*)./);
+  if(m&&m[1]!==APP_VER){const b=document.createElement("div");b.style.cssText="background:#efd559;color:#2a2a2a;padding:8px 16px;font-weight:700";
+    b.innerHTML='新しい版があります('+m[1]+')。<button id="bNew" style="margin-left:8px">いま更新する</button>';
+    document.body.insertBefore(b,document.body.firstChild);$("bNew").onclick=()=>$("bUpdate").click()}
+}).catch(()=>{});
 $("bUpdate").onclick=async()=>{if(!await confirmLeave())return;location.replace(location.pathname+"?v="+Date.now())};
 openDB().then(renderList);
 </script>
