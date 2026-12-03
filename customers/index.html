@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="顧客管理">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#7ec0d0">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="pwa/apple-touch-icon.png">
+<title>顧客管理</title>
+<style>
+:root{--bg:#f6f4ef;--fg:#2a2a2a;--card:#fff;--line:#ddd8cc;--accent:#2f8fa6;--gold:#efd559;--warn:#c0572b;--mute:#777}
+@media (prefers-color-scheme:dark){:root{--bg:#1c1d1c;--fg:#eee;--card:#262826;--line:#3a3d3a;--accent:#7ec0d0;--gold:#efd559;--warn:#f08a5d;--mute:#9a9a9a}}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.6 -apple-system,"Hiragino Sans",sans-serif;background:var(--bg);color:var(--fg)}
+header{display:flex;gap:12px;align-items:center;padding:10px 16px;border-bottom:4px solid var(--gold);background:linear-gradient(120deg,#4fa9bf,#7ec0d0);padding-top:max(10px,env(safe-area-inset-top))}
+header h1{font-size:17px;margin:0;flex:1;color:#fff}
+header button.ghost{background:#fff;color:#1d6b80;border-color:#fff}
+button,.btn{font:inherit;padding:6px 14px;border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:6px;cursor:pointer}
+button.ghost{background:transparent;color:var(--accent)}
+button.danger{border-color:var(--warn);background:transparent;color:var(--warn)}
+main{display:grid;grid-template-columns:300px 1fr;height:calc(100vh - 53px)}
+#side{border-right:1px solid var(--line);overflow:auto;padding:12px}
+#detail{overflow:auto;padding:16px 20px}
+#drop{border:2px dashed var(--line);border-radius:8px;padding:14px;text-align:center;color:var(--mute);margin-bottom:12px}
+#drop.on{border-color:var(--accent);background:rgba(126,192,208,.18)}
+input[type=search],input[type=text],textarea{width:100%;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg)}
+.cust{padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin:6px 0;background:var(--card);cursor:pointer}
+.cust.sel{border-color:var(--accent);outline:2px solid var(--accent);box-shadow:inset 5px 0 0 var(--gold)}
+.cust small{color:var(--mute);display:block}
+.badge{display:inline-block;font-size:12px;padding:0 8px;border-radius:10px;background:var(--warn);color:#fff;margin-left:6px}
+.badge.ok{background:var(--accent)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:12px 0}
+.card{border-top:4px solid var(--gold)}
+.card h3{margin:0 0 8px;font-size:16px}
+table{border-collapse:collapse;width:100%}
+td,th{border-bottom:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top;font-size:14px}
+th{width:34%;color:var(--mute);font-weight:500}
+.ink{max-width:100%;border:1px solid var(--line);background:#fff;border-radius:6px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.photo{position:relative;display:inline-block;max-width:100%}
+.photo img{max-width:100%;max-height:420px;display:block}
+.photo i{position:absolute;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:#e33;border:1px solid #fff}
+.muted{color:var(--mute)}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:9}
+#modal .box{background:var(--card);border-radius:10px;padding:18px;max-width:520px;width:92%;max-height:86vh;overflow:auto}
+label.opt{display:block;padding:8px;border:1px solid var(--line);border-radius:8px;margin:6px 0;cursor:pointer}
+@media(pointer:coarse){.dragtxt{display:none}button,.btn{padding:10px 18px;min-height:44px}input[type=search],input[type=text],textarea{font-size:16px;padding:10px}.cust{padding:12px}}
+@media(max-width:1000px){main{grid-template-columns:240px 1fr}}
+@media(max-width:800px){main{grid-template-columns:1fr;height:auto}.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>顧客管理(整体セキネ)</h1>
+  <button class="ghost" id="bUpdate">最新版に更新</button>
+  <button class="ghost" id="bBackup">データを書き出す</button>
+  <button class="ghost" id="bRestore">データを読み込む</button>
+  <input type="file" id="fRestore" accept=".json,application/json" hidden>
+</header>
+<main>
+  <div id="side">
+    <div id="drop"><span class="dragtxt">ここにファイルをドラッグ<br></span>(.json / .jpg / .m4a)<br><button id="bPick" style="margin-top:6px">ファイルを選ぶ</button>
+      <input type="file" id="fPick" multiple accept=".json,.jpg,.jpeg,.png,.m4a" hidden></div>
+    <input type="search" id="q" placeholder="お名前・フリガナ・番号で探す">
+    <div id="list"></div>
+  </div>
+  <div id="detail"><p class="muted">左の一覧からお客様を選ぶか、AirDropで届いたファイルを取り込んでください。</p><p class="muted small">この版の更新日時：<span id="ver"></span><br>更新があったときは、上の「最新版に更新」を押します。データは消えません。</p></div>
+</main>
+<div id="modal"><div class="box" id="mbox"></div></div>
+<script>
+"use strict";
+/* ---------- 保存(IndexedDB。このMacの中だけ。外部には送らない) ---------- */
+let db;
+const STORES=["customers","records","photos","meta"];
+function openDB(){return new Promise((res,rej)=>{
+  const r=indexedDB.open("seitai-customers",1);
+  r.onupgradeneeded=()=>{STORES.forEach(s=>r.result.createObjectStore(s,{keyPath:"key"}))};
+  r.onsuccess=()=>{db=r.result;res()};r.onerror=()=>rej(r.error);
+});}
+const tx=(s,m="readonly")=>db.transaction(s,m).objectStore(s);
+const req=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const getAll=s=>req(tx(s).getAll());
+const get=(s,k)=>req(tx(s).get(k));
+const put=(s,o)=>req(tx(s,"readwrite").put(o));
+const del=(s,k)=>req(tx(s,"readwrite").delete(k));
+
+/* ---------- ユーティリティ ---------- */
+const APP_VER='2026年12月3日 15:30';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
+const readText=f=>new Promise(r=>{const x=new FileReader();x.onload=()=>r(x.result);x.readAsText(f)});
+const readURL=f=>new Promise(r=>{const x=new FileReader();x.onload=()=>r(x.result);x.readAsDataURL(f)});
+function ask(html){return new Promise(res=>{
+  $("mbox").innerHTML=html;$("modal").style.display="flex";
+  window._done=v=>{$("modal").style.display="none";res(v)};
+});}
+async function nextCustomerId(){
+  const m=await get("meta","nextId");const n=m?m.value:10001;
+  await put("meta",{key:"nextId",value:n+1});return String(n);
+}
+
+/* ---------- 取り込み ---------- */
+async function importFiles(files){
+  files=[...files];const jsons=[],photos=[],audios=[];
+  for(const f of files){
+    const n=f.name.toLowerCase();
+    if(n.endsWith(".json"))jsons.push(f);
+    else if(/\.(jpe?g|png)$/.test(n))photos.push(f);
+    else if(n.endsWith(".m4a"))audios.push(f);
+  }
+  for(const f of photos){await put("photos",{key:f.name,data:await readURL(f)})}
+  let ok=0,skip=[];
+  for(const f of jsons){
+    let d;try{d=JSON.parse(await readText(f))}catch{skip.push(f.name+"(読めません)");continue}
+    if(d.app!=="seitai-sekine"||!["intake","posture"].includes(d.kind)){skip.push(f.name+"(対象外)");continue}
+    await importRecord(d);ok++;
+  }
+  let msg=`${ok}件のデータを取り込みました。写真 ${photos.length}枚。`;
+  if(audios.length)msg+=`\n録音ファイル(m4a) ${audios.length}件は、今回は取り込んでいません(文字起こしは次の段階で追加します)。`;
+  if(skip.length)msg+="\n読み込めなかったファイル:\n"+skip.join("\n");
+  alert(msg);await renderList();
+}
+async function importRecord(d){
+  const key=d.kind+":"+d.id;
+  const old=await get("records",key);
+  if(old){ // 上書き更新。customerId・正字は引き継ぐ
+    d.customerId=old.customerId;
+    if(d.kind==="intake"&&old.transcript)d.transcript=old.transcript;
+    d.__imported=old.__imported;
+    await put("records",{key,...d});return;
+  }
+  // 同じ visitId の別ファイルがあれば、そのお客様に付ける
+  const all=await getAll("records");
+  const sib=all.find(r=>r.visitId&&r.visitId===d.visitId&&r.customerId);
+  let cid=sib?.customerId||d.customerId||"";
+  if(!cid){
+    const custs=await getAll("customers");
+    const nm=norm(d.patient?.name),bd=d.patient?.birth||"";
+    const cands=custs.filter(c=>norm(c.name)===nm&&(!bd||!c.birth||c.birth===bd));
+    const pick=await ask(`<h3>お客様の確認</h3>
+      <p>${esc(d.patient?.name)}(${esc(d.patient?.kana)}) / 生年月日 ${esc(bd||"未入力")}</p>
+      ${cands.length?"<p>登録ずみのお客様に、同じ方はいますか?</p>":"<p>登録ずみの同じお名前の方は見つかりませんでした。</p>"}
+      ${cands.map((c,i)=>`<label class="opt"><input type="radio" name="c" value="${esc(c.key)}" ${i===0?"checked":""}> この方です:${esc(c.name)} ／ ${esc(c.birth||"生年月日なし")} ／ 番号 ${esc(c.key)}</label>`).join("")}
+      <label class="opt"><input type="radio" name="c" value="__new" ${cands.length?"":"checked"}> 新しいお客様として登録する</label>
+      <p style="text-align:right"><button onclick="_done(document.querySelector('input[name=c]:checked').value)">決定</button></p>`);
+    if(pick==="__new"){
+      cid=await nextCustomerId();
+      await put("customers",{key:cid,name:d.patient?.name||"",kana:d.patient?.kana||"",birth:bd,tel:d.patient?.tel||"",createdAt:new Date().toISOString()});
+    }else cid=pick;
+  }
+  d.customerId=cid;d.__imported=new Date().toISOString();
+  await put("records",{key,...d});
+}
+
+/* ---------- 一覧 ---------- */
+let selected=null;
+async function renderList(){
+  const q=norm($("q").value);
+  const custs=(await getAll("customers")).sort((a,b)=>(a.kana||"").localeCompare(b.kana||"","ja"));
+  const recs=await getAll("records");
+  const pend=cid=>recs.some(r=>r.customerId===cid&&pendingTranscript(r));
+  $("list").innerHTML=custs.filter(c=>!q||norm(c.name+c.kana+c.key).includes(q)).map(c=>
+    `<div class="cust ${c.key===selected?"sel":""}" data-id="${esc(c.key)}">${esc(c.name)}${pend(c.key)?'<span class="badge">正字待ち</span>':""}<small>${esc(c.kana)} ／ 番号 ${esc(c.key)}</small></div>`).join("")
+    ||'<p class="muted">まだお客様がいません。</p>';
+  document.querySelectorAll(".cust").forEach(e=>e.onclick=()=>{selected=e.dataset.id;renderList();renderDetail()});
+}
+const needsTranscript=r=>r.kind==="intake"&&r.handwriting&&Object.values(r.handwriting).some(Boolean);
+const pendingTranscript=r=>needsTranscript(r)&&Object.keys(r.handwriting).some(k=>r.handwriting[k]&&!(r.transcript&&r.transcript[k]));
+const hwLabel=k=>k==="main"?"いちばんお困りのこと":k.endsWith("_other")?(HWQ[k.replace(/_other$/,"")]||k.replace(/_other$/,""))+" の「その他」":(HWQ[k]||k);
+const HWQ={kind:"痛み方",trig:"頭痛が起こりやすいとき",bKind:"つらさの感じ方",bWorse:"つらくなるとき",ill:"これまでの病気",inj:"これまでのケガ",aim:"ご来院の目的",how:"当院を知ったきっかけ",hospRes:"受診の結果",pillName:"痛み止めの名前",hospDept:"受診先",algText:"アレルギー",surText:"手術歴",curText:"通院中の病気",medText:"飲んでいるお薬",exeText:"運動",hob:"趣味・休日にすること",expText:"整体のご経験",avd:"触れられるのが苦手な場所",howRef:"ご紹介者",howSns:"SNS",kw:"検索した言葉",job:"ご職業"};
+
+/* ---------- 詳細 ---------- */
+const LABELS={headTilt:"頭の傾き(°)",shTilt:"肩の高さの差(°)",hipTilt:"骨盤の傾き(°)",knTilt:"ひざの高さの差(°)",headSway:"頭の左右のズレ(%)",shSway:"肩の左右のズレ(%)",hipSway:"腰の左右のズレ(%)",headFwd:"頭の前方位置(%)",shFwd:"肩の前方位置(%)",hipFwd:"腰の前方位置(%)",knFwd:"ひざの前方位置(%)",headAngle:"耳と肩の前傾角(°)"};
+const LV=["良好","軽度","要確認"];
+function rows(o){
+  if(!o||typeof o!=="object")return "";
+  return "<table>"+Object.entries(o).filter(([k,v])=>v!==""&&v!==null&&!(Array.isArray(v)&&!v.length)).map(([k,v])=>
+    `<tr><th>${esc(k)}</th><td>${esc(Array.isArray(v)?v.join("、"):typeof v==="object"?JSON.stringify(v):v)}</td></tr>`).join("")+"</table>";
+}
+async function renderDetail(){
+  const box=$("detail");
+  if(!selected){return}
+  const c=await get("customers",selected);if(!c){box.innerHTML="";return}
+  const recs=(await getAll("records")).filter(r=>r.customerId===selected);
+  const visits={};
+  recs.forEach(r=>{(visits[r.visitId||r.id]??={id:r.visitId||r.id,items:[]}).items.push(r)});
+  const list=Object.values(visits).sort((a,b)=>vdate(b).localeCompare(vdate(a)));
+  let h=`<h2>${esc(c.name)} <small class="muted">${esc(c.kana)}</small></h2>
+    <p class="muted">顧客管理番号 ${esc(c.key)} ／ 生年月日 ${esc(c.birth||"未入力")} ／ 電話 ${esc(c.tel||"未入力")}
+    <button class="ghost" id="bEdit" style="margin-left:8px">お客様情報を直す</button>
+    <button class="danger" id="bDel">このお客様を削除</button></p>`;
+  if(list.length>1&&list.filter(v=>v.items.some(i=>i.kind==="posture")).length>1)h+=await compareHtml(list);
+  for(const v of list)h+=await visitHtml(v);
+  box.innerHTML=h||"";
+  $("bEdit").onclick=()=>editCustomer(c);
+  $("bDel").onclick=async()=>{if(confirm(`${c.name}さんの記録をすべて削除します。元に戻せません。よろしいですか?`)){
+    for(const r of recs)await del("records",r.key);await del("customers",c.key);selected=null;box.innerHTML="";renderList();}};
+  box.querySelectorAll("[data-save]").forEach(b=>b.onclick=async()=>{
+    const r=await get("records",b.dataset.save);const tr={};
+    box.querySelectorAll(`textarea[data-t="${b.dataset.save}"]`).forEach(x=>{const t=x.value.trim();if(t)tr[x.dataset.k]=t});
+    if(Object.keys(tr).length){tr.at=new Date().toISOString();r.transcript=tr}else delete r.transcript;
+    await put("records",r);await renderList();renderDetail();
+  });
+}
+function vdate(v){const x=v.items[0];return (x.data?.measuredAt||x.createdAt||"").slice(0,10)}
+async function visitHtml(v){
+  let h=`<div class="card"><h3>${esc(vdate(v))} の来院</h3>`;
+  for(const r of v.items.sort((a,b)=>a.kind.localeCompare(b.kind))){
+    if(r.kind==="intake"){
+      h+=`<h4>問診票</h4>`;
+      if(needsTranscript(r)){
+        const tr=r.transcript||{};
+        h+=Object.keys(r.handwriting).filter(k=>r.handwriting[k]).map(k=>{const t=tr[k];return `<div class="two" style="margin-bottom:12px"><div><div class="muted">${esc(hwLabel(k))}(手書き)</div><img class="ink" src="${esc(r.handwriting[k])}" alt="手書き"></div>
+          <div><div class="muted">正字(文字に直した内容) ${t?'<span class="badge ok">済</span>':'<span class="badge">正字待ち</span>'}</div>
+          <textarea rows="5" data-t="${esc(r.key)}" data-k="${esc(k)}" placeholder="画像を見ながら入力してください">${esc(t||"")}</textarea></div></div>`}).join("")
+          +`<p><button data-save="${esc(r.key)}">正字を保存</button></p>`;
+      }else if(r.a?.main){h+=`<p><b>いちばんお困りのこと</b>:${esc(r.a.main)}</p>`}
+      const a={...(r.a||{})};delete a.main;delete a.mainInk;
+      h+=`<details><summary>回答の一覧</summary>${rows(a)}</details>`;
+      if(r.staff){
+        h+=`<details open><summary>口頭問診・カウンセリング</summary>`;
+        if(r.staff.general)h+=`<p><b>全体メモ</b><br>${esc(r.staff.general).replace(/\n/g,"<br>")}</p>`;
+        if(r.staff.notes&&Object.keys(r.staff.notes).length)h+=`<p><b>項目ごとのメモ</b></p>${rows(r.staff.notes)}`;
+        const cn=r.staff.counseling||{};
+        h+=rows({"ご提案した内容":cn.proposal,"お話しの記録":cn.talk,"次回に向けて":cn.next})+`</details>`;
+      }
+      if(r.consent){
+        h+=`<details><summary>同意書</summary>${rows({"文面の版":r.consent.version,"署名日時":r.consent.signedAt,"録音への了承":r.consent.recordingAgreed?"了承あり":"了承なし"})}
+          ${r.consent.signature?`<img class="ink" style="max-width:300px" src="${esc(r.consent.signature)}" alt="署名">`:""}</details>`;
+      }
+    }else if(r.kind==="posture"){
+      const d=r.data||{};
+      h+=`<h4>姿勢分析(${esc(d.measuredAt||"")})</h4>`;
+      const m=d.metrics||{},lv=d.levels||{};
+      h+="<table>"+Object.keys(m).map(k=>`<tr><th>${esc(LABELS[k]||k)}</th><td>${esc(m[k])} ${lv[k]!=null?`<span class="muted">(${LV[lv[k]]||""})</span>`:""}</td></tr>`).join("")+"</table>";
+      if(d.comment)h+=`<p>${esc(d.comment).replace(/\n/g,"<br>")}</p>`;
+      h+=`<div class="two">`;
+      for(const side of ["front","side"]){
+        const vw=d.views?.[side];if(!vw)continue;
+        const p=await get("photos",vw.photo);
+        h+=`<div><div class="muted">${side==="front"?"正面":"側面"}</div>`+(p?`<div class="photo"><img src="${p.data}">${(vw.points||[]).map(pt=>`<i title="${esc(pt.name)}" style="left:${pt.x*100}%;top:${pt.y*100}%"></i>`).join("")}</div>`:`<p class="muted">写真(${esc(vw.photo)})がまだ届いていません。</p>`)+`</div>`;
+      }
+      h+=`</div>`;
+    }
+  }
+  return h+"</div>";
+}
+async function compareHtml(list){
+  const ps=list.map(v=>v.items.find(i=>i.kind==="posture")).filter(Boolean).sort((a,b)=>(a.data?.measuredAt||"").localeCompare(b.data?.measuredAt||""));
+  if(ps.length<2)return "";
+  const keys=[...new Set(ps.flatMap(p=>Object.keys(p.data?.metrics||{})))];
+  return `<div class="card"><h3>姿勢の変化(ビフォーアフター)</h3><table><tr><th>項目</th>${ps.map(p=>`<td><b>${esc(p.data?.measuredAt)}</b></td>`).join("")}</tr>`+
+    keys.map(k=>`<tr><th>${esc(LABELS[k]||k)}</th>${ps.map(p=>`<td>${esc(p.data?.metrics?.[k]??"-")}</td>`).join("")}</tr>`).join("")+"</table></div>";
+}
+async function editCustomer(c){
+  const v=await ask(`<h3>お客様情報を直す</h3>
+    <p>お名前<input type="text" id="e1" value="${esc(c.name)}"></p><p>フリガナ<input type="text" id="e2" value="${esc(c.kana)}"></p>
+    <p>生年月日(例 1980-02-29)<input type="text" id="e3" value="${esc(c.birth)}"></p><p>電話<input type="text" id="e4" value="${esc(c.tel)}"></p>
+    <p style="text-align:right"><button class="ghost" onclick="_done(null)">やめる</button> <button onclick="_done([e1.value,e2.value,e3.value,e4.value])">保存</button></p>`);
+  if(v){Object.assign(c,{name:v[0],kana:v[1],birth:v[2],tel:v[3]});await put("customers",c);renderList();renderDetail()}
+}
+
+/* ---------- バックアップ(ファイルで書き出す。保存先はこのMac) ---------- */
+$("bBackup").onclick=async()=>{
+  const dump={app:"seitai-sekine-backup",v:1,at:new Date().toISOString()};
+  for(const s of STORES)dump[s]=await getAll(s);
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(dump)],{type:"application/json"}));
+  a.download=`顧客管理バックアップ_${new Date().toISOString().slice(0,10)}.json`;a.click();
+};
+$("bRestore").onclick=()=>$("fRestore").click();
+$("fRestore").onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  let d;try{d=JSON.parse(await readText(f))}catch{return alert("読めませんでした")}
+  if(d.app!=="seitai-sekine-backup")return alert("バックアップのファイルではありません");
+  if(!confirm("バックアップの内容を、いまのデータに上書きして戻します。よろしいですか?"))return;
+  for(const s of STORES)for(const o of d[s]||[]){
+    if(s==="meta"&&o.key==="nextId"){const cur=await get("meta","nextId");if(cur&&cur.value>o.value)continue}
+    await put(s,o);
+  }
+  await renderList();renderDetail();alert("読み込みました。ほかの端末で書き出したデータは、いまのデータにまとまります。");
+};
+
+/* ---------- 入力まわり ---------- */
+$("bPick").onclick=()=>$("fPick").click();
+$("fPick").onchange=e=>{importFiles(e.target.files);e.target.value=""};
+$("q").oninput=renderList;
+["dragover","dragenter"].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();$("drop").classList.add("on")}));
+["dragleave","drop"].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();$("drop").classList.remove("on")}));
+document.addEventListener("drop",e=>{if(e.dataTransfer.files.length)importFiles(e.dataTransfer.files)});
+$("ver").textContent=APP_VER;
+$("bUpdate").onclick=()=>{location.replace(location.pathname+"?v="+Date.now())};
+openDB().then(renderList);
+</script>
+</body>
+</html>
