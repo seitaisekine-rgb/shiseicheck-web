@@ -487,9 +487,9 @@ let st='start', idx=0, a={}, marks=[], sheets=null, resetArmed=false, resetTimer
 let rid=newId();
 let staff=false, pinOpen=false, pin='', pinErr=false;
 let staffTab='ans', staffNotes={}, gnote='', counsel={proposal:'',talk:'',next:''}, staffInk={};
-const LOOKUP_Q=new Set(['ill','alg','sur','cur','med','exe','hob','how']);
+const LOOKUP_Q=new Set(['job','hosp','ill','alg','sur','cur','med','exe','hob','how']);
 let staffLookup={};
-function lkWords(w){ return String(w||'').split(/[、,，・\/／\s]+/).map(x=>x.trim()).filter(Boolean).slice(0,5); }
+function lkWords(w){ return String(w||'').split(/[、,，・\/／\s]+/).map(x=>x.trim()).filter(Boolean).slice(0,8); }
 function gUrl(w){ return 'https://www.google.com/search?q='+encodeURIComponent(w); }
 function lkResHTML(k){
   const L=staffLookup[k]||{}, R=L.res||[];
@@ -501,7 +501,12 @@ function lkBoxHTML(k){
   const L=staffLookup[k]||{};
   return '<div class="lk"><div class="lkin"><input class="inp" type="text"'+TXT_ATTR+' id="'+FID('lk_'+k)+'" name="'+FID('lk_'+k)+'" aria-label="入力欄" data-lk="'+k+'" placeholder="手書きから読み取った言葉（直せます）" value="'+esc(L.word||'')+'"><button type="button" class="btn sm" data-act="lookup" data-k="'+k+'">調べる</button></div><div class="lkres" id="lkr_'+k+'">'+lkResHTML(k)+'</div></div>';
 }
-async function lkOne(w){
+async function lkOne(w,alts){
+  const r0=await lkOne1(w); if(r0.extract||r0.err||!alts||!alts.length) return r0;
+  for(const a2 of alts.slice(0,3)){ const r1=await lkOne1(a2); if(r1.extract){ r1.word=a2; r1.from=w; return r1; } }
+  return r0;
+}
+async function lkOne1(w){
   const r={word:w,title:'',extract:'',url:''};
   try{
     const sr=await fetch('https://ja.wikipedia.org/w/api.php?action=query&list=search&format=json&origin=*&srlimit=1&srsearch='+encodeURIComponent(w)).then(x=>x.json());
@@ -517,15 +522,30 @@ function inkLines(S){
   const lines=[]; items.forEach(it=>{ const l=lines[lines.length-1]; const mid=(it.a+it.b)/2; if(l&&mid<l.b+0.012){ l.s.push(it.st); l.b=Math.max(l.b,it.b); } else lines.push({s:[it.st],a:it.a,b:it.b}); });
   return lines.map(l=>{ l.s.sort((x,y)=>Math.min(...x.map(p=>p[0]))-Math.min(...y.map(p=>p[0]))); return l.s; });
 }
+/* 1行の線を、横のすき間で語ごとに分ける（複数のお薬の名前など） */
+function inkSegs(L){
+  let a0=1e9,b0=-1e9; L.forEach(st=>st.forEach(p=>{ if(p[1]<a0)a0=p[1]; if(p[1]>b0)b0=p[1]; }));
+  const lh=Math.max(0.02,b0-a0), gapMin=lh*0.9;
+  const it=L.map(st=>{ let x0=1e9,x1=-1e9; st.forEach(p=>{ if(p[0]<x0)x0=p[0]; if(p[0]>x1)x1=p[0]; }); return {st,x0,x1}; }).sort((p,q)=>p.x0-q.x0);
+  const segs=[]; let cur=null;
+  it.forEach(o=>{ if(cur&&o.x0-cur.x1<gapMin){ cur.s.push(o.st); cur.x1=Math.max(cur.x1,o.x1); } else { cur={s:[o.st],x1:o.x1}; segs.push(cur); } });
+  return segs.map(g=>g.s);
+}
+async function hwCall(L){
+  const W=1000; let t=0;
+  const ink=L.map(st=>{ const xs=[],ys=[],ts=[]; st.forEach(p=>{ xs.push(Math.round(p[0]*W)); ys.push(Math.round(p[1]*W)); ts.push(t); t+=10; }); return [xs,ys,ts]; });
+  const res=await fetch('https://inputtools.google.com/request?ime=handwriting&app=mobilesearch&cs=1&oe=UTF-8',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({options:'enable_pre_space',requests:[{writing_guide:{writing_area_width:W,writing_area_height:120},ink:ink,language:'ja'}]})}).then(x=>x.json());
+  const c=res&&res[0]==='SUCCESS'&&res[1]&&res[1][0]&&res[1][0][1]; return Array.isArray(c)?c.map(x=>String(x).trim()).filter(Boolean):[];
+}
 async function hwRecog(S){
   const out=[];
   for(const L of inkLines(S)){
-    const W=1000; let t=0;
-    const ink=L.map(st=>{ const xs=[],ys=[],ts=[]; st.forEach(p=>{ xs.push(Math.round(p[0]*W)); ys.push(Math.round(p[1]*W)); ts.push(t); t+=10; }); return [xs,ys,ts]; });
-    const res=await fetch('https://inputtools.google.com/request?ime=handwriting&app=mobilesearch&cs=1&oe=UTF-8',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({options:'enable_pre_space',requests:[{writing_guide:{writing_area_width:W,writing_area_height:120},ink:ink,language:'ja'}]})}).then(x=>x.json());
-    const c=res&&res[0]==='SUCCESS'&&res[1]&&res[1][0]&&res[1][0][1]; if(c&&c[0]) out.push(String(c[0]).trim());
+    for(const g of inkSegs(L)){
+      const c=await hwCall(g);
+      c.length&&String(c[0]).split(/[、,，・\/／\s]+/).filter(Boolean).forEach((w,ix,arr)=>out.push({best:w,alts:arr.length===1?c.slice(1,5):[]}));
+    }
   }
-  return out.join(' ');
+  return out;
 }
 function qInks(q){ const r=[]; q.parts.forEach(p=>{ if(p.type==='text'&&Array.isArray(a[p.id+'Ink'])&&a[p.id+'Ink'].length) r.push(a[p.id+'Ink']); if(p.other&&Array.isArray(a[p.id+'__oInk'])&&a[p.id+'__oInk'].length) r.push(a[p.id+'__oInk']); }); return r; }
 function inkSig(q){ return qInks(q).map(S=>S.length+':'+S.reduce((n,st)=>n+st.length,0)).join('|'); }
@@ -538,7 +558,7 @@ async function autoLookupAll(){
       const L=staffLookup[q.id]=staffLookup[q.id]||{}; const sig=inkSig(q);
       if(L.sig===sig) continue;
       L.sig=sig; L.reading=true; const box=document.getElementById('lkr_'+q.id); if(box) box.innerHTML=lkResHTML(q.id);
-      let txt=''; try{ const parts=[]; for(const ink of S){ const r=await hwRecog(ink); if(r) parts.push(r); } txt=parts.join('、'); }catch(e){ L.reading=false; L.err='手書きを読み取れませんでした（インターネットの接続を確認してください）。'; if(box) box.innerHTML=lkResHTML(q.id); continue; }
+      let txt=''; try{ const segs=[]; for(const ink of S){ (await hwRecog(ink)).forEach(x=>segs.push(x)); } L.alts={}; segs.forEach(x=>{ L.alts[x.best]=x.alts; }); txt=segs.map(x=>x.best).join('、'); }catch(e){ L.reading=false; L.err='手書きを読み取れませんでした（インターネットの接続を確認してください）。'; if(box) box.innerHTML=lkResHTML(q.id); continue; }
       L.reading=false; L.ocr=txt; if(!L.typed) L.word=txt;
       const inp=app.querySelector('input[data-lk="'+q.id+'"]'); if(inp&&!L.typed) inp.value=L.word||'';
       if(L.word) await doLookup(q.id); else { L.err='手書きから文字を読み取れませんでした。'; const b2=document.getElementById('lkr_'+q.id); if(b2) b2.innerHTML=lkResHTML(q.id); }
@@ -549,9 +569,9 @@ async function doLookup(k){
   const L=staffLookup[k]=staffLookup[k]||{}; const ws=lkWords(L.word); const box=()=>document.getElementById('lkr_'+k);
   if(!ws.length){ L.res=[]; L.err='調べる言葉を入力してください。'; if(box()) box().innerHTML=lkResHTML(k); return; }
   L.busy=true; L.err=''; if(box()) box().innerHTML=lkResHTML(k);
-  const res=[]; for(const w of ws) res.push(await lkOne(w));
+  const res=[]; for(const w of ws) res.push(await lkOne(w,(L.alts||{})[w]));
   L.busy=false; L.res=res; L.at=new Date().toISOString(); if(res.every(r=>r.err)) L.err='インターネットにつながらないため、調べられませんでした。';
-  res.forEach(r=>delete r.err); if(box()) box().innerHTML=lkResHTML(k); saveDraftSoon();
+  res.forEach(r=>delete r.err); if(res.some(r=>r.from)&&!L.typed){ L.word=res.map(r=>r.word).join('、'); const inp=app.querySelector('input[data-lk="'+k+'"]'); if(inp) inp.value=L.word; } if(box()) box().innerHTML=lkResHTML(k); saveDraftSoon();
 }
 function inkGet(k){ return k.slice(0,2)==='S_'?staffInk[k]:a[k+'Ink']; }
 function inkSet(k,v){ if(k.slice(0,2)==='S_') staffInk[k]=v; else a[k+'Ink']=v; }
@@ -624,7 +644,7 @@ function startHTML(){
   ''+(draft?draftHTML():'<button type="button" class="btn primary wide" data-act="begin">はじめる</button>')+
   '<div class="updbox"><button type="button" class="btn sm" data-act="reloadapp">最新版に更新する</button><div class="small">更新があったときは、このボタンを押すと最新の状態になります。<br><span style="white-space:nowrap">（この版の更新日時：'+APP_VER+'）</span></div></div></main>';
 }
-const APP_VER='2026年12月3日 16:09';
+const APP_VER='2026年12月3日 16:13';
 function draftHTML(){
   const d=new Date(draft.savedAt), hm=d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
   return '<div class="alert pre draftb"><b>前回の続きがあります（'+hm+'に保存）。</b><br>画面が読み込み直されたときの、自動保存です。</div><button type="button" class="btn primary wide" data-act="resume">続きから始める</button><button type="button" class="btn wide" data-act="newstart">新しく始める（前回の内容は消えます）</button>';
