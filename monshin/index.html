@@ -236,10 +236,12 @@ canvas.ink{display:block;width:100%;height:300px;border:1.5px solid var(--line);
 .consent .ctext h2:first-child{margin-top:0}
 .consent .ctext p,.consent .ctext li{font-size:17px;line-height:1.9;color:var(--ink);margin:0}
 .consent .ctext ul{margin:4px 0 0;padding-left:22px}
-.recck{display:flex;align-items:flex-start;gap:12px;width:100%;margin-top:18px;padding:10px 4px;background:none;border:0;text-align:left;font-family:inherit;font-size:17px;font-weight:400;color:var(--ink);cursor:pointer;touch-action:manipulation}
-.recck b{font-weight:500}
-.recck small{display:block;margin-top:2px;font-size:14px;color:#6b6f78}
-.recck .rbox{flex:0 0 26px;height:26px;margin-top:2px;border:2px solid #8b8f98;border-radius:3px;background:#fff center/18px no-repeat}
+.recck{display:flex;align-items:center;gap:16px;width:100%;margin-top:20px;padding:18px 20px;background:#fdf8e1;border:2px solid #efd559;border-radius:8px;box-shadow:0 2px 8px rgba(160,126,46,.18);text-align:left;font-family:inherit;font-size:17px;font-weight:400;color:var(--ink);cursor:pointer;touch-action:manipulation}
+.recck b{font-weight:700;font-size:20px}
+.recck.on{background:#eaf6f9;border-color:#7ec0d0;box-shadow:none}
+.recck small{display:block;margin-top:4px;font-size:15px;color:#7a5a12;font-weight:700}
+.recck.on small{color:#2f6f80}
+.recck .rbox{flex:0 0 36px;height:36px;border:3px solid #a07e2e;border-radius:5px;background:#fff center/26px no-repeat}
 .recck.on .rbox{border-color:var(--ink);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.2 3L13 4.5' fill='none' stroke='%232e3035' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
 .sigw{margin-top:18px;margin-bottom:96px}
 .sigl{font-size:16px;font-weight:700;color:var(--ink);display:flex;gap:14px;align-items:baseline;flex-wrap:wrap}
@@ -664,7 +666,7 @@ function startHTML(){
   ''+(draft?draftHTML():'<button type="button" class="btn primary wide" data-act="begin">はじめる</button>')+
   '<div class="updbox"><button type="button" class="btn sm" data-act="reloadapp">最新版に更新する</button><div class="small">更新があったときは、このボタンを押すと最新の状態になります。<br><span style="white-space:nowrap">（この版の更新日時：'+APP_VER+'）</span></div></div></main>';
 }
-const APP_VER='2026年12月3日 17:43';
+const APP_VER='2026年12月3日 17:48';
 function draftHTML(){
   const d=new Date(draft.savedAt), hm=d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
   return '<div class="alert pre draftb"><b>前回の続きがあります（'+hm+'に保存）。</b><br>画面が読み込み直されたときの、自動保存です。</div><button type="button" class="btn primary wide" data-act="resume">続きから始める</button><button type="button" class="btn wide" data-act="newstart">新しく始める（前回の内容は消えます）</button>';
