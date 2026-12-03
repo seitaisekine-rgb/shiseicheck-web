@@ -644,7 +644,7 @@ function startHTML(){
   ''+(draft?draftHTML():'<button type="button" class="btn primary wide" data-act="begin">はじめる</button>')+
   '<div class="updbox"><button type="button" class="btn sm" data-act="reloadapp">最新版に更新する</button><div class="small">更新があったときは、このボタンを押すと最新の状態になります。<br><span style="white-space:nowrap">（この版の更新日時：'+APP_VER+'）</span></div></div></main>';
 }
-const APP_VER='2026年12月3日 16:14';
+const APP_VER='2026年12月3日 16:23';
 function draftHTML(){
   const d=new Date(draft.savedAt), hm=d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
   return '<div class="alert pre draftb"><b>前回の続きがあります（'+hm+'に保存）。</b><br>画面が読み込み直されたときの、自動保存です。</div><button type="button" class="btn primary wide" data-act="resume">続きから始める</button><button type="button" class="btn wide" data-act="newstart">新しく始める（前回の内容は消えます）</button>';
@@ -842,7 +842,23 @@ window.addEventListener('resize',()=>{if(st==='review'&&staff&&staffTab==='sv') 
 
 /* ---------- files ---------- */
 let dlP=null;
-function getDl(){ if(!dlP) dlP=(window.claude&&window.claude.use)?window.claude.use('downloads').catch(()=>null):Promise.resolve(null); return dlP; }
+/* 保存：claude.ai の外（GitHub Pages）では、iPadの共有シート（「ファイルに保存」やAirDrop）か、ダウンロードで保存する */
+let pendingFile=null;
+async function shareOrDownload(file){
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    try{ await navigator.share({files:[file]}); return 'shared'; }
+    catch(e){ if(e&&e.name==='AbortError') return 'cancel'; if(e&&e.name==='NotAllowedError'){ pendingFile=file; return 'needtap'; } }
+  }
+  const u=URL.createObjectURL(file), x=document.createElement('a'); x.href=u; x.download=file.name; document.body.appendChild(x); x.click(); x.remove(); setTimeout(()=>URL.revokeObjectURL(u),60000); return 'downloaded';
+}
+const localDl={ save: async ({filename,data})=>{
+  const type=/\.pdf$/.test(filename)?'application/pdf':'application/json';
+  const file=new File([data instanceof Blob?data:new Blob([data],{type})],filename,{type});
+  const r=await shareOrDownload(file);
+  if(r==='cancel'){ const e=new Error('cancel'); e.code='declined'; throw e; }
+  if(r==='needtap'){ const e=new Error('tap'); e.code='needtap'; throw e; }
+}};
+function getDl(){ if(!dlP) dlP=(window.claude&&window.claude.use&&window.parent!==window)?window.claude.use('downloads').catch(()=>localDl):Promise.resolve(localDl); return dlP; }
 function fname(prefix,ext){const nm=(a.name||'').trim().replace(/[\\\/:*?"<>|\s]+/g,'')||'無記名'; return prefix+'_'+nm+'_'+ymd(new Date(createdAt))+'.'+ext;}
 function b64(s){const bin=atob(s),u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i); return u;}
 function buildPdf(imgs){
@@ -879,11 +895,12 @@ async function makePdf(){
 }
 async function saveFile(kind){
   const dl=await getDl();
-  if(!dl){setMsg('この画面ではファイルを保存できません。「回答をコピー」をご利用ください。'); return;}
+  if(!dl){ dlP=null; }
+  const D=dl||localDl;
   try{
-    if(kind==='pdf'){ setMsg('PDFを作成しています…'); sheets=await paginate(record()); const blob=await makePdf(); await dl.save({filename:fname('問診票','pdf'),data:blob}); setMsg('PDFを保存しました。'); }
-    else { await dl.save({filename:fname('問診票データ','json'),data:JSON.stringify(record(),null,1)}); setMsg('データを保存しました。姿勢分析アプリで読み込むと、お名前などが引き継がれます。MacBookの管理表にも、このファイルを取り込みます。'+((recState==='on')?'　※ボイスメモの録音が続いています。MacBookへ渡す前に、録音を止めてください。':'')); }
-  }catch(e){ setMsg((e&&e.code==='declined')?'保存をキャンセルしました。':'保存できませんでした。もう一度お試しください。'); }
+    if(kind==='pdf'){ setMsg('PDFを作成しています…'); sheets=await paginate(record()); const blob=await makePdf(); await D.save({filename:fname('問診票','pdf'),data:blob}); setMsg('PDFを保存しました。'); }
+    else { await D.save({filename:fname('問診票データ','json'),data:JSON.stringify(record(),null,1)}); setMsg('データを保存しました。姿勢分析アプリで読み込むと、お名前などが引き継がれます。MacBookの管理表にも、このファイルを取り込みます。'+((recState==='on')?'　※ボイスメモの録音が続いています。MacBookへ渡す前に、録音を止めてください。':'')); }
+  }catch(e){ if(e&&e.code==='needtap'){ const m=document.getElementById('msg'); if(m){ m.innerHTML='ファイルの準備ができました。<button type="button" class="btn sm" data-act="sharepending">保存する</button>'; } return; } setMsg((e&&e.code==='declined')?'保存をキャンセルしました。':'保存できませんでした。もう一度お試しください。'); }
 }
 async function copyText(){
   try{ await navigator.clipboard.writeText(plainText(record())); setMsg('回答をコピーしました。'); }
@@ -959,6 +976,7 @@ app.addEventListener('click',(ev)=>{
   const t=ev.target.closest('[data-act]'); if(!t) return; const act=t.dataset.act;
   if(act==='resume'){ restoreDraft(); render(true); if(st==='review'&&(!staff||staffTab==='sv')) buildReview(); }
   else if(act==='newstart'){ clearDraft(); createdAt=new Date().toISOString(); rid=newId(); st='q'; idx=0; render(true); }
+  else if(act==='sharepending'){ if(pendingFile){ const f=pendingFile; pendingFile=null; shareOrDownload(f).then(r=>setMsg(r==='cancel'?'保存をキャンセルしました。':'保存しました。')); } }
   else if(act==='lookup'){ const k=t.dataset.k; const inp=app.querySelector('input[data-lk="'+k+'"]'); if(inp){ staffLookup[k]=staffLookup[k]||{}; staffLookup[k].word=inp.value; } doLookup(k); }
   else if(act==='inkundo'||act==='inkclear'){ const k=t.dataset.k; if(Array.isArray(inkGet(k))){ if(act==='inkundo') inkGet(k).pop(); else inkSet(k,[]); } const c=app.querySelector('canvas.ink[data-ink="'+k+'"]'); if(c) inkDraw(c); saveDraftSoon(); }
   else if(act==='begin'){ createdAt=new Date().toISOString(); st='q'; idx=0; render(true); }
