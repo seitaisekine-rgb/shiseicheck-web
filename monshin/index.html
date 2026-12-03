@@ -6,13 +6,13 @@
 <title>整体セキネ 問診票</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="問診票">
+<meta name="apple-mobile-web-app-title" content="整体セキネ">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#7ec0d0">
 <meta name="format-detection" content="telephone=no">
-<link rel="apple-touch-icon" href="pwa/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="../pwa/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAACeklEQVR42u3awU3DMBSA4TbKAMyBhCqE1CtzwDAglmEOuFZCUCFYA0bgwK1qjXFDsP2+/8SxTj49xyTLj7erhbSvwSUQHIJDcAgOwSE4BIfgEByCQ4JDcAgOwSE4BIfgEByCQ3BIcAgOwSE4BIfgUN2N9f/Ek9P7Xq/+5/s1HFikFlgtkYEMK20MRxwZNa93cKWs2mlF7eOIOTbqXLvJITgEh+AQHIJDcAgOwSE4BIcEh+AQHIJDcAgOwSE4BIfgkOAQHIJDcGjWxnZ/+ubptZWfur44MzlkWxEcgkOCQ3FOK40eAUwOwSE4BIcEh+AQHIJDcAgOwSE4BIdi5RvSOfINqWwrgkOCQ3Ao1GnFN6Qmh+AQHIJDcAgOwSHBITgEh+AQHIJDDeQb0jnyDalsK4JDgkNwKNRpxTekJofgEByCo+dW52s4dFBGEB9wFM6MCD7gKN9NuvcBRxaLQw769gHHUY+f2+cNHGSEk7Fo+t/n/yijexYmBxlwkGFb8ZBhcpABx0R3lIy4OKZ605F+yIgpo20cU73p8PjZG46p3nSQ0dtpJf2mI/Omesjoc3Kk71zOCCEjp+XNw0tVP+jucvXX54uaZdw+bk2OaeZHgQAHkyhH2d9OCI+fsXDk+yAjxGll790t/liLjJ4nxzH3mIwQOAruNBkhtpWd+20rMTkK7z0ZoXEkBJABx66D77/JCP3M8aMPmRyCQ3AIDsEhOMqq6muX4Gs3OdQUjpjDo8JVD66U9ba3rcTxUe1Kx/qvWv736FgEwuH8YlsRHIJDcAgOwSHBITgEh+AQHIJDcAgOwSE4JDgEh+AQHIJDcAgOwSE4BIcEh+BQSV/Pw7qUbDkx3AAAAABJRU5ErkJggg==">
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" href="../manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&display=swap">
 <style>
@@ -201,6 +201,8 @@ canvas.ink.memoink{height:64px}
 .lkr{margin-top:8px}
 .lkr p{margin:2px 0;font-size:14px;line-height:1.7}
 .lkr a{color:#2f6b78}
+.poser{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px dotted var(--line)}
+.poser a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .sfig{display:flex;flex-direction:column;gap:6px;margin-top:6px}
 .sfig .mapr{display:flex;flex-wrap:wrap;gap:6px}
 canvas.ink{display:block;width:100%;height:300px;border:1.5px solid var(--line);border-radius:4px;background:#fff;touch-action:pan-y pinch-zoom}
@@ -573,6 +575,20 @@ async function doLookup(k){
   L.busy=false; L.res=res; L.at=new Date().toISOString(); if(res.every(r=>r.err)) L.err='インターネットにつながらないため、調べられませんでした。';
   res.forEach(r=>delete r.err); if(res.some(r=>r.from)&&!L.typed){ L.word=res.map(r=>r.word).join('、'); const inp=app.querySelector('input[data-lk="'+k+'"]'); if(inp) inp.value=L.word; } if(box()) box().innerHTML=lkResHTML(k); saveDraftSoon();
 }
+/* 姿勢チェック（同じアプリ内の ../）との行き来。iPadのホーム画面アプリ1つで、保存領域を共有する */
+function markBack(tab){ try{ sessionStorage.setItem('sekine_back',JSON.stringify({tab:tab,rid:rid,at:Date.now()})); }catch(e){} }
+function goPosture(){ markBack(staffTab==='cn'?'cn':'ans'); try{ saveDraftNow(); localStorage.setItem('sekine_handoff',JSON.stringify({at:Date.now(),rec:record()})); }catch(e){} location.href='../#intake'; }
+function poseRecords(){
+  return new Promise(res=>{ try{ const rq=indexedDB.open('shiseicheck-web'); rq.onupgradeneeded=()=>{ try{ rq.transaction.abort(); }catch(e){} res([]); };
+    rq.onsuccess=()=>{ const db=rq.result; if(!db.objectStoreNames.contains('records')){ db.close(); res([]); return; } const g=db.transaction('records').objectStore('records').getAll(); g.onsuccess=()=>{ res(g.result||[]); db.close(); }; g.onerror=()=>{ res([]); db.close(); }; };
+    rq.onerror=()=>res([]); }catch(e){ res([]); } });
+}
+async function paintPose(){
+  const box=document.getElementById('posebox'); if(!box) return;
+  const all=await poseRecords(); const mine=all.filter(r=>r.visitId===rid).sort((x,y)=>x.date-y.date);
+  const t=d=>{ const x=new Date(d); return (x.getMonth()+1)+'月'+x.getDate()+'日 '+String(x.getHours()).padStart(2,'0')+':'+String(x.getMinutes()).padStart(2,'0'); };
+  box.innerHTML=mine.length?mine.map((r,i)=>'<div class="poser"><div><b>'+(i+1)+'回目</b>　'+t(r.date)+'<span class="small">　'+((r.front&&r.front.blob)?'正面 ':'')+((r.side&&r.side.blob)?'側面':'')+'</span></div><a class="btn sm" href="../#plan='+encodeURIComponent(r.id)+'" data-act="toplan">計画シートを開く</a></div>').join(''):'<p class="small">この来院の姿勢の測定は、まだありません。下の「姿勢チェックへ」から測ってください。</p>';
+}
 function inkGet(k){ return k.slice(0,2)==='S_'?staffInk[k]:a[k+'Ink']; }
 function inkSet(k,v){ if(k.slice(0,2)==='S_') staffInk[k]=v; else a[k+'Ink']=v; }
 function lkClean(){ const o={}; Object.keys(staffLookup).forEach(k=>{ const L=staffLookup[k]; if(L&&(L.word||'').trim()) o[k]={word:L.word.trim(),read:L.ocr||'',results:(L.res||[]).map(r=>({word:r.word,title:r.title,extract:r.extract,url:r.url})),at:L.at||''}; }); return o; }
@@ -644,7 +660,7 @@ function startHTML(){
   ''+(draft?draftHTML():'<button type="button" class="btn primary wide" data-act="begin">はじめる</button>')+
   '<div class="updbox"><button type="button" class="btn sm" data-act="reloadapp">最新版に更新する</button><div class="small">更新があったときは、このボタンを押すと最新の状態になります。<br><span style="white-space:nowrap">（この版の更新日時：'+APP_VER+'）</span></div></div></main>';
 }
-const APP_VER='2026年12月3日 16:23';
+const APP_VER='2026年12月3日 17:11';
 function draftHTML(){
   const d=new Date(draft.savedAt), hm=d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
   return '<div class="alert pre draftb"><b>前回の続きがあります（'+hm+'に保存）。</b><br>画面が読み込み直されたときの、自動保存です。</div><button type="button" class="btn primary wide" data-act="resume">続きから始める</button><button type="button" class="btn wide" data-act="newstart">新しく始める（前回の内容は消えます）</button>';
@@ -802,9 +818,11 @@ function staffHTML(){
   const tabs=[['ans','回答とメモ'],['cn','カウンセリング'],['sv','保存']].map(x=>'<button type="button" class="tab'+(staffTab===x[0]?' on':'')+'" data-act="tab" data-t="'+x[0]+'">'+x[1]+'</button>').join('');
   let h=topHTML('スタッフ用',false)+'<div class="tabs">'+recBarHTML()+'<div class="tabsin">'+tabs+'</div></div>'+(recAsk?recOverlayHTML():'')+'<main class="wrap multi stf">'+ptHTML();
   if(staffTab==='ans'){
+    h+='<section class="qb"><div class="acts"><button type="button" class="btn primary" data-act="goposture">口頭問診が終わったら：姿勢チェックへ</button></div><p class="small">このお客様のお名前などを引き継いで、姿勢の測定を始めます。戻るときは、姿勢チェックの「問診票へ」を押します。</p></section>';
     h+='<section class="qb"><h2>口頭問診の全体メモ</h2><p class="hint">回答の一覧を見ながら、聞き取った内容を、Apple Pencilで書き込めます。</p>'+(gnote.trim()?'<div class="memo-t">'+esc(gnote)+'</div>':'')+sInkBox('general','big3')+'</section>'+staffRows();
   } else if(staffTab==='cn'){
     const f=(k,t,hint)=>'<section class="qb"><h2>'+t+'</h2>'+(hint?'<p class="hint">'+hint+'</p>':'')+((counsel[k]||'').trim()?'<div class="memo-t">'+esc(counsel[k])+'</div>':'')+sInkBox(k,'big6')+'</section>';
+    h+='<section class="qb"><h2>姿勢の測定と施術計画シート</h2><div id="posebox"><p class="small">読み込んでいます…</p></div><div class="acts"><button type="button" class="btn" data-act="goposture">姿勢チェックへ</button></div></section>';
     h+=f('proposal','ご提案した内容','施術の方針、通院のめやす、セルフケアなど。')+f('talk','お話しの記録','お客様のご希望、ご不安、ご質問など。')+f('next','次回に向けて','次回の予定、確認したいことなど。');
   } else {
     const chk=(act,on,t)=>'<button type="button" class="chip m'+(on?' on':'')+'" data-act="'+act+'" aria-pressed="'+on+'">'+t+'</button>';
@@ -822,7 +840,7 @@ function render(focus){
   if(st==='start') app.innerHTML=startHTML();
   else if(st==='q') app.innerHTML=qHTML();
   else if(st==='consent'){ app.innerHTML=consentHTML(); sigInit(); }
-  else { app.innerHTML=reviewHTML(); if(staff&&staffTab==='ans') setTimeout(autoLookupAll,200); }
+  else { app.innerHTML=reviewHTML(); if(staff&&staffTab==='ans') setTimeout(autoLookupAll,200); if(staff&&staffTab==='cn') paintPose(); }
   if(focus){window.scrollTo(0,0); if(st==='q'&&(pgNow().qs.length===1||pgNow().id==='info')){const el=app.querySelector('input.inp,textarea.inp'); if(el&&!el.matches('.birth input')) {try{el.focus({preventScroll:true});}catch(e){}}}}
 }
 function setMsg(t){const m=document.getElementById('msg'); if(m) m.textContent=t;}
@@ -977,6 +995,8 @@ app.addEventListener('click',(ev)=>{
   if(act==='resume'){ restoreDraft(); render(true); if(st==='review'&&(!staff||staffTab==='sv')) buildReview(); }
   else if(act==='newstart'){ clearDraft(); createdAt=new Date().toISOString(); rid=newId(); st='q'; idx=0; render(true); }
   else if(act==='sharepending'){ if(pendingFile){ const f=pendingFile; pendingFile=null; shareOrDownload(f).then(r=>setMsg(r==='cancel'?'保存をキャンセルしました。':'保存しました。')); } }
+  else if(act==='goposture'){ goPosture(); }
+  else if(act==='toplan'){ markBack('cn'); try{ saveDraftNow(); }catch(e){} }
   else if(act==='lookup'){ const k=t.dataset.k; const inp=app.querySelector('input[data-lk="'+k+'"]'); if(inp){ staffLookup[k]=staffLookup[k]||{}; staffLookup[k].word=inp.value; } doLookup(k); }
   else if(act==='inkundo'||act==='inkclear'){ const k=t.dataset.k; if(Array.isArray(inkGet(k))){ if(act==='inkundo') inkGet(k).pop(); else inkSet(k,[]); } const c=app.querySelector('canvas.ink[data-ink="'+k+'"]'); if(c) inkDraw(c); saveDraftSoon(); }
   else if(act==='begin'){ createdAt=new Date().toISOString(); st='q'; idx=0; render(true); }
@@ -1013,6 +1033,9 @@ app.addEventListener('input',(ev)=>{ saveDraftSoon(); const ds=ev.target.dataset
 app.addEventListener('keydown',(ev)=>{ if(ev.key==='Enter'&&ev.target.dataset&&ev.target.dataset.lk!==undefined&&!ev.isComposing){ ev.preventDefault(); staffLookup[ev.target.dataset.lk]=staffLookup[ev.target.dataset.lk]||{}; staffLookup[ev.target.dataset.lk].word=ev.target.value; doLookup(ev.target.dataset.lk); return; } if(ev.key==='Enter'&&ev.target.tagName==='INPUT'&&st==='q'){ ev.preventDefault(); next(); } });
 
 window.addEventListener('pagehide',saveDraftNow); document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden') saveDraftNow(); });
+/* 姿勢チェックから戻ったときは、続きのスタッフ画面をそのまま開く */
+(function(){ let b=null; try{ b=JSON.parse(sessionStorage.getItem('sekine_back')||'null'); sessionStorage.removeItem('sekine_back'); }catch(e){}
+  if(b&&draft&&Date.now()-b.at<6*3600*1000){ restoreDraft(); if(rid===b.rid){ staff=true; staffTab=b.tab||'cn'; st='review'; } } })();
 render(true);
 setTimeout(loadZip,500);
 })();

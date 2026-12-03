@@ -1,7 +1,7 @@
 {
- "name": "姿勢チェック",
- "short_name": "姿勢チェック",
- "start_url": "./",
+ "name": "整体セキネ",
+ "short_name": "整体セキネ",
+ "start_url": "./monshin/",
  "scope": "./",
  "display": "standalone",
  "orientation": "any",

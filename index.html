@@ -868,7 +868,7 @@ function renderPlan(){
     const k=prev.clientWidth/1560; el.style.transform=`scale(${k})`;
   };
   root.replaceChildren(
-    h('div',{class:'top'},h('button',{class:'btn s',onclick:()=>{S.screen='measure';render();}},'← 測定にもどる'),h('h1',null,'施術計画シート')),
+    h('div',{class:'top'},(PL.back==='monshin'?h('a',{class:'btn s',href:'monshin/',style:'text-decoration:none'},'← 問診票にもどる'):h('button',{class:'btn s',onclick:()=>{S.screen='measure';render();}},'← 測定にもどる')),h('h1',null,'施術計画シート')),
     h('div',{class:'note'},'どちらのシートにするかは、来院の目的（いちばん直したいお悩み）で選びます。肩こりが目的の方は、頭痛があっても肩こり用です。'),
     h('div',{class:'seg'},[['headache','頭痛用'],['shoulder','肩こり用']].map(([k,t])=>h('button',{class:PL.kind===k?'on':'',onclick:()=>{PL.kind=k;renderPlan();}},t))),
     h('div',{class:'card'},h('h3',null,'書き込む内容（直接書き換えられます）'),
@@ -951,6 +951,7 @@ function renderHome(){
   const cs=customers();
   const root=app(); root.replaceChildren(
     h('div',{class:'top'}, h('h1',null,'姿勢チェック Web版'), h('div',{class:'sp'}),
+      h('a',{class:'btn s',href:'monshin/',style:'text-decoration:none;margin-right:8px'},'問診票へ'),
       h('button',{class:'btn p',onclick:()=>startMeasure()},'＋ 新しい測定')),
     h('div',{class:'note'},'写真と測定結果は、このiPadの中（ブラウザ内）だけに保存され、外には送られません。Safariの「履歴とWebサイトデータを消去」を行うと保存したデータも消えるので、ときどき下の「バックアップ」を書き出してください。'),
     h('div',{class:'card'}, h('h2',null,'お客様の履歴'),
@@ -1442,7 +1443,17 @@ $('fileLib').addEventListener('change',e=>onPicked(e.target.files[0]));
 $('fileImport').addEventListener('change',e=>{ if(e.target.files[0]) importBackup(e.target.files[0]); e.target.value=''; });
 (async()=>{
   try{ await loadAll(); }catch(e){ console.error(e); }
-  render();
+  // 問診票（同じアプリ内 monshin/）からの受け渡し：#intake = 問診データで測定を始める、#plan=<記録ID> = 計画シートを開く
+  const hs=location.hash||'';
+  if(hs==='#intake'){
+    history.replaceState(null,'',location.pathname);
+    let j=null; try{ const o=JSON.parse(localStorage.getItem('sekine_handoff')||'null'); if(o&&o.rec&&Date.now()-o.at<6*3600*1000) j=o.rec; }catch(e){}
+    if(j){ startFromIntake(j); } else render();
+  } else if(hs.indexOf('#plan=')===0){
+    history.replaceState(null,'',location.pathname);
+    const id=decodeURIComponent(hs.slice(6)); const r=ALL.find(x=>String(x.id)===id);
+    if(r){ openPlan(r); PL.back='monshin'; renderPlan(); } else render();
+  } else render();
   // 検出モデルを先に読み込んでおく（待ち時間を減らす）
   setTimeout(()=>{ loadLandmarker(()=>{}).catch(e=>console.error('model preload',e)); },800);
 })();
