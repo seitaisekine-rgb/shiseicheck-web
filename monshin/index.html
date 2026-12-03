@@ -672,7 +672,7 @@ function startHTML(){
   '<div class="posejump"><a class="btn sm" href="../">スタッフ用：姿勢チェックへ</a><span class="small"><span class="nw">2回目以降の来院など、</span><span class="nw">問診票を使わずに測るとき</span></span></div>'+
   '<div class="updbox"><button type="button" class="btn sm" data-act="reloadapp">最新版に更新する</button><div class="small">更新があったときは、このボタンを押すと最新の状態になります。<br><span style="white-space:nowrap">（この版の更新日時：'+APP_VER+'）</span></div></div></main>';
 }
-const APP_VER='2026年12月3日 18:33';
+const APP_VER='2026年12月3日 18:53';
 function draftHTML(){
   const d=new Date(draft.savedAt), hm=d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
   return '<div class="alert pre draftb"><b>前回の続きがあります（'+hm+'に保存）。</b><br>画面が読み込み直されたときの、自動保存です。</div><button type="button" class="btn primary wide" data-act="resume">続きから始める</button><button type="button" class="btn wide" data-act="newstart">新しく始める（前回の内容は消えます）</button>';
@@ -898,8 +898,9 @@ function getDl(){ if(!dlP) dlP=(window.claude&&window.claude.use&&window.parent!
 function kanaKey(){
   let k=(a.kana||'').trim().replace(/[\s　]+/g,''); if(!k) return null;
   k=k.replace(/[\u30a1-\u30f6]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));
-  const c=k.charAt(0), R=[['あ行','ぁあぃいぅうゔぇえぉお'],['か行','かがきぎくぐけげこご'],['さ行','さざしじすずせぜそぞ'],['た行','ただちぢっつづてでとど'],['な行','なにぬねの'],['は行','はばぱひびぴふぶぷへべぺほぼぽ'],['ま行','まみむめも'],['や行','ゃやゅゆょよ'],['ら行','らりるれろ'],['わ行','ゎわゐゑをん']];
-  const r=R.find(x=>x[1].indexOf(c)>=0); if(!r) return null;
+  const BASE={ぁ:'あ',ぃ:'い',ぅ:'う',ぇ:'え',ぉ:'お',ゔ:'う',が:'か',ぎ:'き',ぐ:'く',げ:'け',ご:'こ',ざ:'さ',じ:'し',ず:'す',ぜ:'せ',ぞ:'そ',だ:'た',ぢ:'ち',っ:'つ',づ:'つ',で:'て',ど:'と',ば:'は',ぱ:'は',び:'ひ',ぴ:'ひ',ぶ:'ふ',ぷ:'ふ',べ:'へ',ぺ:'へ',ぼ:'ほ',ぽ:'ほ',ゃ:'や',ゅ:'ゆ',ょ:'よ',ゎ:'わ',ゐ:'い',ゑ:'え',を:'お'};
+  let c=k.charAt(0); c=BASE[c]||c; if(!/[あ-ん]/.test(c)) return null;
+  const r=[c+'行'];
   return {row:r[0],kana:k.replace(/[\\\/:*?"<>|]+/g,'').slice(0,20)};
 }
 function fname(prefix,ext){const nm=(a.name||'').trim().replace(/[\\\/:*?"<>|\s]+/g,'')||'無記名'; const kn=kanaKey(); return (kn?kn.row+'_'+kn.kana+'_':'')+prefix+'_'+nm+'_'+ymd(new Date(createdAt))+'.'+ext;}
