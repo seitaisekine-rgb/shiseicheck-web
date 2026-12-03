@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>食べることと、頭痛のこと</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500&display=swap">
+<style>
+html,body{margin:0;padding:0;background:#e9e7e2}
+body{font-family:'Zen Kaku Gothic New','Hiragino Sans',sans-serif;-webkit-text-size-adjust:100%}
+.bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top));background:#ffffff;border-bottom:2px solid #efd559}
+.bar a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid #7ec0d0;border-radius:8px;color:#2e3035;text-decoration:none;font-size:16px;background:#fff}
+.bar b{font-size:17px;color:#2e3035;font-weight:700}
+.deck{max-width:1100px;margin:0 auto;padding:20px 16px 48px;display:flex;flex-direction:column;gap:24px}
+.stage{position:relative;width:100%;aspect-ratio:4/3;overflow:hidden;border-radius:4px;box-shadow:0 1px 2px rgba(0,0,0,.12),0 8px 28px rgba(0,0,0,.12);background:#fff}
+.stage>section{position:absolute;left:0;top:0;width:1440px;height:1080px;box-sizing:border-box;transform-origin:0 0;overflow:hidden}
+.stage>section,.slide{word-break:keep-all;overflow-wrap:anywhere;line-break:strict}
+.stage>section h1,.stage>section h2,.stage>section h3,.stage>section p{margin:0}
+</style>
+<style>
+section{background:#ffffff;color:#2e3035;font-family:'Zen Kaku Gothic New','Hiragino Kaku Gothic ProN',Arial,sans-serif;padding:128px 128px 160px;display:flex;flex-direction:column;}
+section.alt{background:#f4f5f7;}
+section.dark{background:#4a4d54;color:#f4f5f7;}
+
+.eyebrow{font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-weight:500;font-size:32px;line-height:1.2;color:#8a6a22;margin:0 0 12px;letter-spacing:0.04em;}
+.dark .eyebrow{color:#ecd491;}
+.title{font-family:'Shippori Mincho',Georgia,serif;font-weight:600;font-size:52px;line-height:1.4;color:#2e3035;margin:0 0 44px;}
+.dark .title{color:#f4f5f7;}
+.gold{color:#a07e2e;}
+.dark .gold{color:#ecd491;}
+.lead{font-size:32px;line-height:1.7;color:#2e3035;margin:0;}
+.dark .lead{color:#e6e7ea;}
+.body{font-size:28px;line-height:1.8;color:#4a4d54;margin:0;}
+.small{font-size:24px;line-height:1.6;color:#5d6068;margin:0;}
+.spacer{flex:1;}
+
+.footer{position:absolute;left:128px;bottom:64px;width:1184px;display:flex;justify-content:space-between;}
+.footer p{margin:0;font-size:24px;line-height:1.2;color:#6b6e75;}
+.dark .footer p{color:#c9ccd2;}
+
+/* cover & closing */
+.frame{position:absolute;left:48px;top:48px;width:1342px;height:982px;border:1px solid #d9c08a;border-radius:4px;}
+section.cover{padding:168px 136px 136px;}
+.cover-line{width:72px;height:2px;background:#c9a24a;margin:0 0 40px;}
+.cover-title{font-family:'Shippori Mincho',Georgia,serif;font-weight:600;font-size:80px;line-height:1.35;color:#2e3035;margin:0 0 40px;}
+.closing-title{font-family:'Shippori Mincho',Georgia,serif;font-weight:600;font-size:60px;line-height:1.5;color:#2e3035;margin:0 0 40px;}
+.cover-name{font-family:'Shippori Mincho',Georgia,serif;font-weight:600;font-size:28px;line-height:1.4;color:#2e3035;letter-spacing:0.08em;margin:0;}
+.cover-note{margin:0 0 20px;}
+
+/* checklist */
+.checks{list-style:none;margin:0 0 40px;padding:0;display:flex;flex-direction:column;gap:18px;}
+.checks li{font-size:30px;line-height:1.5;color:#2e3035;padding:14px 28px 14px 76px;background:#ffffff;border-radius:4px;position:relative;}
+.checks li::before{content:'';position:absolute;left:30px;top:24px;width:22px;height:22px;border:2px solid #c9a24a;border-radius:2px;}
+
+/* flow */
+.flow{display:flex;flex-direction:column;margin:0 0 32px;}
+.step{display:flex;align-items:center;gap:28px;padding:20px 32px;border:1px solid #e1d3ae;border-radius:4px;background:#ffffff;}
+.step .num{font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-weight:500;font-size:40px;line-height:1;color:#8a6a22;width:40px;margin:0;}
+.step .txt{font-size:30px;line-height:1.5;color:#2e3035;margin:0;}
+.step.last{background:#faf6ec;}
+.arrow{display:flex;align-items:center;height:44px;padding-left:46px;}
+
+/* timeline */
+.timeline{display:flex;align-items:center;margin:0 0 20px;}
+.meal{width:128px;height:128px;border:2px solid #c9a24a;border-radius:50%;background:#ffffff;display:flex;align-items:center;justify-content:center;}
+.meal p{font-family:'Shippori Mincho',Georgia,serif;font-weight:600;font-size:30px;color:#2e3035;margin:0;}
+.snack{width:88px;height:88px;border:2px dashed #c9a24a;border-radius:50%;background:#faf6ec;display:flex;align-items:center;justify-content:center;}
+.snack p{font-size:24px;color:#6e5318;margin:0;}
+.link{flex:1;height:2px;background:#d9c08a;}
+.caption{margin:0 0 48px;}
+
+/* point lists */
+.pts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:18px;}
+.pts li{font-size:30px;line-height:1.6;color:#2e3035;padding-left:48px;position:relative;}
+.pts li::before{content:'';position:absolute;left:0;top:24px;width:28px;height:2px;background:#c9a24a;}
+
+/* food cards */
+.foods{display:flex;gap:24px;margin:0 0 40px;}
+.food{flex:1;display:flex;flex-direction:column;align-items:center;gap:16px;padding:32px 12px 28px;background:#f4f5f7;border-radius:4px;}
+.food p{font-size:28px;line-height:1.4;color:#2e3035;margin:0;}
+.foods-lead{margin:0 0 32px;}
+
+/* two columns */
+.cols{display:flex;gap:48px;align-items:stretch;}
+.col{flex:1;display:flex;flex-direction:column;gap:24px;}
+.statement{flex:1;background:#ffffff;border-left:3px solid #c9a24a;border-radius:4px;padding:40px 40px;display:flex;flex-direction:column;justify-content:center;gap:24px;}
+.statement h3{font-family:'Shippori Mincho',Georgia,serif;font-weight:600;font-size:40px;line-height:1.6;color:#2e3035;margin:0;}
+
+/* first step cards */
+.steps3{display:flex;gap:32px;margin:0 0 56px;}
+.s3{flex:1;border:1px solid #8a8d94;border-radius:4px;padding:36px 32px;display:flex;flex-direction:column;gap:20px;}
+.s3 .n{font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-weight:500;font-size:44px;line-height:1;color:#ecd491;margin:0;}
+.s3 h3{font-family:'Shippori Mincho',Georgia,serif;font-weight:600;font-size:32px;line-height:1.5;color:#f4f5f7;margin:0;}
+
+/* notes */
+.card{flex:1;background:#ffffff;border-radius:4px;padding:36px 36px;display:flex;flex-direction:column;gap:20px;}
+.card.warn{border-top:3px solid #c9a24a;}
+.card h3{font-family:'Shippori Mincho',Georgia,serif;font-weight:600;font-size:32px;line-height:1.4;color:#2e3035;margin:0;}
+.card.warn h3{color:#6e5318;}
+.nlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px;}
+.nlist li{font-size:26px;line-height:1.6;color:#2e3035;padding-left:28px;position:relative;}
+.nlist li::before{content:'';position:absolute;left:0;top:18px;width:8px;height:8px;border-radius:50%;background:#c9a24a;}
+.disclaimer{margin:28px 0 0;}
+
+/* motion */
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+.fade{animation:fadein 1.2s ease both;}
+
+/* 2-slide layout */
+section.dense{padding:104px 112px 144px;}
+.dense .footer{left:112px;bottom:56px;width:1216px;}
+.dense .eyebrow{font-size:28px;}
+.dense .title{font-size:48px;margin:0 0 36px;}
+.two{display:flex;gap:40px;align-items:stretch;margin:0 0 24px;}
+.flow2{width:560px;display:flex;flex-direction:column;}
+.flow2 .step{padding:16px 24px;gap:20px;}
+.flow2 .step .txt{font-size:26px;line-height:1.5;}
+.flow2 .step .num{font-size:36px;width:32px;}
+.flow2 .arrow{height:32px;padding-left:34px;}
+.nerve{flex:1;background:#f4f5f7;border-radius:4px;padding:28px 32px;display:flex;flex-direction:column;gap:16px;}
+.nerve h3{font-family:'Shippori Mincho',Georgia,serif;font-weight:600;font-size:30px;line-height:1.4;color:#2e3035;margin:0;}
+.nerve-fig{display:flex;gap:20px;align-items:center;}
+.branches{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px;}
+.branches li{font-size:24px;line-height:1.5;color:#2e3035;}
+.nerve .small{color:#4a4d54;}
+.pt3{display:flex;gap:24px;margin:0 0 32px;}
+.pt{flex:1;border:1px solid #e1d3ae;border-radius:4px;padding:28px 28px;display:flex;flex-direction:column;gap:12px;background:#ffffff;}
+.pt .n{font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-weight:500;font-size:36px;line-height:1;color:#8a6a22;margin:0;}
+.pt h3{font-family:'Shippori Mincho',Georgia,serif;font-weight:600;font-size:28px;line-height:1.45;color:#2e3035;margin:0;}
+.pt p.small{color:#4a4d54;}
+.notebox{background:#f4f5f7;border-radius:4px;padding:24px 32px;display:flex;flex-direction:column;gap:12px;}
+.notecols{display:flex;gap:40px;}
+.notecol{flex:1;display:flex;flex-direction:column;gap:10px;}
+.notecol h3{font-family:'Shippori Mincho',Georgia,serif;font-weight:600;font-size:26px;line-height:1.4;color:#2e3035;margin:0;}
+.notecol.warn h3{color:#6e5318;}
+.notecol .nlist{gap:6px;}
+.notecol .nlist li{font-size:24px;line-height:1.6;padding-left:22px;}
+.notecol .nlist li::before{top:16px;}
+
+/* v3: realistic figure & slide 2 panels */
+.nerve-fig{align-items:flex-start;}
+.branches .num-dot{display:inline-block;width:30px;height:30px;border-radius:50%;border:2px solid #2f6f9c;color:#2f6f9c;font-size:20px;line-height:26px;text-align:center;margin-right:8px;}
+.branches li.relay{display:flex;gap:10px;align-items:flex-start;}
+.relay-sw{width:22px;height:22px;border-radius:50%;border:3px solid #2f6f9c;background:#ffffff;flex:none;margin-top:6px;}
+.panels{display:flex;gap:24px;}
+.panel2{flex:1;background:#faf6ec;border-top:3px solid #c9a24a;border-radius:4px;padding:24px 32px;display:flex;flex-direction:column;gap:12px;}
+.panel2 h3{font-family:'Shippori Mincho',Georgia,serif;font-weight:600;font-size:28px;line-height:1.4;color:#2e3035;margin:0;}
+.panel2 .nlist{gap:8px;}
+.panel2 .nlist li{font-size:24px;line-height:1.6;padding-left:22px;}
+.panel2 .nlist li::before{top:16px;}
+.flow2{width:500px;}
+.nerve-fig svg{flex:none;}
+.branches{flex:1;}
+.flow2{width:520px;}
+
+/* v4: food route (trigeminal) vs posture route (cervical) */
+.flow2{width:440px;}
+.flow2 .step{padding:22px 24px;}
+.flow2 .step .txt{font-size:26px;}
+.stxt{display:flex;flex-direction:column;gap:8px;}
+.step .sub{font-size:24px;line-height:1.5;color:#8a6a22;margin:0;}
+.branches .num-dot{border-color:#2f7a62;color:#2f7a62;}
+.cerv-sw{width:22px;height:0;border-top:3px solid #2f6f9c;margin-top:16px;flex:none;}
+.why{background:#ffffff;border-left:3px solid #2f7a62;border-radius:4px;padding:18px 24px;display:flex;flex-direction:column;gap:8px;}
+.why h3{font-family:'Shippori Mincho',Georgia,serif;font-weight:600;font-size:28px;line-height:1.4;color:#2e3035;margin:0;}
+.why .small{color:#2e3035;}
+.flow2 .step{padding:14px 24px;}
+.flow2 .arrow{height:28px;}
+
+/* v5: inflammation sentence fits */
+.nerve{gap:10px;padding:24px 32px;}
+.branches{gap:8px;}
+.why{padding:14px 24px;gap:6px;}
+
+/* v6: left flow is the main message, right figure is compact */
+.two{gap:36px;}
+.flow2{width:700px;}
+.flow2 .step{padding:18px 32px;gap:26px;}
+.flow2 .step .txt{font-size:34px;line-height:1.5;}
+.flow2 .step .num{font-size:44px;width:40px;}
+.flow2 .step .sub{font-size:28px;}
+.flow2 .arrow{height:30px;padding-left:44px;}
+.nerve{align-self:flex-start;padding:20px 22px;gap:10px;}
+.nerve h3{font-size:22px;}
+.nerve-fig{gap:12px;}
+.branches{gap:6px;}
+.branches li{font-size:19px;line-height:1.4;}
+.branches .num-dot{width:24px;height:24px;font-size:16px;line-height:20px;margin-right:6px;}
+.relay-sw{width:16px;height:16px;border-width:2px;margin-top:4px;}
+.cerv-sw{width:16px;margin-top:11px;}
+.why{padding:12px 16px;gap:4px;}
+.why h3{font-size:22px;}
+.why .small{font-size:20px;line-height:1.55;}
+
+.flow2 .step{padding:14px 28px;}
+.flow2 .step .txt{font-size:30px;}
+.flow2 .step .num{font-size:40px;}
+.flow2 .step .sub{font-size:26px;}
+.flow2 .arrow{height:26px;}
+.stxt{gap:4px;}
+
+/* v7: right panel fills the column height */
+.nerve{align-self:stretch;justify-content:space-between;padding:22px 24px;}
+.nerve h3{font-size:24px;}
+.nerve-fig{flex-direction:row;gap:14px;align-items:flex-start;}
+.branches{gap:10px;}
+.branches li{font-size:20px;}
+.why{padding:16px 18px;gap:6px;}
+.why h3{font-size:24px;}
+.why .small{font-size:21px;line-height:1.6;}
+.nerve{padding:20px 22px;}
+.nerve-fig{gap:10px;}
+.branches li{font-size:19px;}
+.branches{gap:9px;}
+.why .small{font-size:20px;}
+.nerve{justify-content:flex-start;gap:20px;}
+.nerve-fig{margin:auto 0;}
+.branches li{font-size:19px;}
+.why .small{font-size:21px;}
+
+</style>
+</head><body>
+<div class="bar"><a href="../">← 問診票にもどる</a><b>食べることと、頭痛のこと</b></div>
+<div class="deck">
+<div class="stage"><section id="connection" class="dense">
+<p class="eyebrow">Food &amp; Headache</p>
+<h2 class="title">食事と<span class="gold">頭痛</span>は、<wbr>こうつながります。</h2>
+<div class="two">
+<div class="flow2">
+<div class="step fade" style="animation-delay:0s"><p class="num">1</p><p class="txt">食事の<wbr>間隔が<wbr>空く<wbr>・<br>まとめて<wbr>食べる</p></div>
+<div class="arrow fade" style="animation-delay:0.15s"><svg width="24" height="24" viewBox="0 0 24 24" style="display:block"><path d="M7 0 H17 V12 H24 L12 24 L0 12 H7 Z" fill="#c9a24a"/></svg></div>
+<div class="step fade" style="animation-delay:0.25s"><p class="num">2</p><div class="stxt"><p class="txt">血糖値が<wbr>急に<wbr>上がり、<br>インスリンが<wbr>多く<wbr>出て、<br>急に<wbr>下がる<wbr>（低血糖）</p><p class="sub">これを<wbr>繰り<wbr>返すのが<wbr>「血糖値の<wbr>乱高下」</p></div></div>
+<div class="arrow fade" style="animation-delay:0.4s"><svg width="24" height="24" viewBox="0 0 24 24" style="display:block"><path d="M7 0 H17 V12 H24 L12 24 L0 12 H7 Z" fill="#c9a24a"/></svg></div>
+<div class="step fade" style="animation-delay:0.5s"><p class="num">3</p><div class="stxt"><p class="txt">低血糖で<wbr>交感神経が<br>高ぶる<wbr>（「緊張モード」）</p><p class="sub">首のこわばりも<wbr>強める</p></div></div>
+<div class="arrow fade" style="animation-delay:0.65s"><svg width="24" height="24" viewBox="0 0 24 24" style="display:block"><path d="M7 0 H17 V12 H24 L12 24 L0 12 H7 Z" fill="#c9a24a"/></svg></div>
+<div class="step last fade" style="animation-delay:0.75s"><p class="num">4</p><p class="txt">三叉神経を<wbr>伝わって、<br>頭痛として<wbr>感じる</p></div>
+</div>
+<div class="nerve fade" style="animation-delay:0.3s">
+<h3>食事から<wbr>来る<wbr>頭痛の<wbr>道<wbr>「三叉神経」</h3>
+<div class="nerve-fig">
+<svg width="224" height="233" viewBox="28 18 356 370" aria-label="横から見た頭の骨格（頭蓋骨・下あごの骨・首の骨）に、三叉神経の3本の枝を青で描いた図。1本目は目の上から額へ、2本目は目の下から頬へ、3本目は下あごの骨に沿ってあごへ、さらに耳の前からこめかみへ向かう。神経の根もとから首の上のほうへ点線がのび、中継点を白い丸で示している">
+<defs>
+<linearGradient id="tgSkin" gradientUnits="userSpaceOnUse" x1="0" y1="370" x2="0" y2="440"><stop offset="0" stop-color="#c9a24a"/><stop offset="1" stop-color="#c9a24a" stop-opacity="0"/></linearGradient>
+<linearGradient id="tgFill" gradientUnits="userSpaceOnUse" x1="0" y1="370" x2="0" y2="440"><stop offset="0" stop-color="#f3efe3"/><stop offset="1" stop-color="#f3efe3" stop-opacity="0"/></linearGradient>
+</defs>
+<path d="M120 440C116 400 100 360 76 330C50 296 36 250 38 200C40 120 100 30 190 24C262 20 314 54 326 110C330 128 330 140 334 150C338 162 342 168 350 180C360 196 374 206 372 214C370 222 356 222 350 226C354 232 356 238 352 244C356 248 356 256 350 260C354 266 352 274 346 280C344 296 344 306 336 316C326 328 304 332 284 334C268 336 256 342 252 356C248 380 250 410 252 440Z" fill="url(#tgFill)" stroke="url(#tgSkin)" stroke-width="2.4" stroke-linejoin="round"/>
+<g fill="#e6c978" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><g transform="translate(176 282) rotate(8)"><rect x="-14" y="-6" width="28" height="12" rx="3"/><path d="M-12 -3L-30 -2L-38 3L-34 7L-24 3L-12 3Z"/></g><g transform="translate(172 302) rotate(10)"><rect x="-15" y="-8" width="30" height="16" rx="4"/><path d="M-13 -4L-32 -2L-42 5L-38 9L-26 4L-13 4Z"/></g><g transform="translate(168 324) rotate(12)"><rect x="-15" y="-8" width="30" height="16" rx="4"/><path d="M-13 -4L-32 -2L-42 5L-38 9L-26 4L-13 4Z"/></g></g>
+<path d="M70 268C54 230 52 170 74 124C98 72 150 42 204 40C262 38 306 70 314 120C316 134 316 148 320 160C326 168 332 176 334 186L326 190C322 200 324 212 330 222C328 232 324 240 322 250L296 252C290 244 284 236 274 232L238 230C226 236 214 244 200 248C186 254 170 254 156 250C140 246 128 240 116 252C104 264 86 276 70 268Z" fill="#ece3c4" stroke="#8b6c24" stroke-width="1.5" stroke-linejoin="round"/>
+<g fill="none" stroke="#8b6c24" stroke-width="1.1" stroke-opacity="0.5" stroke-dasharray="3 3"><path d="M206 42C200 90 196 140 200 184"/><path d="M96 98C110 150 130 200 150 236"/></g>
+<path d="M118 160C150 112 232 100 276 134" fill="none" stroke="#8b6c24" stroke-width="1" stroke-opacity="0.45"/>
+<path d="M260 150C262 132 284 128 300 136C312 144 312 170 300 182C288 190 266 188 260 176C256 168 258 158 260 150Z" fill="#d8c99f" stroke="#8b6c24" stroke-width="1.4"/>
+<path d="M314 190C324 196 326 214 318 224C312 218 308 204 314 190Z" fill="#d8c99f" stroke="#8b6c24" stroke-width="1.2"/>
+<path d="M290 196C268 206 232 210 198 206C196 214 200 218 206 220C236 222 266 220 292 212Z" fill="#e6dab5" stroke="#8b6c24" stroke-width="1.2" stroke-linejoin="round"/>
+<circle cx="186" cy="214" r="7" fill="#d8c99f" stroke="#8b6c24" stroke-width="1.2"/>
+<path d="M170 236C168 252 174 264 182 264C186 254 184 242 180 236" fill="#e6dab5" stroke="#8b6c24" stroke-width="1.1"/>
+<path d="M196 212C192 236 194 268 202 296C208 306 222 310 240 312C270 316 300 320 316 316C324 304 324 286 320 268L296 266C278 266 258 264 242 262C240 248 240 236 236 226C226 236 214 236 204 222Z" fill="#ece3c4" stroke="#8b6c24" stroke-width="1.5" stroke-linejoin="round"/>
+<g fill="#fbf7ea" stroke="#8b6c24" stroke-width="0.8"><rect x="282" y="248" width="7" height="11" rx="2"/><rect x="290" y="248" width="7" height="12" rx="2"/><rect x="298" y="248" width="7" height="12" rx="2"/><rect x="306" y="248" width="6" height="12" rx="2"/><rect x="313" y="248" width="6" height="11" rx="2"/><rect x="282" y="258" width="7" height="10" rx="2"/><rect x="290" y="258" width="7" height="10" rx="2"/><rect x="298" y="258" width="7" height="10" rx="2"/><rect x="306" y="258" width="6" height="10" rx="2"/><rect x="313" y="258" width="6" height="10" rx="2"/></g>
+<g fill="#8b6c24"><circle cx="282" cy="132" r="3"/><circle cx="294" cy="198" r="3"/><circle cx="292" cy="294" r="3"/></g>
+<path d="M176 186C192 182 200 200 198 218C196 236 190 248 180 250C172 246 170 232 174 222C170 210 170 196 176 186Z" fill="none" stroke="#8b6c24" stroke-width="1.4" stroke-opacity="0.6"/>
+<g fill="none" stroke="#2f7a62" stroke-linecap="round" stroke-linejoin="round">
+<path d="M222 188C200 192 180 202 170 222C162 240 158 256 156 272" stroke-width="4" stroke-dasharray="1 7" stroke-opacity="0.9"/>
+<g stroke-width="3"><path d="M234 182C248 172 262 160 276 148C280 142 282 136 282 132"/><path d="M236 190C254 194 274 198 294 198"/><path d="M228 194C226 214 224 236 226 256C230 274 248 286 270 290L292 294"/></g>
+<g stroke-width="2"><path d="M282 132C284 118 290 104 298 92"/><path d="M282 132C276 118 270 104 268 90"/><path d="M282 132C292 124 304 116 312 110"/><path d="M294 198C306 204 316 210 322 220"/><path d="M294 198C302 210 306 222 306 236"/><path d="M294 198C310 198 324 196 334 194"/><path d="M292 294C302 296 312 302 316 310"/><path d="M292 294C300 302 304 310 304 318"/><path d="M226 214C214 206 206 196 204 180C202 166 204 152 210 140"/></g>
+</g>
+<ellipse cx="228" cy="186" rx="11" ry="7.5" fill="#2f7a62"/>
+<g fill="none" stroke="#2f6f9c" stroke-linecap="round" stroke-width="2.8"><path d="M156 272Q146 286 150 298"/><path d="M156 272Q144 300 148 320"/><path d="M156 272Q142 314 146 342"/></g><g fill="#2f6f9c"><circle cx="150" cy="298" r="3.2"/><circle cx="148" cy="320" r="3.2"/><circle cx="146" cy="342" r="3.2"/></g><circle cx="156" cy="272" r="10" fill="#ffffff" stroke="#2f6f9c" stroke-width="3"/><circle cx="156" cy="272" r="3.6" fill="#b4574b"/>
+<g fill="#ffffff" stroke="#2f7a62" stroke-width="2.4"><circle cx="262" cy="74" r="17"/><circle cx="318" cy="244" r="17"/><circle cx="300" cy="336" r="17"/></g>
+<g font-family="Zen Kaku Gothic New, sans-serif" font-size="22" font-weight="700" fill="#2f7a62" text-anchor="middle"><text x="262" y="82">1</text><text x="318" y="252">2</text><text x="300" y="344">3</text></g>
+</svg>
+<ul class="branches">
+<li><span class="num-dot">1</span>額・目の<wbr>奥・<br>こめかみ<wbr>（眼神経）</li>
+<li><span class="num-dot">2</span>頬<wbr>（上顎神経）</li>
+<li><span class="num-dot">3</span>あご<wbr>（下顎神経）</li>
+<li class="relay"><span class="cerv-sw"></span><span>首の<wbr>神経<wbr>（頸神経）<br>姿勢のお<wbr>話の<wbr>道</span></li>
+<li class="relay"><span class="relay-sw"></span><span>中継点<br>二つの<wbr>道が<wbr>合流</span></li>
+</ul>
+</div>
+<div class="why">
+<h3>なぜ、<wbr>三叉神経なのか</h3>
+<p class="small">頭の<wbr>中の<wbr>痛み<wbr>（脳を<wbr>包む<wbr>膜とその<wbr>血管）<wbr>を<wbr>伝えるのが<wbr>三叉神経だからです。<wbr>片頭痛では、<wbr>膜の<wbr>血管のまわりで<wbr>炎症が<wbr>起き、<wbr>その<wbr>痛みがこの<wbr>道を<wbr>通ると<wbr>考えられて<wbr>います。<wbr>食事の<wbr>乱れは、<wbr>そのきっかけの<wbr>一つです。</p>
+</div>
+</div>
+</div>
+<div class="footer"><p>頭痛専門 整体セキネ尾山台</p><p>1 / 2</p></div>
+
+</section></div>
+<div class="stage"><section id="daily" class="dense">
+<p class="eyebrow">First step</p>
+<h2 class="title">3つのうち、<wbr>まずは<span class="gold">ひとつ</span>だけ。</h2>
+<div class="pt3">
+<div class="pt"><p class="n">01</p><h3>食事の<wbr>間隔を、<br>空け<wbr>すぎない</h3><p class="small">朝食は<wbr>抜かずに。<br>夕方に、<wbr>少しの<wbr>補食を。</p></div>
+<div class="pt"><p class="n">02</p><h3>糖質より、<br>たんぱく<wbr>質を</h3><p class="small">補食に、<wbr>ゆで<wbr>卵・ナッツ・ヨーグルト・豆乳など。</p></div>
+<div class="pt"><p class="n">03</p><h3>甘いものは、<br>『控えめに』</h3><p class="small">禁止ではなく、<br>量や<wbr>回数を<wbr>少しずつ。</p></div>
+</div>
+<div class="panels">
+<div class="panel2">
+<h3>血糖の<wbr>乱れの<wbr>サイン</h3>
+<ul class="nlist">
+<li>食後に、<wbr>強い<wbr>眠気がくる</li>
+<li>夕方に、<wbr>どっと<wbr>疲れが<wbr>出る</li>
+<li>朝、<wbr>起きるのがつらい</li>
+<li>寝つきが<wbr>悪い、<wbr>夜中に<wbr>目が<wbr>覚める</li>
+</ul>
+</div>
+<div class="panel2">
+<h3>鉄も、<wbr>意識して</h3>
+<ul class="nlist">
+<li>鉄は、<wbr>筋肉が<wbr>働くのに<wbr>欠かせない<wbr>栄養です</li>
+<li>肉や<wbr>魚の<wbr>鉄は、<wbr>取り<wbr>込まれ<wbr>やすい</li>
+<li>お<wbr>茶・コーヒーは、<wbr>食事と<wbr>時間をずらして</li>
+<li>月経のある<wbr>方は、<wbr>特に<wbr>不足し<wbr>やすい</li>
+</ul>
+</div>
+</div>
+<div class="footer"><p>頭痛専門 整体セキネ尾山台</p><p>2 / 2</p></div>
+
+</section></div>
+</div>
+<script>
+function fit(){document.querySelectorAll('.stage').forEach(function(s){var w=s.clientWidth;var sec=s.firstElementChild;sec.style.transform='scale('+(w/1440)+')';});}
+window.addEventListener('resize',fit);fit();
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);
+</script>
+</body></html>

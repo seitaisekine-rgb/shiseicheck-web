@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>頭痛と姿勢のおはなし</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500&display=swap">
+<style>
+html,body{margin:0;padding:0;background:#e9e7e2}
+body{font-family:'Zen Kaku Gothic New','Hiragino Sans',sans-serif;-webkit-text-size-adjust:100%}
+.bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top));background:#ffffff;border-bottom:2px solid #efd559}
+.bar a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid #7ec0d0;border-radius:8px;color:#2e3035;text-decoration:none;font-size:16px;background:#fff}
+.bar b{font-size:17px;color:#2e3035;font-weight:700}
+.deck{max-width:1100px;margin:0 auto;padding:20px 16px 48px;display:flex;flex-direction:column;gap:24px}
+.stage{position:relative;width:100%;aspect-ratio:4/3;overflow:hidden;border-radius:4px;box-shadow:0 1px 2px rgba(0,0,0,.12),0 8px 28px rgba(0,0,0,.12);background:#fff}
+.stage>section{position:absolute;left:0;top:0;width:1440px;height:1080px;box-sizing:border-box;transform-origin:0 0;overflow:hidden}
+.stage>section,.slide{word-break:keep-all;overflow-wrap:anywhere;line-break:strict}
+.stage>section h1,.stage>section h2,.stage>section h3,.stage>section p{margin:0}
+</style>
+<style>
+section {
+  counter-increment: page;
+  background: #ffffff;
+  padding: 128px 128px 160px;
+  display: flex;
+  flex-direction: column;
+  font-family: 'Zen Kaku Gothic New', Arial, sans-serif;
+  font-size: 30px;
+  line-height: 1.7;
+  color: #4a4d54;
+}
+.alt { background: #f4f5f7; }
+.dark { background: #3f4248; color: #eceae4; }
+
+/* 見出しまわり */
+.head { display: flex; flex-direction: column; gap: 12px; }
+.eyebrow {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  font-size: 32px;
+  line-height: 1.2;
+  letter-spacing: 1px;
+  color: #8b6c24;
+}
+.title {
+  font-family: 'Shippori Mincho', Georgia, serif;
+  font-weight: 600;
+  font-size: 56px;
+  line-height: 1.4;
+  color: #2e3035;
+}
+.rule {
+  width: 96px;
+  height: 3px;
+  background: linear-gradient(90deg, #b8902f, #ecd593, #b8902f);
+}
+
+/* 本文 */
+.body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 32px;
+  padding-top: 40px;
+  animation: softfade 1.2s ease both;
+}
+@keyframes softfade { from { opacity: 0; } to { opacity: 1; } }
+.lead { font-size: 30px; line-height: 1.9; color: #4a4d54; }
+.statement {
+  font-family: 'Shippori Mincho', Georgia, serif;
+  font-weight: 600;
+  font-size: 44px;
+  line-height: 1.6;
+  color: #2e3035;
+}
+.gold { color: #8b6c24; }
+.note { font-size: 24px; line-height: 1.7; color: #5d6068; }
+
+/* カード */
+.cards { display: grid; gap: 28px; }
+.c2 { grid-template-columns: 1fr 1fr; }
+.c3 { grid-template-columns: 1fr 1fr 1fr; }
+.c5 { grid-template-columns: 1fr 1fr 1fr 1fr 1fr; }
+.card {
+  background: #ffffff;
+  border: 1px solid #e4e1d8;
+  border-top: 3px solid #c9a24a;
+  border-radius: 4px;
+  padding: 32px 32px 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.tint { background: #f8f7f3; }
+.card h3 {
+  font-family: 'Shippori Mincho', Georgia, serif;
+  font-weight: 600;
+  font-size: 36px;
+  line-height: 1.45;
+  color: #2e3035;
+}
+.card .txt { font-size: 26px; line-height: 1.75; color: #4a4d54; }
+.card .num {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  font-size: 56px;
+  line-height: 1.0;
+  color: #a07e2e;
+}
+.card .min {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #8b6c24;
+}
+.row { display: flex; gap: 36px; align-items: center; }
+.icon-gold { width: 44px; height: 44px; color: #8b6c24; }
+
+/* フッター */
+.footer {
+  position: absolute;
+  left: 128px;
+  bottom: 64px;
+  width: 1664px;
+  display: flex;
+  justify-content: space-between;
+}
+.footer .fname { font-size: 24px; line-height: 1.2; color: #6b6e75; }
+.footer .pg {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-style: italic;
+  font-size: 28px;
+  line-height: 1.0;
+  color: #8b6c24;
+}
+.pg::after { content: counter(page); }
+
+/* 表紙 */
+.cover { justify-content: center; padding: 128px; }
+.cover-art { position: absolute; left: 1240px; top: 140px; width: 552px; height: 800px; }
+.cover-main { width: 1060px; display: flex; flex-direction: column; gap: 32px; animation: softfade 1.2s ease both; }
+.cover-title {
+  font-family: 'Shippori Mincho', Georgia, serif;
+  font-weight: 600;
+  font-size: 96px;
+  line-height: 1.3;
+  color: #2e3035;
+}
+.cover-sub { font-size: 30px; line-height: 1.9; color: #4a4d54; }
+.cover-name {
+  position: absolute;
+  left: 128px;
+  bottom: 96px;
+  width: 900px;
+  font-family: 'Shippori Mincho', Georgia, serif;
+  font-weight: 500;
+  font-size: 30px;
+  line-height: 1.3;
+  color: #2e3035;
+}
+
+/* 結び */
+.closing { justify-content: center; align-items: center; padding: 128px; }
+.closing-main { display: flex; flex-direction: column; align-items: center; gap: 32px; animation: softfade 1.2s ease both; }
+.closing .eyebrow { color: #d9bb6f; }
+.closing-title {
+  font-family: 'Shippori Mincho', Georgia, serif;
+  font-weight: 600;
+  font-size: 80px;
+  line-height: 1.4;
+  color: #f4f3ef;
+  text-align: center;
+}
+.closing .goldtext { color: #d9bb6f; }
+.closing-text { font-size: 30px; line-height: 1.9; color: #d6d4cd; text-align: center; }
+.closing-name {
+  font-family: 'Shippori Mincho', Georgia, serif;
+  font-weight: 500;
+  font-size: 30px;
+  line-height: 1.3;
+  color: #eceae4;
+  text-align: center;
+}
+
+/* カウンセリング用 2枚 */
+.one { padding: 96px 128px; gap: 0; }
+.one .head { gap: 10px; }
+.hrow { display: flex; align-items: flex-end; gap: 28px; }
+.one-body { flex: 1; display: flex; flex-direction: column; justify-content: center; padding-top: 20px; animation: softfade 1.2s ease both; }
+.two { display: flex; gap: 32px; align-items: stretch; }
+.panel { width: 620px; flex: none; background: #ffffff; border: 1px solid #e4e1d8; border-top: 3px solid #c9a24a; border-radius: 4px; padding: 20px 24px; display: flex; flex-direction: column; justify-content: space-between; gap: 14px; }
+
+.ph { font-family: 'Shippori Mincho', Georgia, serif; font-weight: 600; font-size: 32px; line-height: 1.4; color: #2e3035; }
+.fw { position: relative; width: 240px; height: 510px; }
+.fl { position: absolute; margin: 0; font-size: 24px; line-height: 34px; font-weight: 700; white-space: nowrap; }
+.fl.fm { color: #9a4136; }
+.fl.fn { color: #2a6590; }
+.figs2 { display: flex; gap: 16px; justify-content: center; }
+.fig2 { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.fig2 .cap { font-size: 26px; line-height: 1.4; color: #2e3035; font-weight: 700; }
+.fig2 .capsub { font-size: 24px; line-height: 1.45; color: #5d6068; text-align: center; }
+.legend { display: flex; justify-content: space-between; align-items: center; }
+.legend.l2 { justify-content: flex-start; gap: 36px; }
+.lg { display: flex; align-items: center; gap: 8px; }
+.sw { width: 22px; height: 22px; flex: none; border: 1px solid #8b6c24; border-radius: 2px; }
+.lgt { font-size: 24px; line-height: 1.3; color: #4a4d54; }
+.right { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 14px; }
+.chain { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.cd { width: 100%; box-sizing: border-box; background: #ffffff; border: 1px solid #e4e1d8; border-top: 3px solid #c9a24a; border-radius: 4px; padding: 12px 24px 14px; display: flex; flex-direction: column; gap: 4px; }
+.cdh { display: flex; align-items: center; gap: 12px; }
+.cdt { font-family: 'Shippori Mincho', Georgia, serif; font-weight: 600; font-size: 30px; line-height: 1.4; color: #2e3035; }
+.cdx { font-size: 26px; line-height: 1.5; color: #4a4d54; }
+.ar { display: block; flex: none; }
+.stp { background: #ffffff; border: 1px solid #e4e1d8; border-top: 3px solid #c9a24a; border-radius: 4px; padding: 14px 28px 18px; display: flex; flex-direction: column; gap: 10px; }
+.stp.grow { flex: 1; }
+.stp h3 { font-family: 'Shippori Mincho', Georgia, serif; font-weight: 600; font-size: 32px; line-height: 1.4; color: #2e3035; }
+.seq { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; }
+.sq { font-size: 28px; line-height: 1.5; color: #2e3035; font-weight: 500; text-align: center; }
+.nb { background: #ffffff; border-left: 3px solid #c9a24a; border-radius: 4px; padding: 16px 28px; }
+.nbt { font-family: 'Shippori Mincho', Georgia, serif; font-weight: 600; font-size: 26px; line-height: 1.6; color: #2e3035; }
+.cycbox { position: relative; width: 664px; height: 340px; }
+.cyc { position: absolute; left: 0; top: 0; }
+.nd { position: absolute; width: 300px; box-sizing: border-box; background: #f4f5f7; border: 1px solid #e4e1d8; border-top: 3px solid #c9a24a; border-radius: 4px; padding: 12px 18px 14px; display: flex; flex-direction: column; gap: 4px; align-items: center; }
+.ndt { font-family: 'Shippori Mincho', Georgia, serif; font-weight: 600; font-size: 30px; line-height: 1.4; color: #2e3035; }
+.nds { font-size: 24px; line-height: 1.4; color: #4a4d54; text-align: center; }
+.ctr { position: absolute; left: 182px; top: 124px; width: 300px; text-align: center; font-family: 'Shippori Mincho', Georgia, serif; font-weight: 600; font-size: 28px; line-height: 1.6; color: #a07e2e; }
+
+.panel.wide { width: 712px; justify-content: flex-start; gap: 18px; }
+.steps { display: flex; flex-direction: column; gap: 16px; padding-top: 4px; }
+.st { display: flex; gap: 18px; align-items: flex-start; }
+.sn { flex: none; width: 44px; height: 44px; border-radius: 50%; background: #c9a24a; color: #ffffff; font-family: 'Shippori Mincho', Georgia, serif; font-weight: 600; font-size: 28px; line-height: 44px; text-align: center; }
+.stx { font-size: 26px; line-height: 1.5; color: #4a4d54; }
+.stx b { font-weight: 700; color: #2e3035; }
+.loop { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding-top: 4px; }
+.nd2 { width: 300px; box-sizing: border-box; background: #f4f5f7; border: 1px solid #e4e1d8; border-top: 3px solid #c9a24a; border-radius: 4px; padding: 10px 16px 12px; display: flex; flex-direction: column; gap: 2px; align-items: center; }
+.loop .ar { margin-left: 130px; }
+.lp { position: absolute; left: 300px; top: 4px; }
+.mech { display: flex; align-items: center; justify-content: space-between; }
+.mb { width: 196px; box-sizing: border-box; background: #f4f5f7; border: 1px solid #e4e1d8; border-top: 3px solid #c9a24a; border-radius: 4px; padding: 10px 8px 12px; text-align: center; }
+.mb.mc { background: #ffffff; border-style: dashed; border-top-style: solid; width: 176px; }
+.mbt { font-family: 'Shippori Mincho', Georgia, serif; font-weight: 600; font-size: 25px; line-height: 1.45; color: #2e3035; }
+.mtx { font-size: 24px; line-height: 1.55; color: #4a4d54; }
+.dv { height: 1px; background: #e4e1d8; margin: 2px 0; }
+
+</style>
+</head><body>
+<div class="bar"><a href="../">← 問診票にもどる</a><b>頭痛と姿勢のおはなし</b></div>
+<div class="deck">
+<div class="stage"><section id="why" class="one alt">
+<div class="head">
+<div class="hrow">
+<h2 class="title">姿勢が、<wbr>頭痛に<wbr>関わるわけ</h2>
+<p class="eyebrow">Posture &amp; headache</p>
+</div>
+<div class="rule"></div>
+</div>
+<div class="one-body">
+<div class="two">
+<div class="panel">
+<div class="figs2">
+<div class="fig2">
+<div class="fw"><svg aria-label="横から見た姿勢と骨格。耳と股関節が縦の線にそろい、背骨のゆるやかなカーブが保たれ、骨盤は立っている" width="240" height="510" viewBox="0 0 320 680" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="fadeA" gradientUnits="userSpaceOnUse" x1="0" y1="560" x2="0" y2="680">
+<stop offset="0" stop-color="#ffffff" stop-opacity="1"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
+<linearGradient id="skinA" gradientUnits="userSpaceOnUse" x1="0" y1="560" x2="0" y2="680">
+<stop offset="0" stop-color="#c9a24a" stop-opacity="1"/><stop offset="1" stop-color="#c9a24a" stop-opacity="0"/></linearGradient>
+<linearGradient id="fillA" gradientUnits="userSpaceOnUse" x1="0" y1="560" x2="0" y2="680">
+<stop offset="0" stop-color="#f3efe3" stop-opacity="1"/><stop offset="1" stop-color="#f3efe3" stop-opacity="0"/></linearGradient>
+<linearGradient id="boneA" gradientUnits="userSpaceOnUse" x1="0" y1="600" x2="0" y2="680">
+<stop offset="0" stop-color="#8b6c24" stop-opacity="0.9"/><stop offset="1" stop-color="#8b6c24" stop-opacity="0"/></linearGradient>
+</defs>
+<path d="M146 28C153.7 28.3 162 30.3 168 34C174 37.7 179 44.7 182 50C185 55.3 185.7 61.3 186 66C186.3 70.7 183.7 74.3 184 78C184.3 81.7 185.8 84.3 188 88C190.2 91.7 196.5 97 197 100C197.5 103 192 103.8 191 106C190 108.2 191.7 111 191 113C190.3 115 187.3 116 187 118C186.7 120 189.5 122.7 189 125C188.5 127.3 185.8 129.3 184 132C182.2 134.7 181 138.7 178 141C175 143.3 170.3 145.3 166 146C161.7 146.7 154.7 142.7 152 145C149.3 147.3 149.8 154.2 150 160C150.2 165.8 151.3 173.3 153 180C154.7 186.7 156.8 193 160 200C163.2 207 167.7 213.7 172 222C176.3 230.3 182 240 186 250C190 260 194.7 271 196 282C197.3 293 195 304.3 194 316C193 327.7 190.7 339.3 190 352C189.3 364.7 189.7 379 190 392C190.3 405 191.3 417 192 430C192.7 443 194 456.7 194 470C194 483.3 192.7 496.3 192 510C191.3 523.7 190.3 537 190 552C189.7 567 190.3 583.7 190 600C189.7 616.3 188.7 635 188 650C187.3 665 198.7 683.3 186 690C173.3 696.7 125.7 698.3 112 690C98.3 681.7 106.3 655.7 104 640C101.7 624.3 100.7 609.3 98 596C95.3 582.7 90 571 88 560C86 549 85.3 540 86 530C86.7 520 89.7 510 92 500C94.3 490 98.3 480 100 470C101.7 460 102.3 451.7 102 440C101.7 428.3 100.7 413.3 98 400C95.3 386.7 89.3 373.3 86 360C82.7 346.7 79.3 333 78 320C76.7 307 76.7 294.3 78 282C79.3 269.7 82.3 257.3 86 246C89.7 234.7 96.3 223.3 100 214C103.7 204.7 106.3 198 108 190C109.7 182 110 173.3 110 166C110 158.7 110 152.7 108 146C106 139.3 100.7 133.7 98 126C95.3 118.3 92.7 109 92 100C91.3 91 92 80.7 94 72C96 63.3 99.3 54.7 104 48C108.7 41.3 115 35.3 122 32C129 28.7 138.3 27.7 146 28Z" fill="url(#fillA)" stroke="url(#skinA)" stroke-width="2.4" stroke-linejoin="round"/>
+<line x1="148" y1="16" x2="148" y2="676" stroke="#cdc5ad" stroke-width="1.6" stroke-dasharray="6 6"/>
+<g fill="none" stroke="#8b6c24" stroke-width="1.5" stroke-linecap="round"><path d="M171 79Q176 75 181 79.5Q176 81.5 171 79Z"/><path d="M169 71Q176 67 184 71"/></g>
+<g fill="#f3efe3" stroke="#8b6c24" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M141 83C152 82 153 104 144 110C136 112 133 98 141 83Z"/><path d="M143 90C147 90 147 100 143 102"/></g>
+<g fill="none" stroke="#c9a24a" stroke-width="1.7" stroke-opacity="0.6" stroke-linecap="round"><path d="M128.3 200.4C162.3 190.4 129.7 230.4 163.7 240.4"/><path d="M126.1 213.5C160.1 203.5 133.4 246.4 167.4 257"/><path d="M123.2 227C157.2 217 136.8 262.8 170.8 274"/><path d="M120.2 240.8C154.2 230.8 139.9 279.5 173.9 291.3"/><path d="M117.5 255.1C151.5 245.1 139.2 296.7 173.2 309.1"/><path d="M115 269.8C149 259.8 138.5 314.3 172.5 327.3"/><path d="M113.2 285C147.2 275 137 332.4 171 346"/><path d="M113.2 300.8C147.2 290.8 133.8 351.1 167.8 365.3"/><path d="M114.5 316.8C148.5 306.8 130.5 370 164.5 384.8"/><path d="M116.4 333.2C150.4 323.2 128 389.3 162 404.7"/></g>
+<g fill="none" stroke="url(#boneA)" stroke-width="1.8" stroke-linecap="round"><circle cx="150" cy="550" r="14"/><path d="M126 612C124 640 125 665 126 690"/><path d="M158 612C156 640 155 665 155 690"/></g>
+<path d="M112 486C117.5 478.7 130.8 480.3 134 486C137.2 491.7 132.7 509 131 520C129.3 531 126.5 542 124 552C121.5 562 119 577.7 116 580C113 582.3 108.5 574.3 106 566C103.5 557.7 100 543.3 101 530C102 516.7 106.5 493.3 112 486Z" fill="#7f6428" fill-opacity="0.95" stroke="#5c4818" stroke-width="1.4" stroke-linejoin="round"/>
+<g fill="none" stroke="#b4574b" stroke-linecap="round" stroke-linejoin="round"><path d="M100.3 206.2Q98.6 164.6 129 119" stroke-width="22" stroke-opacity="0.55"/><g stroke-width="1.8" stroke-opacity="0.9"><path d="M106.3 183.2Q101.6 153.1 129 119"/><path d="M98.4 201.2Q97.7 162.1 129 119"/><path d="M95.8 213.7Q96.4 168.3 129 119"/><path d="M92.6 226.6Q94.8 174.8 129 119"/></g></g>
+<g transform="translate(139.7 113.3) rotate(3.3)" fill="#e6c978" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-6.5" y="-4.1" width="13" height="8.2" rx="2.5"/><path d="M-4.5 -2.6L-9.3 -2.3L-12.5 0.4L-9.9 2.7L-8.1 1.1L-4.5 2.5Z"/></g><g transform="translate(138.8 124.4) rotate(6.5)" fill="#e6c978" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-6.5" y="-4.6" width="13" height="9.2" rx="2.8"/><path d="M-4.5 -3L-9.3 -2.6L-12.5 0.5L-9.9 3L-8.1 1.2L-4.5 2.8Z"/></g><g transform="translate(136.8 136.7) rotate(11.1)" fill="#e6c978" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-6" y="-5.1" width="12" height="10.3" rx="3.1"/><path d="M-4 -3.3L-11.2 -2.9L-16 0.5L-13.4 3.4L-9.4 1.4L-4 3.1Z"/></g><g transform="translate(134 149.6) rotate(12.9)" fill="#e6c978" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-6" y="-5.1" width="12" height="10.3" rx="3.1"/><path d="M-4 -3.3L-11.2 -2.9L-16 0.5L-13.4 3.4L-9.4 1.4L-4 3.1Z"/></g><g transform="translate(130.9 162.4) rotate(14.6)" fill="#e6c978" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-6.5" y="-5.1" width="13" height="10.3" rx="3.1"/><path d="M-4.5 -3.3L-11.7 -2.9L-16.5 0.5L-13.9 3.4L-9.9 1.4L-4.5 3.1Z"/></g><g transform="translate(127.2 175) rotate(17.7)" fill="#e6c978" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-7" y="-5.1" width="14" height="10.3" rx="3.1"/><path d="M-5 -3.3L-12.2 -2.9L-17 0.5L-14.4 3.4L-10.4 1.4L-5 3.1Z"/></g><g transform="translate(123.2 187.6) rotate(16.2)" fill="#e6c978" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-7.5" y="-5.1" width="15" height="10.3" rx="3.1"/><path d="M-5.5 -3.3L-12.7 -2.9L-17.5 0.5L-14.9 3.4L-10.9 1.4L-5.5 3.1Z"/></g><g transform="translate(120.3 200.4) rotate(9.2)" fill="#b8902f" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-8.5" y="-5.1" width="17" height="10.3" rx="3.1"/><path d="M-6.5 -3.3L-15.5 -1.6L-21.5 4.3L-18.9 7.2L-13.2 2.5L-6.5 3.1Z"/></g><g transform="translate(118.1 213.5) rotate(11.2)" fill="#b8902f" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-8.8" y="-5.3" width="17.6" height="10.6" rx="3.2"/><path d="M-6.8 -3.4L-15.8 -1.6L-21.8 4.4L-19.2 7.4L-13.6 2.6L-6.8 3.2Z"/></g><g transform="translate(115.2 227) rotate(12.6)" fill="#b8902f" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-9.1" y="-5.4" width="18.2" height="10.9" rx="3.3"/><path d="M-7.1 -3.5L-16.1 -1.7L-22.1 4.6L-19.5 7.6L-13.8 2.7L-7.1 3.3Z"/></g><g transform="translate(112.2 240.8) rotate(11.8)" fill="#b8902f" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-9.4" y="-5.6" width="18.8" height="11.2" rx="3.4"/><path d="M-7.4 -3.6L-16.4 -1.7L-22.4 4.7L-19.8 7.8L-14.2 2.8L-7.4 3.4Z"/></g><g transform="translate(109.5 255.1) rotate(9.9)" fill="#b8902f" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-9.7" y="-5.7" width="19.4" height="11.5" rx="3.4"/><path d="M-7.7 -3.7L-16.7 -1.8L-22.7 4.8L-20.1 8L-14.4 2.8L-7.7 3.4Z"/></g><g transform="translate(107 269.8) rotate(8.7)" fill="#b8902f" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-10" y="-5.9" width="20" height="11.8" rx="3.5"/><path d="M-8 -3.8L-17 -1.8L-23 5L-20.4 8.3L-14.8 2.9L-8 3.5Z"/></g><g transform="translate(105.2 285) rotate(3.7)" fill="#b8902f" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-10.3" y="-6.1" width="20.6" height="12.1" rx="3.6"/><path d="M-8.3 -3.9L-17.3 -1.9L-23.3 5.1L-20.7 8.5L-15.1 3L-8.3 3.6Z"/></g><g transform="translate(105.2 300.8) rotate(-2.8)" fill="#b8902f" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-10.6" y="-6.2" width="21.2" height="12.4" rx="3.7"/><path d="M-8.6 -4L-17.6 -1.9L-23.6 5.2L-21 8.7L-15.3 3.1L-8.6 3.7Z"/></g><g transform="translate(106.5 316.8) rotate(-6.1)" fill="#b8902f" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-10.9" y="-6.4" width="21.8" height="12.7" rx="3.8"/><path d="M-8.9 -4.1L-17.9 -1.9L-23.9 5.3L-21.3 8.9L-15.7 3.1L-8.9 3.8Z"/></g><g transform="translate(108.4 333.2) rotate(-8.1)" fill="#b8902f" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-11.2" y="-6.5" width="22.4" height="13" rx="3.9"/><path d="M-9.2 -4.2L-18.2 -2L-24.2 5.5L-21.6 9.1L-15.9 3.2L-9.2 3.9Z"/></g><g transform="translate(111.4 349.9) rotate(-11.1)" fill="#b8902f" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-11.5" y="-6.7" width="23" height="13.3" rx="4"/><path d="M-9.5 -4.3L-18.5 -2L-24.5 5.6L-21.9 9.3L-16.2 3.3L-9.5 4Z"/></g><g transform="translate(114.5 366.9) rotate(-8.9)" fill="#b8902f" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-11.8" y="-6.8" width="23.6" height="13.7" rx="4.1"/><path d="M-9.8 -4.4L-18.8 -2.1L-24.8 5.7L-22.2 9.6L-16.6 3.4L-9.8 4.1Z"/></g><g transform="translate(117.3 386.6) rotate(-7.6)" fill="#ece3c4" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-13.5" y="-8.7" width="27" height="17.4" rx="5.2"/><path d="M-11.5 -5.6L-19.9 -5.2L-25.5 0L-22.9 4.9L-17.8 2.1L-11.5 5.2Z"/></g><g transform="translate(119.8 408.8) rotate(-10.1)" fill="#ece3c4" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-14" y="-8.7" width="28" height="17.4" rx="5.2"/><path d="M-12 -5.6L-20.4 -5.2L-26 0L-23.4 4.9L-18.3 2.1L-12 5.2Z"/></g><g transform="translate(125.1 430.6) rotate(-13.5)" fill="#ece3c4" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-14.5" y="-8.7" width="29" height="17.4" rx="5.2"/><path d="M-12.5 -5.6L-20.9 -5.2L-26.5 0L-23.9 4.9L-18.8 2.1L-12.5 5.2Z"/></g><g transform="translate(128.1 452.7) rotate(-2.1)" fill="#ece3c4" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-14.5" y="-8.7" width="29" height="17.4" rx="5.2"/><path d="M-12.5 -5.6L-20.9 -5.2L-26.5 0L-23.9 4.9L-18.8 2.1L-12.5 5.2Z"/></g><g transform="translate(127 475) rotate(9)" fill="#ece3c4" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-14" y="-8.7" width="28" height="17.4" rx="5.2"/><path d="M-12 -5.6L-20.4 -5.2L-26 0L-23.4 4.9L-18.3 2.1L-12 5.2Z"/></g>
+<path d="M104 498C106.3 491 106 482.3 112 476C118 469.7 130.7 460 140 460C149.3 460 160.7 468.3 168 476C175.3 483.7 182.3 498.7 184 506C185.7 513.3 177.7 515.3 178 520C178.3 524.7 186.3 528.7 186 534C185.7 539.3 176.7 545.3 176 552C175.3 558.7 182.7 567 182 574C181.3 581 176.3 590 172 594C167.7 598 161.3 596.3 156 598C150.7 599.7 146 602.7 140 604C134 605.3 125.3 608 120 606C114.7 604 108.3 598.7 108 592C107.7 585.3 118.7 574.7 118 566C117.3 557.3 107.3 548 104 540C100.7 532 98 525 98 518C98 511 101.7 505 104 498Z" fill="#7f6428" fill-opacity="0.62" stroke="#5c4818" stroke-width="1.8" stroke-linejoin="round"/>
+<ellipse cx="148" cy="584" rx="12" ry="9" transform="rotate(28 148 584)" fill="#f3efe3" fill-opacity="0.9" stroke="#5c4818" stroke-width="1.3"/>
+<circle cx="150" cy="550" r="19" fill="none" stroke="#f3efe3" stroke-width="2" stroke-opacity="0.8"/>
+<g fill="none" stroke-linecap="round"><line x1="106.6" y1="163.6" x2="205" y2="163.6" stroke="#b4574b" stroke-width="2"/><line x1="104.8" y1="135.4" x2="92.8" y2="135.4" stroke="#2f6f9c" stroke-width="2"/></g><circle cx="106.6" cy="163.6" r="3.4" fill="#b4574b"/><g fill="none" stroke="#2f6f9c" stroke-linecap="round" stroke-linejoin="round"><path d="M134 100L125.7 113.3L120 149.6" stroke-width="4" stroke-dasharray="1 7" stroke-opacity="0.9"/><g stroke-width="2.6"><path d="M125.7 113.3Q115.7 111.3 105.7 122.3"/><path d="M124.8 124.4Q114.8 122.4 104.8 135.4"/><path d="M122.8 136.7Q112.8 134.7 102.8 149.7"/></g></g><g fill="#2f6f9c"><circle cx="105.7" cy="122.3" r="3"/><circle cx="104.8" cy="135.4" r="3"/><circle cx="102.8" cy="149.7" r="3"/></g><circle cx="124.8" cy="124.4" r="9" fill="#ffffff" stroke="#2f6f9c" stroke-width="2.6"/><circle cx="124.8" cy="124.4" r="3.2" fill="#b4574b"/>
+<g><line x1="104" y1="498" x2="184" y2="506" stroke="#ffffff" stroke-width="2.6" stroke-dasharray="6 4"/><circle cx="104" cy="498" r="4" fill="#ffffff"/><circle cx="184" cy="506" r="4" fill="#ffffff"/></g>
+
+</svg><p class="fl fm" style="left:158px;top:106px">板状筋</p><p class="fl fn" style="left:-22px;top:85px;width:88px;text-align:right">頸神経</p></div>
+<p class="cap">整った<wbr>姿勢</p>
+<p class="capsub">耳と<wbr>股関節が<br>一直線</p>
+</div>
+<div class="fig2">
+<div class="fw"><svg aria-label="横から見た姿勢と骨格。頭が縦の線より前に出て、背中の胸椎が丸く、骨盤が後ろに傾き、腰のカーブが少なくなっている" width="240" height="510" viewBox="0 0 320 680" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="fadeB" gradientUnits="userSpaceOnUse" x1="0" y1="560" x2="0" y2="680">
+<stop offset="0" stop-color="#ffffff" stop-opacity="1"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
+<linearGradient id="skinB" gradientUnits="userSpaceOnUse" x1="0" y1="560" x2="0" y2="680">
+<stop offset="0" stop-color="#c9a24a" stop-opacity="1"/><stop offset="1" stop-color="#c9a24a" stop-opacity="0"/></linearGradient>
+<linearGradient id="fillB" gradientUnits="userSpaceOnUse" x1="0" y1="560" x2="0" y2="680">
+<stop offset="0" stop-color="#f3efe3" stop-opacity="1"/><stop offset="1" stop-color="#f3efe3" stop-opacity="0"/></linearGradient>
+<linearGradient id="boneB" gradientUnits="userSpaceOnUse" x1="0" y1="600" x2="0" y2="680">
+<stop offset="0" stop-color="#8b6c24" stop-opacity="0.9"/><stop offset="1" stop-color="#8b6c24" stop-opacity="0"/></linearGradient>
+</defs>
+<path d="M168 36C175.7 36.3 184 38.3 190 42C196 45.7 201 52.7 204 58C207 63.3 207.7 69.3 208 74C208.3 78.7 205.7 82.3 206 86C206.3 89.7 207.8 92.3 210 96C212.2 99.7 218.5 105 219 108C219.5 111 214 111.8 213 114C212 116.2 213.7 119 213 121C212.3 123 209.3 124 209 126C208.7 128 211.5 130.7 211 133C210.5 135.3 207.8 137.3 206 140C204.2 142.7 203 146.7 200 149C197 151.3 192.3 153.3 188 154C183.7 154.7 176.7 150 174 153C171.3 156 173 164.8 172 172C171 179.2 169 188.3 168 196C167 203.7 166 210.7 166 218C166 225.3 167 232.3 168 240C169 247.7 170.7 255.3 172 264C173.3 272.7 174.7 282 176 292C177.3 302 178.3 313 180 324C181.7 335 184 346.3 186 358C188 369.7 190 382 192 394C194 406 196.7 417.3 198 430C199.3 442.7 200.3 456.7 200 470C199.7 483.3 197.7 496.3 196 510C194.3 523.7 191 537 190 552C189 567 190.3 583.7 190 600C189.7 616.3 188.7 635 188 650C187.3 665 198.7 683.3 186 690C173.3 696.7 125.3 698.3 112 690C98.7 681.7 108 655.3 106 640C104 624.7 102.3 611 100 598C97.7 585 93.3 572.7 92 562C90.7 551.3 91.7 543.7 92 534C92.3 524.3 93.7 514.7 94 504C94.3 493.3 94.3 480.7 94 470C93.7 459.3 93.7 451.7 92 440C90.3 428.3 88 413.3 84 400C80 386.7 72.3 373 68 360C63.7 347 59.3 334.3 58 322C56.7 309.7 57.7 298 60 286C62.3 274 68 260.7 72 250C76 239.3 81.3 230.3 84 222C86.7 213.7 85.7 208.3 88 200C90.3 191.7 94 180.3 98 172C102 163.7 108.3 156.3 112 150C115.7 143.7 119.7 141 120 134C120.3 127 114.7 117 114 108C113.3 99 114 88.7 116 80C118 71.3 121.3 62.7 126 56C130.7 49.3 137 43.3 144 40C151 36.7 160.3 35.7 168 36Z" fill="url(#fillB)" stroke="url(#skinB)" stroke-width="2.4" stroke-linejoin="round"/>
+<line x1="148" y1="16" x2="148" y2="676" stroke="#cdc5ad" stroke-width="1.6" stroke-dasharray="6 6"/>
+<g fill="none" stroke="#8b6c24" stroke-width="1.5" stroke-linecap="round"><path d="M193 87Q198 83 203 87.5Q198 89.5 193 87Z"/><path d="M191 79Q198 75 206 79"/></g>
+<g fill="#f3efe3" stroke="#8b6c24" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M163 91C174 90 175 112 166 118C158 120 155 106 163 91Z"/><path d="M165 98C169 98 169 108 165 110"/></g>
+<g fill="none" stroke="#c9a24a" stroke-width="1.7" stroke-opacity="0.6" stroke-linecap="round"><path d="M117.1 197.3C151.1 187.3 107.5 227.3 141.5 237.3"/><path d="M114.9 210.7C148.9 200.7 108.4 243.6 142.4 254.2"/><path d="M110.6 224.2C144.6 214.2 110.1 260 144.1 271.2"/><path d="M105.8 237.8C139.8 227.8 111.8 276.5 145.8 288.3"/><path d="M101.4 252.1C135.4 242.1 113.9 293.7 147.9 306.1"/><path d="M97.4 266.8C131.4 256.8 116.1 311.3 150.1 324.3"/><path d="M94.4 282.2C128.4 272.2 118.3 329.6 152.3 343.2"/><path d="M93.7 298.3C127.7 288.3 120.3 348.6 154.3 362.8"/><path d="M94.7 314.8C128.7 304.8 122.3 368 156.3 382.8"/><path d="M96.9 331.6C130.9 321.6 124 387.7 158 403.1"/></g>
+<g fill="none" stroke="url(#boneB)" stroke-width="1.8" stroke-linecap="round"><circle cx="150" cy="550" r="14"/><path d="M126 612C124 640 125 665 126 690"/><path d="M158 612C156 640 155 665 155 690"/></g>
+<path d="M94.9 499.9C98.1 491.3 111.3 489 116 493.5C120.7 498 121.4 515.9 123.1 526.9C124.7 537.9 125.2 549.2 125.7 559.5C126.3 569.8 128.4 585.5 126.3 588.6C124.1 591.7 117.4 585.4 112.6 578.2C107.8 570.9 100.2 558.2 97.3 545.2C94.4 532.2 91.8 508.5 94.9 499.9Z" fill="#7f6428" fill-opacity="0.95" stroke="#5c4818" stroke-width="1.4" stroke-linejoin="round"/>
+<g fill="none" stroke="#b4574b" stroke-linecap="round" stroke-linejoin="round"><path d="M90.2 200.7Q104.6 165.9 151 127" stroke-width="22" stroke-opacity="0.55"/><g stroke-width="1.8" stroke-opacity="0.9"><path d="M101 175Q110 153 151 127"/><path d="M87.2 196.4Q103.1 163.7 151 127"/><path d="M84.6 210.3Q101.8 170.6 151 127"/><path d="M80.2 221.3Q99.6 176.1 151 127"/></g></g>
+<g transform="translate(158.4 121.2) rotate(16.5)" fill="#e6c978" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-6.5" y="-4.2" width="13" height="8.4" rx="2.5"/><path d="M-4.5 -2.7L-9.3 -2.4L-12.5 0.4L-9.9 2.8L-8.1 1.1L-4.5 2.5Z"/></g><g transform="translate(154.8 132) rotate(21.7)" fill="#e6c978" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-6.5" y="-4.7" width="13" height="9.5" rx="2.8"/><path d="M-4.5 -3L-9.3 -2.7L-12.5 0.5L-9.9 3.1L-8.1 1.3L-4.5 2.8Z"/></g><g transform="translate(148.9 143.3) rotate(32.1)" fill="#e6c978" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-6" y="-5.3" width="12" height="10.5" rx="3.2"/><path d="M-4 -3.4L-11.2 -3L-16 0.5L-13.4 3.5L-9.4 1.4L-4 3.2Z"/></g><g transform="translate(141.2 154.4) rotate(36.3)" fill="#e6c978" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-6" y="-5.3" width="12" height="10.5" rx="3.2"/><path d="M-4 -3.4L-11.2 -3L-16 0.5L-13.4 3.5L-9.4 1.4L-4 3.2Z"/></g><g transform="translate(133.1 165.2) rotate(38.8)" fill="#e6c978" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-6.5" y="-5.3" width="13" height="10.5" rx="3.2"/><path d="M-4.5 -3.4L-11.7 -3L-16.5 0.5L-13.9 3.5L-9.9 1.4L-4.5 3.2Z"/></g><g transform="translate(124.1 175.2) rotate(43.3)" fill="#e6c978" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-7" y="-5.3" width="14" height="10.5" rx="3.2"/><path d="M-5 -3.4L-12.2 -3L-17 0.5L-14.4 3.5L-10.4 1.4L-5 3.2Z"/></g><g transform="translate(115.1 185.3) rotate(37.7)" fill="#e6c978" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-7.5" y="-5.3" width="15" height="10.5" rx="3.2"/><path d="M-5.5 -3.4L-12.7 -3L-17.5 0.5L-14.9 3.5L-10.9 1.4L-5.5 3.2Z"/></g><g transform="translate(109.1 197.3) rotate(13.8)" fill="#b8902f" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-8.5" y="-5.3" width="17" height="10.5" rx="3.2"/><path d="M-6.5 -3.4L-15.5 -1.6L-21.5 4.4L-18.9 7.4L-13.2 2.6L-6.5 3.2Z"/></g><g transform="translate(106.9 210.7) rotate(13)" fill="#b8902f" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-8.8" y="-5.4" width="17.6" height="10.8" rx="3.2"/><path d="M-6.8 -3.5L-15.8 -1.7L-21.8 4.5L-19.2 7.6L-13.6 2.7L-6.8 3.2Z"/></g><g transform="translate(102.6 224.2) rotate(19.3)" fill="#b8902f" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-9.1" y="-5.6" width="18.2" height="11.1" rx="3.3"/><path d="M-7.1 -3.6L-16.1 -1.7L-22.1 4.7L-19.5 7.8L-13.8 2.7L-7.1 3.3Z"/></g><g transform="translate(97.8 237.8) rotate(18.8)" fill="#b8902f" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-9.4" y="-5.7" width="18.8" height="11.5" rx="3.4"/><path d="M-7.4 -3.7L-16.4 -1.8L-22.4 4.8L-19.8 8L-14.2 2.8L-7.4 3.4Z"/></g><g transform="translate(93.4 252.1) rotate(15.7)" fill="#b8902f" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-9.7" y="-5.9" width="19.4" height="11.8" rx="3.5"/><path d="M-7.7 -3.8L-16.7 -1.8L-22.7 4.9L-20.1 8.2L-14.4 2.9L-7.7 3.5Z"/></g><g transform="translate(89.4 266.8) rotate(14.1)" fill="#b8902f" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-10" y="-6" width="20" height="12.1" rx="3.6"/><path d="M-8 -3.9L-17 -1.8L-23 5.1L-20.4 8.5L-14.8 3L-8 3.6Z"/></g><g transform="translate(86.4 282.2) rotate(7.1)" fill="#b8902f" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-10.3" y="-6.2" width="20.6" height="12.4" rx="3.7"/><path d="M-8.3 -4L-17.3 -1.9L-23.3 5.2L-20.7 8.7L-15.1 3.1L-8.3 3.7Z"/></g><g transform="translate(85.7 298.3) rotate(-1.1)" fill="#b8902f" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-10.6" y="-6.4" width="21.2" height="12.7" rx="3.8"/><path d="M-8.6 -4.1L-17.6 -1.9L-23.6 5.3L-21 8.9L-15.3 3.1L-8.6 3.8Z"/></g><g transform="translate(86.7 314.8) rotate(-5.5)" fill="#b8902f" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-10.9" y="-6.5" width="21.8" height="13" rx="3.9"/><path d="M-8.9 -4.2L-17.9 -2L-23.9 5.5L-21.3 9.1L-15.7 3.2L-8.9 3.9Z"/></g><g transform="translate(88.9 331.6) rotate(-9.8)" fill="#b8902f" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-11.2" y="-6.7" width="22.4" height="13.4" rx="4"/><path d="M-9.2 -4.3L-18.2 -2L-24.2 5.6L-21.6 9.3L-15.9 3.3L-9.2 4Z"/></g><g transform="translate(92.6 348.5) rotate(-14.1)" fill="#b8902f" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-11.5" y="-6.8" width="23" height="13.7" rx="4.1"/><path d="M-9.5 -4.4L-18.5 -2.1L-24.5 5.7L-21.9 9.6L-16.2 3.4L-9.5 4.1Z"/></g><g transform="translate(96.9 365.7) rotate(-14.9)" fill="#b8902f" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-11.8" y="-7" width="23.6" height="14" rx="4.2"/><path d="M-9.8 -4.5L-18.8 -2.1L-24.8 5.9L-22.2 9.8L-16.6 3.4L-9.8 4.2Z"/></g><g transform="translate(102.5 385.3) rotate(-14.4)" fill="#ece3c4" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-13.5" y="-8.9" width="27" height="17.9" rx="5.4"/><path d="M-11.5 -5.7L-19.9 -5.4L-25.5 0L-22.9 5L-17.8 2.1L-11.5 5.4Z"/></g><g transform="translate(104.9 408) rotate(0.3)" fill="#ece3c4" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-14" y="-8.9" width="28" height="17.9" rx="5.4"/><path d="M-12 -5.7L-20.4 -5.4L-26 0L-23.4 5L-18.3 2.1L-12 5.4Z"/></g><g transform="translate(105.5 430.9) rotate(-1.6)" fill="#ece3c4" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-14.5" y="-8.9" width="29" height="17.9" rx="5.4"/><path d="M-12.5 -5.7L-20.9 -5.4L-26.5 0L-23.9 5L-18.8 2.1L-12.5 5.4Z"/></g><g transform="translate(106.7 453.8) rotate(-4.8)" fill="#ece3c4" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-14.5" y="-8.9" width="29" height="17.9" rx="5.4"/><path d="M-12.5 -5.7L-20.9 -5.4L-26.5 0L-23.9 5L-18.8 2.1L-12.5 5.4Z"/></g><g transform="translate(108.8 476.6) rotate(-5.7)" fill="#ece3c4" stroke="#8b6c24" stroke-width="1.1" stroke-linejoin="round"><rect x="-14" y="-8.9" width="28" height="17.9" rx="5.4"/><path d="M-12 -5.7L-20.4 -5.4L-26 0L-23.4 5L-18.3 2.1L-12 5.4Z"/></g>
+<path d="M90.8 513.7C91 506.3 88.1 498.2 92 490.3C95.9 482.5 105.2 469.6 114.1 466.9C123 464.1 136.3 468.8 145.6 474C154.8 479.2 165.9 491.5 169.7 498C173.4 504.5 166.3 508.8 168 513.1C169.7 517.5 178.5 519 179.7 524.2C181 529.4 174.1 537.7 175.4 544.3C176.8 550.9 186.2 556.7 187.6 563.6C189 570.5 186.9 580.6 183.9 585.6C180.9 590.7 174.4 591 169.8 594.1C165.2 597.3 161.6 601.5 156.2 604.6C150.9 607.6 143.4 612.7 137.7 612.3C132 612 124.4 608.7 122.1 602.4C119.8 596.2 127.2 582.7 124.1 574.7C120.9 566.6 108.6 560.6 103.1 553.9C97.6 547.2 93 541.3 90.9 534.6C88.9 527.9 90.6 521.1 90.8 513.7Z" fill="#7f6428" fill-opacity="0.62" stroke="#5c4818" stroke-width="1.8" stroke-linejoin="round"/>
+<ellipse cx="158" cy="583.1" rx="12" ry="9" transform="rotate(11 158 583.1)" fill="#f3efe3" fill-opacity="0.9" stroke="#5c4818" stroke-width="1.3"/>
+<circle cx="150" cy="550" r="19" fill="none" stroke="#f3efe3" stroke-width="2" stroke-opacity="0.8"/>
+<g fill="none" stroke="#2f6f9c" stroke-linecap="round" stroke-linejoin="round"><path d="M156 108L144.4 121.2L127.2 154.4" stroke-width="4" stroke-dasharray="1 7" stroke-opacity="0.9"/><g stroke-width="2.6"><path d="M144.4 121.2Q134.4 119.2 124.4 130.2"/><path d="M140.8 132Q130.8 130 120.8 143"/><path d="M134.9 143.3Q124.9 141.3 114.9 156.3"/></g></g><g fill="#2f6f9c"><circle cx="124.4" cy="130.2" r="3"/><circle cx="120.8" cy="143" r="3"/><circle cx="114.9" cy="156.3" r="3"/></g><circle cx="140.8" cy="132" r="9" fill="#ffffff" stroke="#2f6f9c" stroke-width="2.6"/><circle cx="140.8" cy="132" r="3.2" fill="#b4574b"/>
+<g><line x1="90.8" y1="513.7" x2="169.7" y2="498" stroke="#ffffff" stroke-width="2.6" stroke-dasharray="6 4"/><circle cx="90.8" cy="513.7" r="4" fill="#ffffff"/><circle cx="169.7" cy="498" r="4" fill="#ffffff"/></g>
+<g stroke="#8b6c24" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"><line x1="150" y1="14" x2="172" y2="14"/><path d="M165 8L173 14L165 20"/></g>
+</svg></div>
+<p class="cap">前にずれた<wbr>姿勢</p>
+<p class="capsub">頭は<wbr>前へ、<wbr>背中は<wbr>丸く<br>骨盤は<wbr>後ろへ<wbr>傾く</p>
+</div>
+</div>
+<div class="legend">
+<div class="lg"><div class="sw" style="background:#e6c978"></div><p class="lgt">首<wbr>（頸椎）</p></div>
+<div class="lg"><div class="sw" style="background:#b8902f"></div><p class="lgt">背中<wbr>（胸椎）</p></div>
+<div class="lg"><div class="sw" style="background:#7f6428"></div><p class="lgt">骨盤</p></div>
+</div>
+<div class="legend l2">
+<div class="lg"><div class="sw" style="background:#d5a49a;border-color:#b4574b"></div><p class="lgt">板状筋<wbr>（模式図）</p></div>
+<div class="lg"><div class="sw" style="background:#ffffff;border:3px solid #2f6f9c;border-radius:50%"></div><p class="lgt">頸神経<wbr>（模式図）</p></div>
+</div>
+</div>
+<div class="right">
+<div class="nb">
+<p class="nbt">姿勢のくせは、<wbr>首の<br>こわばりを<wbr>強める<wbr>要因の<br>ひとつで、<wbr>頭痛として<br>感じられる<wbr>ことが<br>あると<wbr>考えて<wbr>います。</p>
+</div>
+<div class="chain">
+<div class="cd"><div class="cdh"><div class="sw" style="background:#7f6428"></div><p class="cdt">骨盤</p></div><p class="cdx">後ろに<wbr>傾くと、<wbr>背骨の<br>カーブが<wbr>崩れやすくなる</p></div>
+<svg class="ar" width="40" height="26" viewBox="0 0 40 26"><path d="M8 5 L20 19 L32 5" fill="none" stroke="#a07e2e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div class="cd"><div class="cdh"><div class="sw" style="background:#b8902f"></div><p class="cdt">背中<wbr>（胸椎）</p></div><p class="cdx">丸く<wbr>硬くなり、<wbr>肩甲骨が<br>動きにくくなる</p></div>
+<svg class="ar" width="40" height="26" viewBox="0 0 40 26"><path d="M8 5 L20 19 L32 5" fill="none" stroke="#a07e2e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div class="cd"><div class="cdh"><div class="sw" style="background:#e6c978"></div><p class="cdt">首と<wbr>頭</p></div><p class="cdx">頭が<wbr>前に<wbr>出て、<wbr>首の<wbr>後ろの<wbr>筋肉<br>（板状筋）<wbr>に<wbr>負担が<wbr>集まり<wbr>やすい</p></div>
+</div>
+</div>
+</div>
+</div>
+
+</section></div>
+<div class="stage"><section id="cycle" class="one alt">
+<div class="head">
+<div class="hrow">
+<h2 class="title">首と<wbr>頭痛のつながり</h2>
+<p class="eyebrow">Neck &amp; headache</p>
+</div>
+<div class="rule"></div>
+</div>
+<div class="one-body">
+<div class="two">
+<div class="panel wide">
+<h3 class="ph">板状筋と<wbr>首の<wbr>神経のしくみ</h3>
+<div class="steps">
+<div class="st"><p class="sn">1</p><p class="stx"><b>首の<wbr>後ろの<wbr>筋肉<wbr>「板状筋」</b>は、<br>重い<wbr>頭を<wbr>一日中支えていて、<br>こわばり<wbr>やすい<wbr>筋肉です。</p></div>
+<div class="st"><p class="sn">2</p><p class="stx">首の<wbr>上のほうの<wbr>筋肉や<wbr>関節からの<wbr>信号は、<br><b>「第1〜第3頸神経」</b>を<wbr>通って、<br>脊髄の<wbr>上のほうへ<wbr>入ります。</p></div>
+<div class="st"><p class="sn">3</p><p class="stx">そこは、<wbr>頭の<wbr>痛みを<wbr>伝える<wbr>神経の<wbr>信号も<br>集まる<wbr>中継点で、<wbr>脳は<wbr>区別しにくく、<wbr>首からの<wbr>信号も<br>頭痛として<wbr>感じる<wbr>ことが<wbr>あると<wbr>考えて<wbr>います。</p></div>
+<div class="st"><p class="sn">4</p><p class="stx">こわばりが<wbr>続くと、<wbr>その<wbr>中継点に<wbr>刺激が<br>送られ<wbr>続け、<wbr>痛みに<wbr>敏感な<wbr>状態に<br>なると<wbr>考えて<wbr>います。</p></div>
+</div>
+</div>
+<div class="right">
+<div class="stp">
+<h3>緊張が<wbr>続くと</h3>
+<div class="loop">
+<div class="nd2"><p class="ndt">緊張モードに<wbr>傾く</p><p class="nds">からだが<wbr>身構えた<wbr>状態</p></div>
+<svg class="ar" width="40" height="26" viewBox="0 0 40 26"><path d="M8 5 L20 19 L32 5" fill="none" stroke="#a07e2e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div class="nd2"><p class="ndt">首の<wbr>血流が<wbr>落ちる</p><p class="nds">筋肉に<wbr>血が<wbr>回り<wbr>にくい</p></div>
+<svg class="ar" width="40" height="26" viewBox="0 0 40 26"><path d="M8 5 L20 19 L32 5" fill="none" stroke="#a07e2e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div class="nd2"><p class="ndt">こわばりが<wbr>強まる</p><p class="nds">さらに<wbr>緊張し<wbr>やすい</p></div>
+<svg class="lp" width="64" height="300" viewBox="0 0 64 300"><defs><marker id="lp-h" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="12" markerHeight="12" orient="auto"><path d="M1 1 L10 6 L1 11" fill="none" stroke="#a07e2e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></marker></defs><path d="M2 252 L44 252 L44 48 L8 48" fill="none" stroke="#c9a24a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#lp-h)"/></svg>
+</div>
+</div>
+<div class="nb">
+<p class="nbt">施術のあとに<wbr>体が<br>ゆったりするのは、<br>首がゆるんで<wbr>休息モードに<br>切り<wbr>替わる<wbr>ためと<br>考えて<wbr>います。</p>
+</div>
+</div>
+</div>
+</div>
+
+</section></div>
+</div>
+<script>
+function fit(){document.querySelectorAll('.stage').forEach(function(s){var w=s.clientWidth;var sec=s.firstElementChild;sec.style.transform='scale('+(w/1440)+')';});}
+window.addEventListener('resize',fit);fit();
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);
+</script>
+</body></html>

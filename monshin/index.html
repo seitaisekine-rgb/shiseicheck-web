@@ -201,6 +201,10 @@ canvas.ink.memoink{height:64px}
 .lkr{margin-top:8px}
 .lkr p{margin:2px 0;font-size:14px;line-height:1.7}
 .lkr a{color:#2f6b78}
+.docs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.docl{display:flex;flex-direction:column;gap:4px;padding:14px 16px;border:1px solid var(--line);border-left:4px solid #7ec0d0;border-radius:8px;text-decoration:none;color:inherit;background:#fff}
+.docl b{font-size:17px}
+.docl span{font-size:14px;opacity:.75}
 .poser{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px dotted var(--line)}
 .poser a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .sfig{display:flex;flex-direction:column;gap:6px;margin-top:6px}
@@ -660,7 +664,7 @@ function startHTML(){
   ''+(draft?draftHTML():'<button type="button" class="btn primary wide" data-act="begin">はじめる</button>')+
   '<div class="updbox"><button type="button" class="btn sm" data-act="reloadapp">最新版に更新する</button><div class="small">更新があったときは、このボタンを押すと最新の状態になります。<br><span style="white-space:nowrap">（この版の更新日時：'+APP_VER+'）</span></div></div></main>';
 }
-const APP_VER='2026年12月3日 17:11';
+const APP_VER='2026年12月3日 17:26';
 function draftHTML(){
   const d=new Date(draft.savedAt), hm=d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
   return '<div class="alert pre draftb"><b>前回の続きがあります（'+hm+'に保存）。</b><br>画面が読み込み直されたときの、自動保存です。</div><button type="button" class="btn primary wide" data-act="resume">続きから始める</button><button type="button" class="btn wide" data-act="newstart">新しく始める（前回の内容は消えます）</button>';
@@ -823,6 +827,7 @@ function staffHTML(){
   } else if(staffTab==='cn'){
     const f=(k,t,hint)=>'<section class="qb"><h2>'+t+'</h2>'+(hint?'<p class="hint">'+hint+'</p>':'')+((counsel[k]||'').trim()?'<div class="memo-t">'+esc(counsel[k])+'</div>':'')+sInkBox(k,'big6')+'</section>';
     h+='<section class="qb"><h2>姿勢の測定と施術計画シート</h2><div id="posebox"><p class="small">読み込んでいます…</p></div><div class="acts"><button type="button" class="btn" data-act="goposture">姿勢チェックへ</button></div></section>';
+    h+='<section class="qb"><h2>説明の資料</h2><p class="hint">お客様に見せながら説明します。見終わったら、上の「← 問診票にもどる」で、この画面に戻ります。</p><div class="docs"><a class="docl" href="docs/first.html" data-act="todoc"><b>初めての方へ</b><span>頭痛と首と、施術のこと（全11枚）</span></a><a class="docl" href="docs/posture.html" data-act="todoc"><b>頭痛と姿勢のおはなし</b><span>姿勢が頭痛に関わるわけ、首と頭痛のつながり</span></a><a class="docl" href="docs/food.html" data-act="todoc"><b>食べることと、頭痛のこと</b><span>食事と頭痛のつながり、まずはひとつだけ</span></a><a class="docl" href="docs/katakori.html" data-act="todoc"><b>肩こりと首・姿勢</b><span>肩こりの方へ、毎日の過ごし方</span></a></div></section>';
     h+=f('proposal','ご提案した内容','施術の方針、通院のめやす、セルフケアなど。')+f('talk','お話しの記録','お客様のご希望、ご不安、ご質問など。')+f('next','次回に向けて','次回の予定、確認したいことなど。');
   } else {
     const chk=(act,on,t)=>'<button type="button" class="chip m'+(on?' on':'')+'" data-act="'+act+'" aria-pressed="'+on+'">'+t+'</button>';
@@ -996,6 +1001,7 @@ app.addEventListener('click',(ev)=>{
   else if(act==='newstart'){ clearDraft(); createdAt=new Date().toISOString(); rid=newId(); st='q'; idx=0; render(true); }
   else if(act==='sharepending'){ if(pendingFile){ const f=pendingFile; pendingFile=null; shareOrDownload(f).then(r=>setMsg(r==='cancel'?'保存をキャンセルしました。':'保存しました。')); } }
   else if(act==='goposture'){ goPosture(); }
+  else if(act==='todoc'){ markBack('cn'); try{ saveDraftNow(); }catch(e){} }
   else if(act==='toplan'){ markBack('cn'); try{ saveDraftNow(); }catch(e){} }
   else if(act==='lookup'){ const k=t.dataset.k; const inp=app.querySelector('input[data-lk="'+k+'"]'); if(inp){ staffLookup[k]=staffLookup[k]||{}; staffLookup[k].word=inp.value; } doLookup(k); }
   else if(act==='inkundo'||act==='inkclear'){ const k=t.dataset.k; if(Array.isArray(inkGet(k))){ if(act==='inkundo') inkGet(k).pop(); else inkSet(k,[]); } const c=app.querySelector('canvas.ink[data-ink="'+k+'"]'); if(c) inkDraw(c); saveDraftSoon(); }
