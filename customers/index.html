@@ -89,7 +89,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月3日 15:30';
+const APP_VER='2026年12月3日 16:05';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -169,10 +169,17 @@ async function renderList(){
     ||'<p class="muted">まだお客様がいません。</p>';
   document.querySelectorAll(".cust").forEach(e=>e.onclick=()=>{selected=e.dataset.id;renderList();renderDetail()});
 }
-const needsTranscript=r=>r.kind==="intake"&&r.handwriting&&Object.values(r.handwriting).some(Boolean);
-const pendingTranscript=r=>needsTranscript(r)&&Object.keys(r.handwriting).some(k=>r.handwriting[k]&&!(r.transcript&&r.transcript[k]));
+const hwItems=r=>{const o=[];
+  Object.keys(r.handwriting||{}).forEach(k=>{if(r.handwriting[k])o.push({tk:k,img:r.handwriting[k],label:hwLabel(k),staff:false})});
+  Object.keys(r.staff?.handwriting||{}).forEach(k=>{if(r.staff.handwriting[k])o.push({tk:"s:"+k,img:r.staff.handwriting[k],label:staffLabel(k),staff:true})});
+  return o};
+const SEARCHABLE=["algText","surText","curText","medText","exeText","hob","howSns"];
+const canSearch=tk=>SEARCHABLE.includes(tk)||/_other$/.test(tk);
+const needsTranscript=r=>r.kind==="intake"&&hwItems(r).length>0;
+const pendingTranscript=r=>r.kind==="intake"&&hwItems(r).some(i=>!(r.transcript&&r.transcript[i.tk]));
+const staffLabel=k=>k==="general"?"スタッフ:口頭問診の全体メモ":k==="proposal"?"カウンセリング:ご提案した内容":k==="talk"?"カウンセリング:お話しの記録":k==="next"?"カウンセリング:次回に向けて":k.startsWith("m_")?"スタッフのメモ:"+(HWQ[k.slice(2)]||k.slice(2)):"スタッフ:"+k;
 const hwLabel=k=>k==="main"?"いちばんお困りのこと":k.endsWith("_other")?(HWQ[k.replace(/_other$/,"")]||k.replace(/_other$/,""))+" の「その他」":(HWQ[k]||k);
-const HWQ={kind:"痛み方",trig:"頭痛が起こりやすいとき",bKind:"つらさの感じ方",bWorse:"つらくなるとき",ill:"これまでの病気",inj:"これまでのケガ",aim:"ご来院の目的",how:"当院を知ったきっかけ",hospRes:"受診の結果",pillName:"痛み止めの名前",hospDept:"受診先",algText:"アレルギー",surText:"手術歴",curText:"通院中の病気",medText:"飲んでいるお薬",exeText:"運動",hob:"趣味・休日にすること",expText:"整体のご経験",avd:"触れられるのが苦手な場所",howRef:"ご紹介者",howSns:"SNS",kw:"検索した言葉",job:"ご職業"};
+const HWQ={"warn": "受診を優先したい症状", "name": "お名前", "birth": "生年月日", "addr": "ご住所", "tel": "電話番号", "job": "ご職業", "main": "いちばんお困りのこと", "conc": "お悩みの部位", "onset": "頭痛のはじまり", "freq": "頭痛の頻度", "dur": "1回続く時間", "kind": "痛み方", "with": "一緒に起こること", "trig": "頭痛が起こりやすいとき", "bOnset": "つらさのはじまり", "bKind": "つらさの感じ方", "bWorse": "つらくなるとき", "pill": "痛み止め", "hosp": "病院の受診", "pain": "本日の痛み", "map": "痛む場所", "ill": "これまでの病気", "inj": "これまでのケガ", "now": "今の状態", "alg": "アレルギー", "sur": "手術歴", "cur": "通院中の病気", "med": "飲んでいるお薬", "birthx": "出産のご経験", "post": "仕事・家事の姿勢", "scr": "画面を見る時間", "slp": "睡眠時間", "mor": "朝起きたとき", "exe": "運動", "alc": "飲酒", "smk": "喫煙", "hob": "趣味・休日にすること", "bre": "朝ごはん", "hun": "空腹のとき", "snk": "間食・甘い飲み物", "spd": "食べる速さ", "cof": "コーヒー・お茶", "wat": "水分（お茶以外）", "aim": "ご来院の目的", "exp": "整体のご経験", "avd": "触れられるのが苦手な場所", "jnt": "関節矯正のご希望", "how": "当院を知ったきっかけ", "kw": "検索した言葉", "hospRes": "受診の結果", "pillName": "痛み止めの名前", "hospDept": "受診先", "algText": "アレルギー", "surText": "手術歴", "curText": "通院中の病気", "medText": "飲んでいるお薬", "exeText": "運動", "expText": "整体のご経験", "howRef": "ご紹介者", "howSns": "SNS"};
 
 /* ---------- 詳細 ---------- */
 const LABELS={headTilt:"頭の傾き(°)",shTilt:"肩の高さの差(°)",hipTilt:"骨盤の傾き(°)",knTilt:"ひざの高さの差(°)",headSway:"頭の左右のズレ(%)",shSway:"肩の左右のズレ(%)",hipSway:"腰の左右のズレ(%)",headFwd:"頭の前方位置(%)",shFwd:"肩の前方位置(%)",hipFwd:"腰の前方位置(%)",knFwd:"ひざの前方位置(%)",headAngle:"耳と肩の前傾角(°)"};
@@ -200,6 +207,13 @@ async function renderDetail(){
   $("bEdit").onclick=()=>editCustomer(c);
   $("bDel").onclick=async()=>{if(confirm(`${c.name}さんの記録をすべて削除します。元に戻せません。よろしいですか?`)){
     for(const r of recs)await del("records",r.key);await del("customers",c.key);selected=null;box.innerHTML="";renderList();}};
+  box.querySelectorAll("[data-search]").forEach(b=>b.onclick=()=>{
+    const ta=box.querySelector(`textarea[data-t="${b.dataset.rec}"][data-k="${b.dataset.search}"]`);
+    const w=(ta?.value||"").trim();
+    if(!w)return alert("先に、正字を入力してください");
+    // 押したときだけ、正字した言葉だけで検索を開く(お名前などは含めない)
+    window.open("https://www.google.com/search?q="+encodeURIComponent(w),"_blank","noopener");
+  });
   box.querySelectorAll("[data-save]").forEach(b=>b.onclick=async()=>{
     const r=await get("records",b.dataset.save);const tr={};
     box.querySelectorAll(`textarea[data-t="${b.dataset.save}"]`).forEach(x=>{const t=x.value.trim();if(t)tr[x.dataset.k]=t});
@@ -215,9 +229,9 @@ async function visitHtml(v){
       h+=`<h4>問診票</h4>`;
       if(needsTranscript(r)){
         const tr=r.transcript||{};
-        h+=Object.keys(r.handwriting).filter(k=>r.handwriting[k]).map(k=>{const t=tr[k];return `<div class="two" style="margin-bottom:12px"><div><div class="muted">${esc(hwLabel(k))}(手書き)</div><img class="ink" src="${esc(r.handwriting[k])}" alt="手書き"></div>
+        h+=hwItems(r).map(i=>{const t=tr[i.tk];return `<div class="two" style="margin-bottom:12px"><div><div class="muted">${esc(i.label)}(手書き)</div><img class="ink" src="${esc(i.img)}" alt="手書き"></div>
           <div><div class="muted">正字(文字に直した内容) ${t?'<span class="badge ok">済</span>':'<span class="badge">正字待ち</span>'}</div>
-          <textarea rows="5" data-t="${esc(r.key)}" data-k="${esc(k)}" placeholder="画像を見ながら入力してください">${esc(t||"")}</textarea></div></div>`}).join("")
+          <textarea rows="5" data-t="${esc(r.key)}" data-k="${esc(i.tk)}" placeholder="画像を見ながら入力してください">${esc(t||"")}</textarea>${canSearch(i.tk)?`<button class="ghost" data-search="${esc(i.tk)}" data-rec="${esc(r.key)}" style="margin-top:6px">この言葉を調べる</button>`:""}</div></div>`}).join("")
           +`<p><button data-save="${esc(r.key)}">正字を保存</button></p>`;
       }else if(r.a?.main){h+=`<p><b>いちばんお困りのこと</b>:${esc(r.a.main)}</p>`}
       const a={...(r.a||{})};delete a.main;delete a.mainInk;
