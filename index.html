@@ -973,7 +973,11 @@ function renderHome(){
   );
 }
 function startMeasure(c){
-  S.rec=newRec(c?c.name:'',c?c.birth:''); S.view='front'; S.bm={front:null,side:null}; S.vis={front:[],side:[]}; S.msg=''; S.err=false;
+  S.rec=newRec(c?c.name:'',c?c.birth:'');
+  // 同じ方を同じ日に測るとき（初回の施術前・施術後など）は、問診票から引き継いだ来院の番号をそのまま使う
+  if(c){ const d0=new Date(); d0.setHours(0,0,0,0); const same=ALL.filter(r=>r.customerID===c.id&&r.visitId&&r.date>=d0.getTime()).sort((a,b)=>b.date-a.date)[0];
+    if(same){ S.rec.visitId=same.visitId; S.rec.kana=same.kana||''; S.rec.tel=same.tel||''; } }
+  S.view='front'; S.bm={front:null,side:null}; S.vis={front:[],side:[]}; S.msg=''; S.err=false;
   goto('measure');
 }
 
