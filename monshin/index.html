@@ -238,7 +238,10 @@ canvas.ink{display:block;width:100%;height:300px;border:1.5px solid var(--line);
 .consent .ctext h2:first-child{margin-top:0}
 .consent .ctext p,.consent .ctext li{font-size:17px;line-height:1.9;color:var(--ink);margin:0}
 .consent .ctext ul{margin:4px 0 0;padding-left:22px}
-.consent .ctext .recsec{margin:26px -8px 8px;padding:18px 20px 20px;border:2px solid #7ec0d0;border-radius:10px;background:#f3fafc}
+.consent .ctext .sendall{margin:4px 0 14px}
+.sendall .btn{font-size:19px;padding:14px 26px}
+.sendall .small{margin-top:6px}
+.recsec{margin:26px -8px 8px;padding:18px 20px 20px;border:2px solid #7ec0d0;border-radius:10px;background:#f3fafc}
 .consent .ctext .recsec h2{margin-top:4px}
 .consent .ctext .rectag{display:inline-block;margin:0 0 4px;padding:2px 12px;border-radius:999px;background:#7ec0d0;color:#fff;font-size:14px;font-weight:700;line-height:1.7}
 .recck{display:flex;align-items:center;gap:16px;width:100%;margin-top:20px;padding:18px 20px;background:#fdf8e1;border:2px solid #efd559;border-radius:8px;box-shadow:0 2px 8px rgba(160,126,46,.18);text-align:left;font-family:inherit;font-size:17px;font-weight:400;color:var(--ink);cursor:pointer;touch-action:manipulation}
@@ -698,7 +701,7 @@ function startHTML(){
   '<div class="posejump"><a class="btn sm" href="../">スタッフ用：姿勢チェックへ</a><span class="small"><span class="nw">2回目以降の来院など、</span><span class="nw">問診票を使わずに測るとき</span></span></div>'+
   '<div class="updbox"><button type="button" class="btn sm" data-act="reloadapp">最新版に更新する</button><div class="small">更新があったときは、このボタンを押すと最新の状態になります。<br><span style="white-space:nowrap">（この版の更新日時：'+APP_VER+'）</span></div></div></main>';
 }
-const APP_VER='2026年12月3日 19:56';
+const APP_VER='2026年12月3日 20:31';
 function draftHTML(){
   const d=new Date(draft.savedAt), hm=d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
   return '<div class="alert pre draftb"><b>前回の続きがあります（'+hm+'に保存）。</b><br>画面が読み込み直されたときの、自動保存です。</div><button type="button" class="btn primary wide" data-act="resume">続きから始める</button><button type="button" class="btn wide" data-act="newstart">新しく始める（前回の内容は消えます）</button>';
@@ -871,7 +874,7 @@ function staffHTML(){
     if(recState==='on'||recState==='todo'||recState==='skip'||recState==='ended'){
       h+='<section class="qb"><h2>MacBookへ渡す前の確認</h2>'+(recState==='on'?'<div class="alert pre">ボイスメモの録音が、続いています。MacBookへ渡す前に、録音を止めてください。</div>':'')+(recState==='todo'?'<div class="alert pre">ボイスメモの録音が、始まっていません。録音する場合は、上の赤い帯をタップしてください。</div>':'')+'<div class="chips">'+chk('recend',recState==='ended','ボイスメモの録音を終了した')+chk('recfile',!!consent.sent,'録音ファイルを、MacBookへAirDropした')+'</div><p class="small">AirDropのあと、iPadのボイスメモの録音は、削除してください（同意書の「要約を作成したあと、録音は削除します」のため）。</p></section>';
     }
-    h+='<section class="qb"><h2>保存</h2><p class="hint">口頭問診のメモとカウンセリングの記録も、一緒に保存されます。</p><div class="acts"><button type="button" class="btn primary" data-act="pdf">PDFを保存</button><button type="button" class="btn" data-act="data">データを保存（管理表用）</button><button type="button" class="btn" data-act="copy">回答をコピー</button></div><div id="msg" class="msg" aria-live="polite"></div></section>'+
+    h+='<section class="qb"><h2>保存</h2><p class="hint">口頭問診のメモとカウンセリングの記録も、一緒に保存されます。</p><div class="sendall"><button type="button" class="btn primary" data-act="sendall">MacBookへまとめて送る</button><p class="small" id="bundleinfo">問診票のデータと、この来院の姿勢の測定（写真つき）を、1回のAirDropで送ります。</p></div><div class="acts"><button type="button" class="btn" data-act="pdf">PDFを保存</button><button type="button" class="btn" data-act="data">データを保存（管理表用）</button><button type="button" class="btn" data-act="copy">回答をコピー</button></div><div id="msg" class="msg" aria-live="polite"></div></section>'+
     '<section class="qb"><h2>一覧のプレビュー</h2><div id="pv" class="pv"><p class="hint">一覧を作成しています…</p></div></section>'+
     '<section class="qb"><div class="acts"><button type="button" class="btn" data-act="edit">回答をなおす</button><button type="button" class="btn danger" data-act="reset">'+((recState==='on'||recState==='todo')?'録音を終了してから、押してください':(resetArmed?'もう一度押すと、回答を消して終了します':'回答を消して終了'))+'</button></div><p class="small">スタッフの方へ：「データを保存」のファイルは、姿勢分析アプリでの読み込みと、MacBookの管理表への取り込みに使います。MacBookへ渡したら、タブレットに保存されたファイルは削除してください。</p></section>';
   }
@@ -883,7 +886,7 @@ function render(focus){
   if(st==='start') app.innerHTML=startHTML();
   else if(st==='q') app.innerHTML=qHTML();
   else if(st==='consent'){ app.innerHTML=consentHTML(); sigInit(); }
-  else { app.innerHTML=reviewHTML(); if(staff) setTimeout(hwReadAll,600); if(staff&&staffTab==='ans') setTimeout(autoLookupAll,200); if(staff&&staffTab==='cn') paintPose(); }
+  else { app.innerHTML=reviewHTML(); if(staff) setTimeout(hwReadAll,600); if(staff&&staffTab==='sv') setTimeout(prepBundle,300); if(staff&&staffTab==='ans') setTimeout(autoLookupAll,200); if(staff&&staffTab==='cn') paintPose(); }
   if(focus){window.scrollTo(0,0); if(st==='q'&&(pgNow().qs.length===1||pgNow().id==='info')){const el=app.querySelector('input.inp,textarea.inp'); if(el&&!el.matches('.birth input')) {try{el.focus({preventScroll:true});}catch(e){}}}}
 }
 function setMsg(t){const m=document.getElementById('msg'); if(m) m.textContent=t;}
@@ -962,6 +965,40 @@ async function makePdf(){
     }
     return buildPdf(imgs);
   } finally { host.remove(); }
+}
+/* MacBookへまとめて送る：問診票データ＋同じ来院の姿勢の測定（JSON＋写真）を1回の共有で。
+   姿勢のファイルは、姿勢チェック（../）の書き出し処理をそのまま使う（見えない枠で読み込む） */
+let bundle={rid:null,files:[],n:0,busy:false};
+function poseFrame(){
+  return new Promise((res,rej)=>{
+    let f=document.getElementById('poseexp');
+    const ok=()=>{ const w=f.contentWindow; if(w&&typeof w.customerFiles==='function') res(w); else rej(new Error('pose')); };
+    if(f&&f.dataset.ready){ ok(); return; }
+    if(!f){ f=document.createElement('iframe'); f.id='poseexp'; f.src='../#export'; f.setAttribute('aria-hidden','true'); f.tabIndex=-1; f.style.cssText='position:absolute;width:1px;height:1px;left:-9999px;top:0;border:0;visibility:hidden'; document.body.appendChild(f); }
+    f.addEventListener('load',()=>{ f.dataset.ready='1'; ok(); },{once:true});
+    setTimeout(()=>rej(new Error('timeout')),15000);
+  });
+}
+async function prepBundle(){
+  if(bundle.busy) return; bundle.busy=true;
+  try{
+    const mine=(await poseRecords()).filter(r=>r.visitId===rid).sort((x,y)=>x.date-y.date);
+    let files=[];
+    if(mine.length){ const w=await poseFrame(); for(const r of mine){ const fs=await w.customerFiles(r); files=files.concat(fs.map(x=>new File([x],x.name,{type:x.type}))); } }
+    bundle={rid:rid,files:files,n:mine.length,busy:false};
+  }catch(e){ bundle={rid:null,files:[],n:0,busy:false}; }
+  const el=document.getElementById('bundleinfo');
+  if(el) el.textContent=bundle.rid===rid?(bundle.n?'問診票のデータと、姿勢の測定'+bundle.n+'件（写真'+bundle.files.filter(f=>/\.jpg$/.test(f.name)).length+'枚）を、1回のAirDropで送ります。':'問診票のデータを送ります。（この来院の姿勢の測定は、まだありません）'):'姿勢の測定を準備できませんでした。問診票のデータだけ送ります。';
+}
+async function sendAll(){
+  const jf=new File([JSON.stringify(record(),null,1)],fname('問診票データ','json'),{type:'application/json'});
+  const all=[jf].concat(bundle.rid===rid?bundle.files:[]);
+  if(navigator.canShare&&navigator.canShare({files:all})){
+    try{ await navigator.share({files:all}); setMsg('送りました（'+all.length+'ファイル）。MacBookでは、届いたファイルをまとめて顧客管理アプリに入れてください。'+((recState==='on')?'　※ボイスメモの録音が続いています。':'')); return; }
+    catch(e){ if(e&&e.name==='AbortError'){ setMsg('送るのをやめました。'); return; } }
+  }
+  for(const f of all){ const u=URL.createObjectURL(f), x=document.createElement('a'); x.href=u; x.download=f.name; document.body.appendChild(x); x.click(); x.remove(); setTimeout(()=>URL.revokeObjectURL(u),60000); await new Promise(r=>setTimeout(r,300)); }
+  setMsg('ファイルを保存しました（'+all.length+'ファイル）。');
 }
 async function saveFile(kind){
   const dl=await getDl();
@@ -1079,6 +1116,7 @@ app.addEventListener('click',(ev)=>{
   else if(act==='tab'){ staffTab=t.dataset.t; render(true); if(staffTab==='sv'){ sheets=null; buildReview(); } }
   else if(act==='pdf') saveFile('pdf');
   else if(act==='data') saveFile('data');
+  else if(act==='sendall') sendAll();
   else if(act==='copy') copyText();
   else if(act==='edit'){ st='q'; idx=PG().length-1; render(true); }
   else if(act==='reset'){ if(recState==='on'||recState==='todo') return; if(resetArmed){ clearTimeout(resetTimer); resetAll(); } else { resetArmed=true; t.textContent='もう一度押すと、回答を消して終了します'; resetTimer=setTimeout(()=>{resetArmed=false; const b=document.querySelector('[data-act=reset]'); if(b&&!(recState==='on'||recState==='todo')) b.textContent='回答を消して終了';},5000); } }

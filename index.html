@@ -899,7 +899,7 @@ async function makePlanImage(){
   }catch(e){ console.error(e); modal.replaceChildren(h('div',{class:'in'},h('b',null,'画像を作れませんでした'),h('div',{class:'small'},String(e&&e.message||e)),h('button',{class:'btn',onclick:()=>modal.remove()},'閉じる'))); }
 }
 
-const APP_VER='2026年12月3日 20:11';
+const APP_VER='2026年12月3日 20:31';
 // ===== 画面 =====
 const $ = id => document.getElementById(id);
 function h(tag, attrs, ...kids){
@@ -1451,6 +1451,7 @@ $('fileImport').addEventListener('change',e=>{ if(e.target.files[0]) importBacku
   try{ await loadAll(); }catch(e){ console.error(e); }
   // 問診票（同じアプリ内 monshin/）からの受け渡し：#intake = 問診データで測定を始める、#plan=<記録ID> = 計画シートを開く
   const hs=location.hash||'';
+  if(hs==='#export') return;   // 問診票の「MacBookへまとめて送る」用に、見えない枠で読み込まれたとき（画面は作らない）
   if(hs==='#intake'){
     history.replaceState(null,'',location.pathname);
     let j=null; try{ const o=JSON.parse(localStorage.getItem('sekine_handoff')||'null'); if(o&&o.rec&&Date.now()-o.at<6*3600*1000) j=o.rec; }catch(e){}
