@@ -236,6 +236,9 @@ canvas.ink{display:block;width:100%;height:300px;border:1.5px solid var(--line);
 .consent .ctext h2:first-child{margin-top:0}
 .consent .ctext p,.consent .ctext li{font-size:17px;line-height:1.9;color:var(--ink);margin:0}
 .consent .ctext ul{margin:4px 0 0;padding-left:22px}
+.consent .ctext .recsec{margin:26px -8px 8px;padding:18px 20px 20px;border:2px solid #7ec0d0;border-radius:10px;background:#f3fafc}
+.consent .ctext .recsec h2{margin-top:4px}
+.consent .ctext .rectag{display:inline-block;margin:0 0 4px;padding:2px 12px;border-radius:999px;background:#7ec0d0;color:#fff;font-size:14px;font-weight:700;line-height:1.7}
 .recck{display:flex;align-items:center;gap:16px;width:100%;margin-top:20px;padding:18px 20px;background:#fdf8e1;border:2px solid #efd559;border-radius:8px;box-shadow:0 2px 8px rgba(160,126,46,.18);text-align:left;font-family:inherit;font-size:17px;font-weight:400;color:var(--ink);cursor:pointer;touch-action:manipulation}
 .recck b{font-weight:700;font-size:20px}
 .recck.on{background:#eaf6f9;border-color:#7ec0d0;box-shadow:none}
@@ -666,7 +669,7 @@ function startHTML(){
   ''+(draft?draftHTML():'<button type="button" class="btn primary wide" data-act="begin">はじめる</button>')+
   '<div class="updbox"><button type="button" class="btn sm" data-act="reloadapp">最新版に更新する</button><div class="small">更新があったときは、このボタンを押すと最新の状態になります。<br><span style="white-space:nowrap">（この版の更新日時：'+APP_VER+'）</span></div></div></main>';
 }
-const APP_VER='2026年12月3日 17:48';
+const APP_VER='2026年12月3日 17:50';
 function draftHTML(){
   const d=new Date(draft.savedAt), hm=d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
   return '<div class="alert pre draftb"><b>前回の続きがあります（'+hm+'に保存）。</b><br>画面が読み込み直されたときの、自動保存です。</div><button type="button" class="btn primary wide" data-act="resume">続きから始める</button><button type="button" class="btn wide" data-act="newstart">新しく始める（前回の内容は消えます）</button>';
@@ -746,7 +749,7 @@ const CONSENT_HTML=
 function ymdJP(d){ return d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日'; }
 function consentHTML(){
   const nm=(a.name||'').trim(), rec='<button type="button" class="recck'+(consent.rec?' on':'')+'" data-act="crec" aria-pressed="'+consent.rec+'"><span class="rbox"></span><span><b>録音にご了承いただけますか？</b>　了承します<small>タップしてチェックを入れてください</small></span></button>';
-  return topHTML('同意書',false)+'<main class="wrap consent"><h1>免責事項同意書</h1><div class="ctext">'+CONSENT_HTML.replace('@@REC@@',rec)+'</div>'+
+  return topHTML('同意書',false)+'<main class="wrap consent"><h1>免責事項同意書</h1><div class="ctext">'+CONSENT_HTML.replace('<h2>施術中の会話の録音について</h2>','<div class="recsec"><p class="rectag">ご確認ください</p><h2>施術中の会話の録音について</h2>').replace('@@REC@@',rec+'</div>')+'</div>'+
   '<p class="agree"><b>上記の内容について説明を受け、すべて了承いたします。</b></p><p class="sdate">ご記入日　'+ymdJP(new Date())+'</p>'+
   '<div class="sigw"><div class="sigl">ご署名'+(nm?'（'+esc(nm)+' 様）':'')+'<span>この枠に、Apple Pencilで署名してください</span></div><canvas id="sig" class="sig" aria-label="署名欄"></canvas><div class="sigb"><button type="button" class="btn sm" data-act="sigundo" data-k="s">1つ戻す</button><button type="button" class="btn sm" data-act="sigclear" data-k="s">すべて消す</button></div></div>'+
   '<div class="sigw g"><div class="sigl">保護者ご署名（18歳未満の方のみ）</div><canvas id="gsig" class="sig sm" aria-label="保護者署名欄"></canvas><div class="sigb"><button type="button" class="btn sm" data-act="sigundo" data-k="g">1つ戻す</button><button type="button" class="btn sm" data-act="sigclear" data-k="g">すべて消す</button></div></div></main>'+
