@@ -251,6 +251,7 @@ textarea.trans{width:100%;box-sizing:border-box;font-size:16px;line-height:1.6;p
 html.subon,html.subon body{overflow:hidden}
 .trbtns{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 4px}
 .trbtns .btn{font-size:17px}
+.trbtns .btn.done{opacity:.6}
 .recgo{font-size:19px;margin:8px 0 6px}
 .sendall{margin:4px 0 14px}
 .sendall .btn{font-size:19px;padding:14px 26px}
@@ -685,12 +686,12 @@ async function recAppStop(){
   await Promise.all(REC.pend.splice(0)); REC.mr=null; REC.stream=null;
   REC.ready=await recFiles(); REC.si=0; recState='ended'; saveDraftNow(); rerenderKeep();
 }
-async function recAppShare(){
+async function recAppShare(n){
   const all=REC.ready||[];
   if(!all.length){ alert('録音が見つかりませんでした。'); return; }
-  const k=Math.min(REC.si||0,all.length-1), fs=[all[k]];   // 区切りが複数あるときは、1個ずつ送る（ショートカットは1個ずつ文字にするため）
+  const k=Math.max(0,Math.min(isNaN(n)?(REC.si||0):n,all.length-1)), fs=[all[k]];   // 区切りが複数あるときは、1個ずつ送る（ショートカットは1個ずつ文字にするため）
   if(navigator.canShare&&navigator.canShare({files:fs})){
-    try{ await navigator.share({files:fs}); REC.si=k+1; rerenderKeep(); return; }
+    try{ await navigator.share({files:fs}); REC.si=Math.max(REC.si||0,k+1); rerenderKeep(); return; }
     catch(e){ if(e&&e.name==='AbortError') return; }
   }
   alert('共有できませんでした。もう一度押してください。');
@@ -701,8 +702,8 @@ function recSaveHTML(chk){
   let h='<section class="qb"><h2>MacBookへ渡す前の確認</h2>';
   if(app){
     if(recState==='on') h+='<div class="alert pre">録音が続いています（<span class="nw">お客様が退店されたら止めます）。</span></div>';
-    h+='<div class="trbtns"><button type="button" class="btn primary" data-act="recappstop"'+(recState==='on'?'':' disabled')+'>① 録音を終える</button><button type="button" class="btn primary" data-act="recappshare"'+((REC.ready&&REC.ready.length)?'':' disabled')+'>② 文字起こしに送る'+((REC.ready&&REC.ready.length>1)?'（'+Math.min((REC.si||0)+1,REC.ready.length)+'個目／'+REC.ready.length+'個）':'')+'</button><button type="button" class="btn primary" data-act="transpaste">③ 文字起こしを貼り付ける</button></div>'+
-       ((REC.ready&&REC.ready.length>1)?'<p class="small"><b>録音が'+REC.ready.length+'個に分かれています。</b><span class="nw">②→③を、</span><span class="nw">'+REC.ready.length+'回くり返してください</span><span class="nw">（③の文字は後ろに足されます）。</span></p>':'')+'<p class="small"><span class="nw">②で出てくる一覧から</span><span class="nw">「セキネ文字起こし」を選びます。</span><span class="nw">文字起こしが終わるまで少し待ち、</span><span class="nw">この画面で③を押します。</span><br><span class="nw">（iPadの「ショートカット」に</span><span class="nw">「セキネ文字起こし」がある場合）</span></p>';
+    h+='<div class="trbtns"><button type="button" class="btn primary" data-act="recappstop"'+(recState==='on'?'':' disabled')+'>① 録音を終える</button>'+((REC.ready&&REC.ready.length>1)?REC.ready.map((f,n)=>'<button type="button" class="btn primary'+(n<(REC.si||0)?' done':'')+'" data-act="recappshare" data-n="'+n+'">② '+(n+1)+'個目を送る'+(n<(REC.si||0)?'（済）':'')+'</button>').join(''):'<button type="button" class="btn primary" data-act="recappshare" data-n="0"'+((REC.ready&&REC.ready.length)?'':' disabled')+'>② 文字起こしに送る</button>')+'<button type="button" class="btn primary" data-act="transpaste">③ 文字起こしを貼り付ける</button></div>'+
+       ((REC.ready&&REC.ready.length>1)?'<p class="small"><b>録音が'+REC.ready.length+'個に分かれています。</b><span class="nw">「② 1個目を送る」→③、</span><span class="nw">「② 2個目を送る」→③、</span><span class="nw">の順に押してください</span><span class="nw">（③の文字は後ろに足されます）。</span></p>':'')+'<p class="small"><span class="nw">②で出てくる一覧から</span><span class="nw">「セキネ文字起こし」を選びます。</span><span class="nw">文字起こしが終わるまで少し待ち、</span><span class="nw">この画面で③を押します。</span><br><span class="nw">（iPadの「ショートカット」に</span><span class="nw">「セキネ文字起こし」がある場合）</span></p>';
     if(recState==='ended'&&!(REC.ready&&REC.ready.length)) h+='<p class="small"><button type="button" class="btn sm" data-act="recappreload">録音を読み込み直す</button></p>';
     h+='<div class="chips">'+chk('recfile',!!consent.sent,'文字起こしを、下の欄に貼った')+'</div>';
   } else {
@@ -826,7 +827,7 @@ function startHTML(){
   '<div class="posejump"><a class="btn sm" href="../">スタッフ用：姿勢チェックへ</a><span class="small"><span class="nw">2回目以降の来院など、</span><span class="nw">問診票を使わずに測るとき</span></span></div>'+
   '<div class="updbox"><button type="button" class="btn sm" data-act="reloadapp">最新版に更新する</button><div class="small">更新があったときは、このボタンを押すと最新の状態になります。<br><span style="white-space:nowrap">（この版の更新日時：'+APP_VER+'）</span></div></div></main>';
 }
-const APP_VER='2026年12月3日 22:49';
+const APP_VER='2026年12月3日 22:58';
 function draftHTML(){
   const d=new Date(draft.savedAt), hm=d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
   return '<div class="alert pre draftb"><b>前回の続きがあります（'+hm+'に保存）。</b><br>画面が読み込み直されたときの、自動保存です。</div><button type="button" class="btn primary wide" data-act="resume">続きから始める</button><button type="button" class="btn wide" data-act="newstart">新しく始める（前回の内容は消えます）</button>';
@@ -1246,7 +1247,7 @@ app.addEventListener('click',(ev)=>{
   else if(act==='recon'){ recMode='vm'; recState='on'; recAsk=false; render(false); }
   else if(act==='recappstart'){ recAppStart(); }
   else if(act==='recappstop'){ recAppStop(); }
-  else if(act==='recappshare'){ recAppShare(); }
+  else if(act==='recappshare'){ recAppShare(parseInt(t.dataset.n,10)); }
   else if(act==='recappreload'){ recFiles().then(fs=>{ REC.ready=fs; REC.si=0; rerenderKeep(); }); }
   else if(act==='subclose'){ closeSub(); }
   else if(act==='recskip'){ recState='skip'; recAsk=false; render(false); }
