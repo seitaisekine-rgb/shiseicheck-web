@@ -449,7 +449,7 @@ function buildBlocks(d){
   if(gl||shw.general) blocks.push('<section class="blk"><h2>口頭問診の全体メモ</h2>'+(gl?'<div class="memo-t">'+esc(gl)+'</div>':'')+im('general')+'</section>');
   const cl=[['ご提案した内容',cn.proposal,'proposal'],['お話しの記録',cn.talk,'talk'],['次回に向けて',cn.next,'next']].filter(x=>(x[1]||'').trim()||shw[x[2]]);
   cl.forEach(x=>blocks.push('<section class="blk"><h2>カウンセリング記録：'+x[0]+'</h2>'+((x[1]||'').trim()?'<div class="memo-t">'+esc(x[1].trim())+'</div>':'')+im(x[2])+'</section>'));
-  if(d.consent&&d.consent.signed){ const sd=new Date(d.consent.signedAt); blocks.push('<section class="blk"><h2>免責事項同意書</h2><div class="row"><div class="rl">署名日時</div><div class="rv">'+fmtDateJP(sd)+'</div></div><div class="row"><div class="rl">録音への了承</div><div class="rv">'+(d.consent.recordingAgreed?'了承あり':'了承なし')+'</div></div><div class="row"><div class="rl">ご署名</div><div class="rv"><img src="'+d.consent.signature+'" alt="署名" style="width:300px;height:100px;display:block;border-bottom:1px solid #c9ccd2"></div></div>'+(d.consent.guardianSignature?'<div class="row"><div class="rl">保護者ご署名</div><div class="rv"><img src="'+d.consent.guardianSignature+'" alt="保護者署名" style="width:300px;height:100px;display:block;border-bottom:1px solid #c9ccd2"></div></div>':'')+'</section>'); }
+  if(d.consent&&d.consent.signed){ const sd=new Date(d.consent.signedAt); blocks.push('<section class="blk"><h2>免責事項同意書</h2><div class="row"><div class="rl">署名日時</div><div class="rv">'+fmtDateJP(sd)+'</div></div><div class="row"><div class="rl">録音への了承</div><div class="rv">'+(d.consent.recordingAgreed?(d.consent.recordingAgreedLaterAt?'了承あり（口頭問診の前に、録音のチェックを入れて署名し直し）':'了承あり'):'了承なし')+'</div></div><div class="row"><div class="rl">ご署名</div><div class="rv"><img src="'+d.consent.signature+'" alt="署名" style="width:300px;height:100px;display:block;border-bottom:1px solid #c9ccd2"></div></div>'+(d.consent.guardianSignature?'<div class="row"><div class="rl">保護者ご署名</div><div class="rv"><img src="'+d.consent.guardianSignature+'" alt="保護者署名" style="width:300px;height:100px;display:block;border-bottom:1px solid #c9ccd2"></div></div>':'')+'</section>'); }
   blocks.push('<div class="foot">ご記入いただいた内容は、施術とご案内のためにのみ使用します。</div>');
   return blocks;
 }
@@ -664,7 +664,7 @@ function startHTML(){
   ''+(draft?draftHTML():'<button type="button" class="btn primary wide" data-act="begin">はじめる</button>')+
   '<div class="updbox"><button type="button" class="btn sm" data-act="reloadapp">最新版に更新する</button><div class="small">更新があったときは、このボタンを押すと最新の状態になります。<br><span style="white-space:nowrap">（この版の更新日時：'+APP_VER+'）</span></div></div></main>';
 }
-const APP_VER='2026年12月3日 17:40';
+const APP_VER='2026年12月3日 17:43';
 function draftHTML(){
   const d=new Date(draft.savedAt), hm=d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
   return '<div class="alert pre draftb"><b>前回の続きがあります（'+hm+'に保存）。</b><br>画面が読み込み直されたときの、自動保存です。</div><button type="button" class="btn primary wide" data-act="resume">続きから始める</button><button type="button" class="btn wide" data-act="newstart">新しく始める（前回の内容は消えます）</button>';
@@ -784,7 +784,7 @@ function sigPng(key){
 }
 function doSign(){
   if(!consent.strokes.length) return;
-  consent.png=sigPng('strokes'); consent.gpng=sigPng('gstrokes'); consent.signed=true; consent.signedAt=new Date().toISOString();
+  consent.png=sigPng('strokes'); consent.gpng=sigPng('gstrokes'); consent.signed=true; consent.signedAt=new Date().toISOString(); if(consent.resign){ if(consent.rec) consent.recLaterAt=consent.signedAt; consent.resign=false; }
   recState=consent.rec?'todo':'none'; recAsk=false; st='review'; staff=false; render(true); buildReview();
 }
 function recBarHTML(){
@@ -795,7 +795,7 @@ function recBarHTML(){
   return '<div class="recbar ended">録音を終了しました</div>';
 }
 function recLaterHTML(){
-  return '<div class="recov" role="dialog" aria-modal="true"><div class="recbox"><div class="reci"></div><h2>録音のご了承を、いただきましたか？</h2><p>署名のときに、<span class="nw">録音のチェックが</span>なかった方です。<br>同意書の<span class="nw">「録音について」を</span>お見せして、<span class="nw">口頭でご了承を</span><span class="nw">いただけたら、</span><span class="nw">下のボタンを</span>押してください。</p><p class="small">ご了承をいただいた日時が、記録に残ります。</p><button type="button" class="btn primary wide" data-act="reclateryes">ご了承をいただいた（録音へ進む）</button><button type="button" class="btn wide" data-act="reclaterno">やめる</button></div></div>';
+  return '<div class="recov" role="dialog" aria-modal="true"><div class="recbox"><div class="reci"></div><h2>同意書に戻って、<span class="nw">録音のチェックを入れますか？</span></h2><p>お客様に録音のご了承をいただけそうなら、<span class="nw">同意書のページに戻ります。</span><br>お客様に<span class="nw">「録音にご了承いただけますか？」に</span><span class="nw">チェックを入れていただき、</span><span class="nw">もう一度ご署名をいただきます。</span></p><p class="small">ここまでのメモや回答は、そのまま残ります。</p><button type="button" class="btn primary wide" data-act="reclateryes">同意書に戻る</button><button type="button" class="btn wide" data-act="reclaterno">やめる</button></div></div>';
 }
 function recOverlayHTML(){
   return '<div class="recov" role="dialog" aria-modal="true"><div class="recbox"><div class="reci"></div><h2>録音を始めてください</h2><ol><li>iPadの「ボイスメモ」アプリを開き、赤い録音ボタンを押します。</li><li>録音が始まったら、この画面に戻り、下のボタンを押します。</li></ol><p>録音は、退店されるまで続けます。姿勢分析アプリに移っても、ボイスメモは録音を続けます。</p><p class="small">ボイスメモのiCloud同期は、オフにしておいてください。</p><button type="button" class="btn primary wide" data-act="recon">録音を開始しました</button><button type="button" class="btn wide" data-act="recskip">今は録音しない</button></div></div>';
@@ -1025,7 +1025,7 @@ app.addEventListener('click',(ev)=>{
   else if(act==='recopen'){ recAsk=true; render(false); }
   else if(act==='reclater'){ recLater=true; render(false); }
   else if(act==='reclaterno'){ recLater=false; render(false); }
-  else if(act==='reclateryes'){ consent.rec=true; consent.recLaterAt=new Date().toISOString(); recLater=false; recState='todo'; recAsk=true; saveDraftSoon(); render(false); }
+  else if(act==='reclateryes'){ recLater=false; consent.strokes=[]; consent.resign=true; staff=false; st='consent'; saveDraftSoon(); render(true); }
   else if(act==='recon'){ recState='on'; recAsk=false; render(false); }
   else if(act==='recskip'){ recState='skip'; recAsk=false; render(false); }
   else if(act==='recend'){ recState=(recState==='ended')?'on':'ended'; render(false); if(staffTab==='sv') buildReviewKeep(); }
