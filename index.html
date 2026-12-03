@@ -899,7 +899,7 @@ async function makePlanImage(){
   }catch(e){ console.error(e); modal.replaceChildren(h('div',{class:'in'},h('b',null,'画像を作れませんでした'),h('div',{class:'small'},String(e&&e.message||e)),h('button',{class:'btn',onclick:()=>modal.remove()},'閉じる'))); }
 }
 
-const APP_VER='2026年12月3日 17:12';
+const APP_VER='2026年12月3日 20:11';
 // ===== 画面 =====
 const $ = id => document.getElementById(id);
 function h(tag, attrs, ...kids){
@@ -1195,7 +1195,8 @@ function renderHistory(){
         h('button',{class:'btn s',onclick:()=>exportForCustomerApp(r)},'顧客管理へ渡す'),
         h('button',{class:'btn s d',onclick:async()=>{ if(confirm('この測定を削除します。元に戻せません。よろしいですか？')){ await DB.del(r.id); await loadAll(); renderHistory(); } }},'削除'));
     })),
-    h('div',{class:'row'}, h('button',{class:'btn g',disabled:S.sel.length!==2,onclick:startCompare},'選んだ2つを比べる'))
+    h('div',{class:'row'}, h('button',{class:'btn g',disabled:S.sel.length!==2,onclick:startCompare},'選んだ2つを比べる'),
+      h('button',{class:'btn',disabled:!S.sel.length,onclick:()=>exportForCustomerApp(S.sel.map(id=>recs.find(r=>r.id===id)).filter(Boolean))},'チェックした'+(S.sel.length?S.sel.length+'件':'測定')+'を顧客管理へ渡す'))
   );
 }
 async function openRec(r){
@@ -1400,9 +1401,9 @@ function startFromIntake(j){
   goto('measure');
 }
 // 顧客管理アプリへ渡すファイル（JSON＋写真）。ネイティブ版(Export.swift)と同じ形式（kind: "posture"）
-async function exportForCustomerApp(r){
-  try{
-    const vid=r.visitId||r.id, base='posture_'+vid;
+async function customerFiles(r){
+    const d0=new Date(r.date), p2=n=>String(n).padStart(2,'0');
+    const vid=r.visitId||r.id, base='posture_'+vid+'_'+p2(d0.getHours())+p2(d0.getMinutes())+p2(d0.getSeconds());  // 同じ日の2回目もファイル名が重ならないよう時刻つき
     const vals=recordValues(r), sc=scoreOf(vals), metrics={}, levels={}, files=[], views={};
     const r2=v=>Math.round(v*100)/100, r4=v=>Math.round(v*10000)/10000;
     ALL_METRICS.forEach(m=>{ if(vals[m.id]!=null){ metrics[m.id]=r2(vals[m.id]); levels[m.id]=levelOf(m,vals[m.id]); } });
@@ -1418,7 +1419,12 @@ async function exportForCustomerApp(r){
     const top={app:'seitai-sekine',kind:'posture',v:1,id:String(r.id).toLowerCase(),visitId:vid,customerId:'',createdAt:new Date().toISOString(),
       patient:{name:r.customerName||'',kana:r.kana||'',birth:r.birth||'',tel:r.tel||''},data};
     const jf=new File([JSON.stringify(top,null,1)],base+'.json',{type:'application/json'});
-    const all=[jf,...files];
+    return [jf,...files];
+}
+async function exportForCustomerApp(rs){
+  try{
+    if(!Array.isArray(rs)) rs=[rs];
+    let all=[]; for(const r of rs.slice().sort((a,b)=>a.date-b.date)) all=all.concat(await customerFiles(r));
     if(navigator.canShare&&navigator.canShare({files:all})){ try{ await navigator.share({files:all}); return; }catch(e){ if(e&&e.name==='AbortError') return; } }
     for(const f of all){ const a=h('a',{href:URL.createObjectURL(f),download:f.name}); document.body.append(a); a.click(); a.remove(); await new Promise(r=>setTimeout(r,300)); }
   }catch(e){ alert('書き出せませんでした：'+(e&&e.message||e)); }
