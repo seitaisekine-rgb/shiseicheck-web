@@ -899,7 +899,7 @@ async function makePlanImage(){
   }catch(e){ console.error(e); modal.replaceChildren(h('div',{class:'in'},h('b',null,'画像を作れませんでした'),h('div',{class:'small'},String(e&&e.message||e)),h('button',{class:'btn',onclick:()=>modal.remove()},'閉じる'))); }
 }
 
-const APP_VER='2026-12-03';
+const APP_VER='2026年12月3日 13:15';
 // ===== 画面 =====
 const $ = id => document.getElementById(id);
 function h(tag, attrs, ...kids){
@@ -966,7 +966,7 @@ function renderHome(){
       h('div',{class:'small',style:'margin-top:6px'},'書き出したファイルは「ファイル」アプリやiCloud Driveに保存しておくと安心です。')),
     h('div',{class:'card'}, h('h2',null,'アプリの更新'),
       h('div',{class:'row'},h('button',{class:'btn',onclick:()=>{ location.replace(location.pathname+'?v='+Date.now()); }},'最新版に更新する')),
-      h('div',{class:'small',style:'margin-top:6px'},'更新があったときは、このボタンを押すと最新の状態になります。測定したデータは消えません。（版：'+APP_VER+'）'))
+      h('div',{class:'small',style:'margin-top:6px'},'更新があったときは、このボタンを押すと最新の状態になります。測定したデータは消えません。（この版の更新日時：'+APP_VER+'）'))
   );
 }
 function startMeasure(c){
