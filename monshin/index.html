@@ -502,6 +502,8 @@ let staff=false, pinOpen=false, pin='', pinErr=false;
 let staffTab='ans', staffNotes={}, gnote='', counsel={proposal:'',talk:'',next:''}, staffInk={};
 const LOOKUP_Q=new Set(['job','hosp','ill','alg','sur','cur','med','exe','hob','how']);
 let staffLookup={};
+/* すべての手書き欄の読み取り（2026-12-03 院長OK）。送るのは線だけ。結果はMacの正字欄の初期値になる。キーは記録の handwriting と同じ（スタッフのメモは s:キー） */
+let hwRead={}, hwReadRun=false;
 function lkWords(w){ return String(w||'').split(/[、,，・\/／\s]+/).map(x=>x.trim()).filter(Boolean).slice(0,8); }
 function gUrl(w){ return 'https://www.google.com/search?q='+encodeURIComponent(w); }
 function lkResHTML(k){
@@ -563,6 +565,29 @@ async function hwRecog(S){
 function qInks(q){ const r=[]; q.parts.forEach(p=>{ if(p.type==='text'&&Array.isArray(a[p.id+'Ink'])&&a[p.id+'Ink'].length) r.push(a[p.id+'Ink']); if(p.other&&Array.isArray(a[p.id+'__oInk'])&&a[p.id+'__oInk'].length) r.push(a[p.id+'__oInk']); }); return r; }
 function inkSig(q){ return qInks(q).map(S=>S.length+':'+S.reduce((n,st)=>n+st.length,0)).join('|'); }
 let autoRun=false;
+function hwTargets(){
+  const o=[]; const add=(k,S)=>{ if(Array.isArray(S)&&S.length) o.push([k,S]); };
+  add('main',a.mainInk);
+  Object.keys(PARTS).forEach(k=>{ if(k!=='main') add(k,a[k+'Ink']); add(k+'_other',a[k+'__oInk']); });
+  Object.keys(staffInk).forEach(k=>add('s:'+k.slice(2),staffInk[k]));
+  return o;
+}
+async function hwReadText(S){
+  const out=[];
+  for(const L of inkLines(S)){ const c=await hwCall(L); if(c.length) out.push(c[0]); }
+  return out.join('\n');
+}
+async function hwReadAll(){
+  if(hwReadRun) return; hwReadRun=true;
+  try{
+    for(const [k,S] of hwTargets()){
+      const sig=S.length+':'+S.reduce((n,st)=>n+st.length,0);
+      if(hwRead[k]&&hwRead[k].sig===sig) continue;
+      try{ const t=await hwReadText(S); hwRead[k]={sig:sig,text:t}; }catch(e){ break; }   // つながらないときは、次の機会にまた読む
+    }
+  } finally { hwReadRun=false; saveDraftSoon(); }
+}
+function hwReadClean(){ const o={}; const keys=new Set(hwTargets().map(x=>x[0])); Object.keys(hwRead).forEach(k=>{ if(keys.has(k)&&hwRead[k].text) o[k]=hwRead[k].text; }); return o; }
 async function autoLookupAll(){
   if(autoRun) return; autoRun=true;
   try{
@@ -642,12 +667,12 @@ const DRAFT_KEY='sekine_intake_draft_v1', DRAFT_MAX_MS=12*60*60*1000;
 let draft=readDraft(), draftTimer=null;
 function readDraft(){ try{ const s=localStorage.getItem(DRAFT_KEY); if(!s) return null; const d=JSON.parse(s); if(!d||!d.savedAt||Date.now()-d.savedAt>DRAFT_MAX_MS){ localStorage.removeItem(DRAFT_KEY); return null; } return d; }catch(e){ return null; } }
 function hasData(){ return consent.signed || consent.rec || Object.keys(a).some(k=>{const v=a[k]; return Array.isArray(v)?v.length:!!v;}) || marks.length>0 || gnote.trim() || Object.keys(staffNotes).some(k=>(staffNotes[k]||'').trim()) || Object.keys(counsel).some(k=>(counsel[k]||'').trim()) || Object.keys(staffInk).some(k=>Array.isArray(staffInk[k])&&staffInk[k].length); }
-function saveDraftNow(){ try{ if(!hasData()){ if(st!=='start') localStorage.removeItem(DRAFT_KEY); return; } localStorage.setItem(DRAFT_KEY,JSON.stringify({savedAt:Date.now(),st:st==='start'?'q':st,idx:idx,consent:consent,recState:recState,a:a,marks:marks,createdAt:createdAt,rid:rid,staff:staff,staffTab:staffTab,staffNotes:staffNotes,gnote:gnote,counsel:counsel,staffInk:staffInk,staffLookup:staffLookup})); }catch(e){} }
+function saveDraftNow(){ try{ if(!hasData()){ if(st!=='start') localStorage.removeItem(DRAFT_KEY); return; } localStorage.setItem(DRAFT_KEY,JSON.stringify({savedAt:Date.now(),st:st==='start'?'q':st,idx:idx,consent:consent,recState:recState,a:a,marks:marks,createdAt:createdAt,rid:rid,staff:staff,staffTab:staffTab,staffNotes:staffNotes,gnote:gnote,counsel:counsel,staffInk:staffInk,staffLookup:staffLookup,hwRead:hwRead})); }catch(e){} }
 function saveDraftSoon(){ clearTimeout(draftTimer); draftTimer=setTimeout(saveDraftNow,400); }
 function clearDraft(){ clearTimeout(draftTimer); try{ localStorage.removeItem(DRAFT_KEY); }catch(e){} draft=null; }
 function restoreDraft(){
   const d=draft; if(!d) return;
-  a=d.a||{}; marks=d.marks||[]; createdAt=d.createdAt||createdAt; rid=d.rid||rid; staff=!!d.staff; staffTab=d.staffTab||'ans'; staffNotes=d.staffNotes||{}; gnote=d.gnote||''; counsel=Object.assign({proposal:'',talk:'',next:''},d.counsel||{}); staffInk=d.staffInk||{}; staffLookup=d.staffLookup||{}; Object.values(staffLookup).forEach(L=>{ if(L){ L.busy=false; if(L.reading){ L.reading=false; L.sig=''; } } });
+  a=d.a||{}; marks=d.marks||[]; createdAt=d.createdAt||createdAt; rid=d.rid||rid; staff=!!d.staff; staffTab=d.staffTab||'ans'; staffNotes=d.staffNotes||{}; gnote=d.gnote||''; counsel=Object.assign({proposal:'',talk:'',next:''},d.counsel||{}); staffInk=d.staffInk||{}; hwRead=d.hwRead||{}; staffLookup=d.staffLookup||{}; Object.values(staffLookup).forEach(L=>{ if(L){ L.busy=false; if(L.reading){ L.reading=false; L.sig=''; } } });
   consent=Object.assign({signed:false,rec:false,strokes:[],png:'',gstrokes:[],gpng:'',signedAt:''},d.consent||{}); recState=d.recState||'none'; recAsk=false;
   st=(d.st==='review')?'review':(d.st==='consent'?'consent':'q'); idx=Math.max(0,Math.min(d.idx||0,PG().length-1)); draft=null;
 }
@@ -656,6 +681,7 @@ function birthISO(){const y=+a.by,m=+a.bm,d=+a.bd; return (y&&m&&d)?(y+'-'+Strin
 function record(){return {app:'seitai-sekine',kind:'intake',v:1,id:rid,visitId:rid,createdAt:createdAt,
   patient:{name:(a.name||'').trim(),kana:(a.kana||'').trim(),birth:birthISO(),tel:(a.tel||'').trim()},
   a:JSON.parse(JSON.stringify(a)),marks:JSON.parse(JSON.stringify(marks)),
+  handwritingRead:hwReadClean(),
   staff:{notes:cleanNotes(),general:gnote,counseling:JSON.parse(JSON.stringify(counsel)),ink:JSON.parse(JSON.stringify(staffInk)),handwriting:staffHw(),lookup:lkClean()},
   consent:consent.signed?{version:CONSENT_VER,signed:true,signedAt:consent.signedAt,recordingAgreed:!!consent.rec,recordingAgreedLaterAt:consent.recLaterAt||'',signature:consent.png,guardianSignature:consent.gpng||''}:null,
   recording:{agreed:!!consent.rec,agreedLaterAt:consent.recLaterAt||'',state:recState},
@@ -672,7 +698,7 @@ function startHTML(){
   '<div class="posejump"><a class="btn sm" href="../">スタッフ用：姿勢チェックへ</a><span class="small"><span class="nw">2回目以降の来院など、</span><span class="nw">問診票を使わずに測るとき</span></span></div>'+
   '<div class="updbox"><button type="button" class="btn sm" data-act="reloadapp">最新版に更新する</button><div class="small">更新があったときは、このボタンを押すと最新の状態になります。<br><span style="white-space:nowrap">（この版の更新日時：'+APP_VER+'）</span></div></div></main>';
 }
-const APP_VER='2026年12月3日 18:53';
+const APP_VER='2026年12月3日 19:52';
 function draftHTML(){
   const d=new Date(draft.savedAt), hm=d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
   return '<div class="alert pre draftb"><b>前回の続きがあります（'+hm+'に保存）。</b><br>画面が読み込み直されたときの、自動保存です。</div><button type="button" class="btn primary wide" data-act="resume">続きから始める</button><button type="button" class="btn wide" data-act="newstart">新しく始める（前回の内容は消えます）</button>';
@@ -857,7 +883,7 @@ function render(focus){
   if(st==='start') app.innerHTML=startHTML();
   else if(st==='q') app.innerHTML=qHTML();
   else if(st==='consent'){ app.innerHTML=consentHTML(); sigInit(); }
-  else { app.innerHTML=reviewHTML(); if(staff&&staffTab==='ans') setTimeout(autoLookupAll,200); if(staff&&staffTab==='cn') paintPose(); }
+  else { app.innerHTML=reviewHTML(); if(staff) setTimeout(hwReadAll,600); if(staff&&staffTab==='ans') setTimeout(autoLookupAll,200); if(staff&&staffTab==='cn') paintPose(); }
   if(focus){window.scrollTo(0,0); if(st==='q'&&(pgNow().qs.length===1||pgNow().id==='info')){const el=app.querySelector('input.inp,textarea.inp'); if(el&&!el.matches('.birth input')) {try{el.focus({preventScroll:true});}catch(e){}}}}
 }
 function setMsg(t){const m=document.getElementById('msg'); if(m) m.textContent=t;}
@@ -975,7 +1001,7 @@ function bodyTap(k,ev,el){
 function updNext(){const b=document.getElementById('nextBtn'); if(b) b.textContent=nextLabel();}
 function next(){ if(idx>=PG().length-1){ pinOpen=false; pin=''; pinErr=false; if(!consent.signed){ st='consent'; staff=false; render(true); } else { st='review'; staff=false; render(true); buildReview(); } } else { idx++; render(true); } }
 function back(){ if(idx>0){ idx--; render(true); } }
-function resetAll(){ clearDraft(); staffTab='ans'; staffNotes={}; gnote=''; staffInk={}; staffLookup={}; counsel={proposal:'',talk:'',next:''}; staff=false; pinOpen=false; pin=''; pinErr=false; consent={signed:false,rec:false,strokes:[],png:'',gstrokes:[],gpng:'',signedAt:''}; recState='none'; recAsk=false; a={}; marks=[]; sheets=null; idx=0; st='start'; resetArmed=false; createdAt=new Date().toISOString(); rid=newId(); render(true); }
+function resetAll(){ clearDraft(); staffTab='ans'; staffNotes={}; gnote=''; staffInk={}; staffLookup={}; hwRead={}; counsel={proposal:'',talk:'',next:''}; staff=false; pinOpen=false; pin=''; pinErr=false; consent={signed:false,rec:false,strokes:[],png:'',gstrokes:[],gpng:'',signedAt:''}; recState='none'; recAsk=false; a={}; marks=[]; sheets=null; idx=0; st='start'; resetArmed=false; createdAt=new Date().toISOString(); rid=newId(); render(true); }
 
 /* 手書きの枠：Apple Pencilの線だけを描く（ペンを一度でも使ったら、指・手のひらは無視） */
 let inkPenSeen=false, inkCur=null, inkPid=null;

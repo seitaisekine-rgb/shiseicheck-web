@@ -99,7 +99,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月3日 19:20';
+const APP_VER='2026年12月3日 19:52';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -223,9 +223,10 @@ function lookupBlock(id,L){
     ((L.results||[]).map(x=>`<p style="margin:4px 0"><b>${esc(x.title||x.word)}</b>${safeUrl(x.url)?` <a href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener">出典</a>`:""}<br>${esc(x.extract||"")}</p>`).join("")||'<p class="muted">該当する説明は見つかりませんでした。</p>')+"</div>";
 }
 function readFor(r,tk){
-  const L=r.staff?.lookup;if(!L)return "";
+  const H=r.handwritingRead||{};
+  const L=r.staff?.lookup;if(!L)return H[tk]||"";
   for(const id of Object.keys(LOOKMAP)){if(LOOKMAP[id].includes(tk)&&L[id]&&L[id].read){const v=L[id].read;return typeof v==="string"?v:(v.text||Object.values(v).filter(x=>typeof x==="string").join("、"))}}
-  return "";
+  return H[tk]||"";
 }
 function lookupHtml(r,tk,shown){
   const L=r.staff?.lookup;if(!L)return "";
