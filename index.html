@@ -1394,21 +1394,28 @@ function startFromIntake(j){
   S.view='front'; S.bm={front:null,side:null}; S.vis={front:[],side:[]}; S.msg=''; S.err=false;
   goto('measure');
 }
-// 顧客管理アプリへ渡す測定結果ファイル（問診票データと同じ visitId で結びつく）
+// 顧客管理アプリへ渡すファイル（JSON＋写真）。ネイティブ版(Export.swift)と同じ形式（kind: "posture"）
 async function exportForCustomerApp(r){
   try{
-    const vals=recordValues(r), sc=scoreOf(vals), metrics={};
-    ALL_METRICS.forEach(m=>{ if(vals[m.id]!=null) metrics[m.id]={label:m.label,value:+vals[m.id].toFixed(2),unit:m.unit,level:levelOf(m,vals[m.id])}; });
-    const part=async(v)=>{ const x=r[v]; if(!x||!x.pts||!x.pts.length) return null;
-      return {width:x.width,height:x.height,points:x.pts,toe:x.toe||null,pelvis:x.pelvis||null,image:x.blob?await blobToDataURL(x.blob):null}; };
-    const out={app:'seitai-sekine',kind:'posture',v:1,id:r.id,visitId:r.visitId||null,measuredAt:new Date(r.date).toISOString(),
-      patient:{name:r.customerName||'',kana:r.kana||'',birth:r.birth||'',tel:r.tel||''},
-      facingRight:r.facingRight,scores:sc,metrics,front:await part('front'),side:await part('side')};
-    const nm=(r.customerName||'無記名').replace(/[\\\/:*?"<>|\s]+/g,'');
-    const blob=new Blob([JSON.stringify(out)],{type:'application/json'});
-    const file=new File([blob],`姿勢データ_${nm}_${dateStr(r.date)}.json`,{type:'application/json'});
-    if(navigator.canShare&&navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file]}); return; }catch(e){ if(e&&e.name==='AbortError') return; } }
-    const a=h('a',{href:URL.createObjectURL(blob),download:file.name}); document.body.append(a); a.click(); a.remove();
+    const vid=r.visitId||r.id, base='posture_'+vid;
+    const vals=recordValues(r), sc=scoreOf(vals), metrics={}, levels={}, files=[], views={};
+    const r2=v=>Math.round(v*100)/100, r4=v=>Math.round(v*10000)/10000;
+    ALL_METRICS.forEach(m=>{ if(vals[m.id]!=null){ metrics[m.id]=r2(vals[m.id]); levels[m.id]=levelOf(m,vals[m.id]); } });
+    for(const v of ['front','side']){
+      const x=r[v]; if(!x||!x.blob||!x.pts||!x.pts.length) continue;
+      const name=base+'_'+v+'.jpg'; files.push(new File([x.blob],name,{type:'image/jpeg'}));
+      views[v]={photo:name,width:x.width,height:x.height,points:x.pts.map((p,i)=>({name:(DEF[v][i]||[''])[0],x:r4(p.x),y:r4(p.y)}))};
+    }
+    const scores={}; if(sc.total!=null) scores.total=sc.total; if(sc.front!=null) scores.front=sc.front; if(sc.side!=null) scores.side=sc.side;
+    const data={measuredAt:dateTimeStr(r.date),facingRight:r.facingRight,metrics,levels,views,
+      comment:planItems(vals).filter(Boolean).map(t=>'・'+t).join('\n')+'\n'+SAFETY};
+    if(Object.keys(scores).length) data.scores=scores;
+    const top={app:'seitai-sekine',kind:'posture',v:1,id:String(r.id).toLowerCase(),visitId:vid,customerId:'',createdAt:new Date().toISOString(),
+      patient:{name:r.customerName||'',kana:r.kana||'',birth:r.birth||'',tel:r.tel||''},data};
+    const jf=new File([JSON.stringify(top,null,1)],base+'.json',{type:'application/json'});
+    const all=[jf,...files];
+    if(navigator.canShare&&navigator.canShare({files:all})){ try{ await navigator.share({files:all}); return; }catch(e){ if(e&&e.name==='AbortError') return; } }
+    for(const f of all){ const a=h('a',{href:URL.createObjectURL(f),download:f.name}); document.body.append(a); a.click(); a.remove(); await new Promise(r=>setTimeout(r,300)); }
   }catch(e){ alert('書き出せませんでした：'+(e&&e.message||e)); }
 }
 async function importBackup(file){
