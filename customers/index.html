@@ -99,7 +99,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月3日 22:10';
+const APP_VER='2026年12月3日 22:40';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -210,7 +210,7 @@ async function renderList(){
       `<div class="cust ${c.key===selected?"sel":""}" data-id="${esc(c.key)}">${esc(c.name)}${pend(c.key)?'<span class="badge">正字待ち</span>':""}<small>${esc(c.kana)} ／ 番号 ${esc(c.key)}</small></div>`).join("");
   }
   $("list").innerHTML=h||'<p class="muted">該当するお客様がいません。</p>';
-  document.querySelectorAll(".cust").forEach(e=>e.onclick=async()=>{if(e.dataset.id===selected)return;if(!await confirmLeave())return;selected=e.dataset.id;renderList();renderDetail()});
+  document.querySelectorAll(".cust").forEach(e=>e.onclick=async()=>{if(!await confirmLeave(e.dataset.id===selected))return;selected=e.dataset.id;renderList();renderDetail()});
 }
 const hwItems=r=>{const o=[];
   Object.keys(r.handwriting||{}).forEach(k=>{if(r.handwriting[k])o.push({tk:k,img:r.handwriting[k],label:hwLabel(k),staff:false})});
@@ -341,13 +341,13 @@ function dirtyKeys(){
   document.querySelectorAll("#detail [data-cv]").forEach(x=>{const v=x.type==="checkbox"?String(x.checked):x.value;if(x.dataset.orig!==undefined&&v!==x.dataset.orig)k.add("c:"+x.dataset.cv)});
   return [...k];
 }
-async function confirmLeave(){
+async function confirmLeave(same){
   const ks=dirtyKeys();if(!ks.length)return true;
   const v=await ask(`<h3>保存していない入力があります</h3><p>このまま移動すると、入力した正字や会話の記録は消えます。</p>
     <p style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
     <button class="ghost" onclick="_done('back')">戻る</button>
-    <button class="danger" onclick="_done('go')">保存せず移動する</button>
-    <button onclick="_done('save')">保存して移動</button></p>`);
+    <button class="danger" onclick="_done('go')">${same?"入力を消して元に戻す":"入力を消して移動する"}</button>
+    <button onclick="_done('save')">${same?"保存する":"保存して移動"}</button></p>`);
   if(v==="save"){for(const k of ks)k.startsWith("c:")?await saveConv(k.slice(2)):await saveTranscripts(k);return true}
   if(v==="go"){for(const k of ks)await clearDrafts(k.startsWith("c:")?k+"|":k+"|");return true}
   return false;
