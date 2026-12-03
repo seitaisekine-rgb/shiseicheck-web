@@ -99,7 +99,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月3日 19:52';
+const APP_VER='2026年12月3日 20:30';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -209,7 +209,7 @@ async function renderList(){
       `<div class="cust ${c.key===selected?"sel":""}" data-id="${esc(c.key)}">${esc(c.name)}${pend(c.key)?'<span class="badge">正字待ち</span>':""}<small>${esc(c.kana)} ／ 番号 ${esc(c.key)}</small></div>`).join("");
   }
   $("list").innerHTML=h||'<p class="muted">該当するお客様がいません。</p>';
-  document.querySelectorAll(".cust").forEach(e=>e.onclick=()=>{selected=e.dataset.id;renderList();renderDetail()});
+  document.querySelectorAll(".cust").forEach(e=>e.onclick=async()=>{if(e.dataset.id===selected)return;if(!await confirmLeave())return;selected=e.dataset.id;renderList();renderDetail()});
 }
 const hwItems=r=>{const o=[];
   Object.keys(r.handwriting||{}).forEach(k=>{if(r.handwriting[k])o.push({tk:k,img:r.handwriting[k],label:hwLabel(k),staff:false})});
@@ -263,8 +263,8 @@ async function renderDetail(){
   if(list.length>1&&list.filter(v=>v.items.some(i=>i.kind==="posture")).length>1)h+=await compareHtml(list);
   for(const v of list)h+=await visitHtml(v);
   box.innerHTML=h||"";
-  $("bEdit").onclick=()=>editCustomer(c);
-  $("bDel").onclick=async()=>{if(confirm(`${c.name}さんの記録をすべて削除します。元に戻せません。よろしいですか?`)){
+  $("bEdit").onclick=async()=>{if(await confirmLeave())editCustomer(c)};
+  $("bDel").onclick=async()=>{if(!await confirmLeave())return;if(confirm(`${c.name}さんの記録をすべて削除します。元に戻せません。よろしいですか?`)){
     for(const r of recs)await del("records",r.key);await del("customers",c.key);selected=null;box.innerHTML="";renderList();}};
   box.querySelectorAll("[data-search]").forEach(b=>b.onclick=()=>{
     const ta=box.querySelector(`textarea[data-t="${b.dataset.rec}"][data-k="${b.dataset.search}"]`);
@@ -273,13 +273,32 @@ async function renderDetail(){
     // 押したときだけ、正字した言葉だけで検索を開く(お名前などは含めない)
     window.open("https://www.google.com/search?q="+encodeURIComponent(w),"_blank","noopener");
   });
-  box.querySelectorAll("[data-save]").forEach(b=>b.onclick=async()=>{
-    const r=await get("records",b.dataset.save);const tr={};
-    box.querySelectorAll(`textarea[data-t="${b.dataset.save}"]`).forEach(x=>{const t=x.value.trim();if(t)tr[x.dataset.k]=t});
-    if(Object.keys(tr).length){tr.at=new Date().toISOString();r.transcript=tr}else delete r.transcript;
-    await put("records",r);await renderList();renderDetail();
-  });
+  box.querySelectorAll("textarea[data-t]").forEach(x=>x.dataset.orig=x.value);
+  box.querySelectorAll("[data-save]").forEach(b=>b.onclick=async()=>{await saveTranscripts(b.dataset.save);await renderList();renderDetail()});
 }
+async function saveTranscripts(key){
+  const r=await get("records",key);const tr={};
+  document.querySelectorAll(`#detail textarea[data-t="${key}"]`).forEach(x=>{const t=x.value.trim();if(t)tr[x.dataset.k]=t});
+  if(Object.keys(tr).length){tr.at=new Date().toISOString();r.transcript=tr}else delete r.transcript;
+  await put("records",r);
+}
+/* 保存していない正字があるとき、画面を移る前に確認する */
+function dirtyKeys(){
+  const k=new Set();
+  document.querySelectorAll("#detail textarea[data-t]").forEach(x=>{if(x.dataset.orig!==undefined&&x.value!==x.dataset.orig)k.add(x.dataset.t)});
+  return [...k];
+}
+async function confirmLeave(){
+  const ks=dirtyKeys();if(!ks.length)return true;
+  const v=await ask(`<h3>保存していない正字があります</h3><p>このまま移動すると、入力した正字は消えます。</p>
+    <p style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+    <button class="ghost" onclick="_done('back')">戻る</button>
+    <button class="danger" onclick="_done('go')">保存せず移動する</button>
+    <button onclick="_done('save')">保存して移動</button></p>`);
+  if(v==="save"){for(const k of ks)await saveTranscripts(k);return true}
+  return v==="go";
+}
+window.addEventListener("beforeunload",e=>{if(dirtyKeys().length){e.preventDefault();e.returnValue=""}});
 function vdate(v){const x=v.items[0];return (x.data?.measuredAt||x.createdAt||"").slice(0,10)}
 async function visitHtml(v){
   let h=`<div class="card"><h3>${esc(vdate(v))} の来院</h3>`;
@@ -347,7 +366,7 @@ $("bBackup").onclick=async()=>{
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(dump)],{type:"application/json"}));
   a.download=`顧客管理バックアップ_${new Date().toISOString().slice(0,10)}.json`;a.click();
 };
-$("bRestore").onclick=()=>$("fRestore").click();
+$("bRestore").onclick=async()=>{if(await confirmLeave())$("fRestore").click()};
 $("fRestore").onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
   let d;try{d=JSON.parse(await readText(f))}catch{return alert("読めませんでした")}
@@ -368,7 +387,7 @@ $("q").oninput=renderList;
 ["dragleave","drop"].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();$("drop").classList.remove("on")}));
 document.addEventListener("drop",e=>{if(e.dataTransfer.files.length)importFiles(e.dataTransfer.files)});
 $("ver").textContent=APP_VER;
-$("bUpdate").onclick=()=>{location.replace(location.pathname+"?v="+Date.now())};
+$("bUpdate").onclick=async()=>{if(!await confirmLeave())return;location.replace(location.pathname+"?v="+Date.now())};
 openDB().then(renderList);
 </script>
 </body>
