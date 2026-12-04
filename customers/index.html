@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月4日 18:50';
+const APP_VER='2026年12月4日 19:35';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -361,14 +361,17 @@ async function renderDetail(){
   const recs=(await getAll("records")).filter(r=>r.customerId===selected);
   const visits={};
   recs.forEach(r=>{(visits[r.visitId||r.id]??={id:r.visitId||r.id,items:[]}).items.push(r)});
-  const list=Object.values(visits).sort((a,b)=>vdate(b).localeCompare(vdate(a)));
+  const vtime=v=>v.items.map(i=>String(i.createdAt||i.data?.measuredAt||i.__imported||"")).sort().pop()||"";
+  const list=Object.values(visits).sort((a,b)=>vtime(b).localeCompare(vtime(a))); // 新しい来院が上
   let h=`<h2>${esc(c.name)} <small class="muted">${esc(c.kana)}</small></h2>
     <p class="muted">顧客管理番号 ${esc(c.key)} ／ 生年月日 ${esc(c.birth||"未入力")} ／ 電話 ${esc(c.tel||"未入力")}
     <button class="ghost" id="bEdit" style="margin-left:8px">お客様情報を直す</button>
     <button class="danger" id="bDel">このお客様を削除</button></p>`;
+  if(list.length>1)h+=`<p class="muted small">来院 ${list.length}回(新しい順):${list.map((v,i)=>`<a href="#" data-jump="v${i}">${esc(vdate(v))}${i===0?"(最新)":""}</a>`).join(" ／ ")}</p>`;
+  for(let i=0;i<list.length;i++)h+=`<div id="v${i}">`+(await visitHtml(list[i]))+`</div>`;
   if(list.length>1&&list.filter(v=>v.items.some(i=>i.kind==="posture")).length>1)h+=await compareHtml(list);
-  for(const v of list)h+=await visitHtml(v);
   box.innerHTML=h||"";
+  box.querySelectorAll("[data-jump]").forEach(x=>x.onclick=e=>{e.preventDefault();$(x.dataset.jump)?.scrollIntoView({behavior:"smooth",block:"start"})});
   $("bEdit").onclick=async()=>{if(await confirmLeave())editCustomer(c)};
   $("bDel").onclick=async()=>{if(!await confirmLeave())return;if(confirm(`${c.name}さんの記録をすべて削除します。元に戻せません。よろしいですか?`)){
     for(const r of recs)await del("records",r.key);await del("customers",c.key);selected=null;box.innerHTML="";renderList();}};
