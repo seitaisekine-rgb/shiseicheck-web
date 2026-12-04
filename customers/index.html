@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月4日 18:40';
+const APP_VER='2026年12月4日 18:50';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -341,7 +341,8 @@ const SEARCHABLE=["algText","surText","curText","medText","exeText","hob","howSn
 const canSearch=tk=>SEARCHABLE.includes(tk)||/_other$/.test(tk);
 const needsTranscript=r=>r.kind==="intake"&&hwItems(r).length>0;
 const pendingTranscript=r=>r.kind==="intake"&&hwItems(r).some(i=>!(r.transcript&&r.transcript[i.tk]));
-const staffLabel=k=>k==="general"?"スタッフ:口頭問診の全体メモ":k==="proposal"?"カウンセリング:ご提案した内容":k==="talk"?"カウンセリング:お話しの記録":k==="next"?"カウンセリング:次回に向けて":k.startsWith("m_")?"スタッフのメモ:"+(HWQ[k.slice(2)]||k.slice(2)):"スタッフ:"+k;
+const RVL={rv_change:"前回からの変化",rv_today:"今日の状態",rv_concern:"気になるところ・ご希望",rv_life:"体調・生活の変化",rv_other:"その他メモ"};
+const staffLabel=k=>RVL[k]?"はじめのお話:"+RVL[k]:k==="general"?"スタッフ:口頭問診の全体メモ":k==="proposal"?"カウンセリング:ご提案した内容":k==="talk"?"カウンセリング:お話しの記録":k==="next"?"カウンセリング:次回に向けて":k.startsWith("m_")?"スタッフのメモ:"+(HWQ[k.slice(2)]||k.slice(2)):"スタッフ:"+k;
 const hwLabel=k=>k==="main"?"いちばんお困りのこと":k.endsWith("_other")?(HWQ[k.replace(/_other$/,"")]||k.replace(/_other$/,""))+" の「その他」":(HWQ[k]||k);
 const HWQ={"warn": "受診を優先したい症状", "name": "お名前", "birth": "生年月日", "addr": "ご住所", "tel": "電話番号", "job": "ご職業", "main": "いちばんお困りのこと", "conc": "お悩みの部位", "onset": "頭痛のはじまり", "freq": "頭痛の頻度", "dur": "1回続く時間", "kind": "痛み方", "with": "一緒に起こること", "trig": "頭痛が起こりやすいとき", "bOnset": "つらさのはじまり", "bKind": "つらさの感じ方", "bWorse": "つらくなるとき", "pill": "痛み止め", "hosp": "病院の受診", "pain": "本日の痛み", "map": "痛む場所", "ill": "これまでの病気", "inj": "これまでのケガ", "now": "今の状態", "alg": "アレルギー", "sur": "手術歴", "cur": "通院中の病気", "med": "飲んでいるお薬", "birthx": "出産のご経験", "post": "仕事・家事の姿勢", "scr": "画面を見る時間", "slp": "睡眠時間", "mor": "朝起きたとき", "exe": "運動", "alc": "飲酒", "smk": "喫煙", "hob": "趣味・休日にすること", "bre": "朝ごはん", "hun": "空腹のとき", "snk": "間食・甘い飲み物", "spd": "食べる速さ", "cof": "コーヒー・お茶", "wat": "水分（お茶以外）", "aim": "ご来院の目的", "exp": "整体のご経験", "avd": "触れられるのが苦手な場所", "jnt": "関節矯正のご希望", "how": "当院を知ったきっかけ", "kw": "検索した言葉", "hospRes": "受診の結果", "pillName": "痛み止めの名前", "hospDept": "受診先", "algText": "アレルギー", "surText": "手術歴", "curText": "通院中の病気", "medText": "飲んでいるお薬", "exeText": "運動", "expText": "整体のご経験", "howRef": "ご紹介者", "howSns": "SNS"};
 
@@ -517,7 +518,9 @@ async function visitHtml(v){
     if(r.kind==="intake"){
       const rep=r.visitType==="repeat";
       h+=rep?`<h4>2回目以降の来院(問診票なし)</h4>`:`<h4>問診票</h4>`;
-      if(rep){}else if(needsTranscript(r)){
+      if(rep){const ns=(r.staff?.repeatNotes||[]).filter(n=>(n.text||"").trim());
+        h+=ns.length?`<div class="muted">はじめのお話のメモ</div>`+ns.map(n=>`<p><b>${esc(n.label||RVL[n.key]||n.key)}</b>:${esc(n.text).replace(/\n/g,"<br>")}</p>`).join(""):(Object.keys(r.staff?.handwriting||{}).some(k=>k.startsWith("rv_"))?"":`<p class="muted">はじめのお話のメモはありません。</p>`)}
+      if(needsTranscript(r)){
         const tr=r.transcript||{};const shown=new Set();
         h+=hwItems(r).map(i=>{const t=tr[i.tk];let rd="";return `<div class="two" style="margin-bottom:12px"><div><div class="muted">${esc(i.label)}(手書き)</div><img class="ink" src="${esc(i.img)}" alt="手書き"></div>
           <div><div class="muted">正字(文字に直した内容) ${t?'<span class="badge ok">済</span>':'<span class="badge">正字待ち</span>'}</div>
