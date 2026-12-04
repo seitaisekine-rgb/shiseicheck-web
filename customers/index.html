@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月4日 15:30';
+const APP_VER='2026年12月4日 15:50';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -231,12 +231,15 @@ function updateSumBanner(){
     el.className="sumstat"+(mine&&S.st?" show":"")+(S.st==="done"?" done":"");
     if(!mine||!S.st){el.innerHTML="";return}
     const sec=Math.round((Date.now()-S.t0)/1000);
-    el.innerHTML=S.st==="running"?`<span class="spin"></span>要約しています…(ショートカットを実行中。${sec}秒)<br><span style="font-weight:400">終わると、このアプリに戻ります。戻っても表示が変わらないときは、「要約を貼る」を押してください。</span>`:
-      S.st==="back"?`アプリに戻りました。要約が終わっていれば、「要約を貼る」を押してください。(実行から${sec}秒)`:
-      S.st==="ready"?`✓ 要約ができています。「要約を貼る」を押してください。`:
+    const KEY='<b style="font-size:1.15em;background:#fff;color:#1d6b80;padding:1px 8px;border-radius:6px;border:1px solid #1d6b80">⌘ V</b>';
+    el.innerHTML=S.st==="running"?`<span class="spin"></span>要約しています…(${sec}秒)<br><span style="font-weight:400">ショートカットが終わると、このアプリに戻ります。戻ったら ${KEY}(コマンドキーを押しながらV)を押すと、要約が入ります。</span>`:
+      S.st==="back"?`アプリに戻りました。${KEY} を押すと、要約が入ります。(実行から${sec}秒)`:
+      S.st==="notyet"?`⚠ まだ要約が終わっていません(クリップボードは依頼文のままです)。ショートカットの画面で終わったのを確かめてから、もう一度 ${KEY} を押してください。`:
+      S.st==="empty"?`⚠ クリップボードが空でした。もう一度「要約する」を押してください。`:
       `✓ 要約が完了しました(${esc(S.at)})。内容を確認して、「会話の記録を保存」を押してください。`;
+    el.className="sumstat show"+(S.st==="done"?" done":"");
   });
-  document.querySelectorAll("[data-pastesum]").forEach(b=>b.classList.toggle("hl",window._sum.key===b.dataset.pastesum&&["running","back","ready"].includes(window._sum.st)));
+  document.querySelectorAll("[data-pastesum]").forEach(b=>b.classList.toggle("hl",window._sum.key===b.dataset.pastesum&&["running","back","notyet"].includes(window._sum.st)));
 }
 window._blurred=false;
 window.addEventListener("blur",()=>{if(window._sum.st==="running")window._blurred=true});
@@ -247,17 +250,28 @@ setInterval(()=>{
 document.addEventListener("pointerdown",()=>{if(window._sum.st==="running"&&window._blurred)sumBackFromShortcut()},true);
 async function sumBackFromShortcut(){
   const S=window._sum;if(S.st!=="running")return;
-  window._blurred=false;S.st="back";updateSumBanner();
-  try{
-    const t=(await navigator.clipboard.readText()).trim();
-    if(t&&t!==(window._sumSent||"").trim()&&!t.startsWith("次の整体の施術中の会話を")){
-      const ta=document.querySelector(`#detail textarea[data-cv="${S.key}"][data-f="summary"]`);
-      if(ta&&!ta.value.trim()){ta.value=t;ta.dispatchEvent(new Event("input",{bubbles:true}));S.st="done";S.at=new Date().toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"})}
-      else S.st="ready";
-      updateSumBanner();
-    }
-  }catch{}
+  window._blurred=false;S.st="back";updateSumBanner();focusSum(S.key);
 }
+function focusSum(key){const ta=document.querySelector(`#detail textarea[data-cv="${key}"][data-f="summary"]`);if(ta){ta.focus();ta.scrollIntoView({block:"center",behavior:"smooth"})}}
+const isPromptText=t=>t===(window._sumSent||"").trim()||t.startsWith("次の整体の施術中の会話を");
+/* 要約を要約欄に入れる(⌘V・ボタン共通)。結果を必ず帯に出す */
+function applySummary(key,t){
+  const S=window._sum;t=(t||"").trim();
+  if(!t){S.key=key;S.st="empty";updateSumBanner();return false}
+  if(isPromptText(t)){S.key=key;S.st="notyet";updateSumBanner();return false}
+  const ta=document.querySelector(`#detail textarea[data-cv="${key}"][data-f="summary"]`);if(!ta)return false;
+  ta.value=t;ta.dispatchEvent(new Event("input",{bubbles:true}));
+  window._sum={key,st:"done",t0:S.t0||Date.now(),at:new Date().toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"})};updateSumBanner();
+  return true;
+}
+/* ⌘V(貼り付け)を受け取る。要約の待ち中は、どこで押しても要約欄に入れる */
+document.addEventListener("paste",e=>{
+  const S=window._sum;if(!S.key||!["running","back","notyet","empty"].includes(S.st))return;
+  const el=e.target,isSum=el&&el.dataset&&el.dataset.cv===S.key&&el.dataset.f==="summary";
+  const isOtherField=el&&(el.tagName==="TEXTAREA"||el.tagName==="INPUT")&&!isSum;
+  if(isOtherField)return;
+  e.preventDefault();applySummary(S.key,e.clipboardData.getData("text"));
+},true);
 window.addEventListener("focus",sumBackFromShortcut);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)sumBackFromShortcut()});
 function convHtml(r){
@@ -352,17 +366,16 @@ async function renderDetail(){
   box.querySelectorAll("[data-runsum]").forEach(b=>b.onclick=async()=>{
     const t=trOf(b.dataset.runsum);if(!t)return alert("先に、文字起こしを入力してください");
     try{await navigator.clipboard.writeText(sumPrompt(t))}catch{return alert("クリップボードに入れられませんでした。「依頼文だけコピー」を使ってください。")}
-    window._sumKey=b.dataset.runsum;window._sumSent=sumPrompt(t);window._sum={key:b.dataset.runsum,st:"running",t0:Date.now(),at:""};window._blurred=false;updateSumBanner();
+    window._sumKey=b.dataset.runsum;window._sumSent=sumPrompt(t);window._sum={key:b.dataset.runsum,st:"running",t0:Date.now(),at:""};window._blurred=false;updateSumBanner();focusSum(b.dataset.runsum);
+    window._launching=true;setTimeout(()=>window._launching=false,3000);
     location.href="shortcuts://run-shortcut?name="+encodeURIComponent("セキネ要約");
   });
   box.querySelectorAll("[data-pastesum]").forEach(b=>b.onclick=async()=>{
-    let t="";try{t=(await navigator.clipboard.readText()).trim()}catch{return alert("クリップボードを読めませんでした。要約欄に、手で貼り付けてください(Command+V)。")}
-    if(!t)return alert("クリップボードが空です。");
-    if(t===(window._sumSent||"").trim()||t.startsWith("次の整体の施術中の会話を"))return alert("まだ要約ができていないようです(依頼文のままです)。ショートカットが終わってから、もう一度押してください。");
-    const ta=sumTa(b.dataset.pastesum);
-    if(ta.value.trim()&&ta.value.trim()!==t&&!confirm("要約欄に、すでに入力があります。クリップボードの内容で置き換えますか?"))return;
-    ta.value=t;ta.dispatchEvent(new Event("input",{bubbles:true}));
-    window._sum={key:b.dataset.pastesum,st:"done",t0:Date.now(),at:new Date().toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"})};updateSumBanner();
+    const k=b.dataset.pastesum;let t;
+    try{t=await navigator.clipboard.readText()}catch{window._sum={...window._sum,key:k,st:"back",t0:window._sum.t0||Date.now()};updateSumBanner();focusSum(k);return}
+    const ta=sumTa(k);
+    if(ta.value.trim()&&!isPromptText(t.trim())&&ta.value.trim()!==t.trim()&&!confirm("要約欄に、すでに入力があります。置き換えますか?"))return;
+    applySummary(k,t);
   });
   box.querySelectorAll("[data-save]").forEach(b=>b.onclick=async()=>{await saveTranscripts(b.dataset.save);await renderList();renderDetail()});
 }
@@ -412,7 +425,7 @@ async function confirmLeave(same){
   if(v==="go"){for(const k of ks)await clearDrafts(k.startsWith("c:")?k+"|":k+"|");return true}
   return false;
 }
-window.addEventListener("beforeunload",e=>{if(dirtyKeys().length){e.preventDefault();e.returnValue=""}});
+window.addEventListener("beforeunload",e=>{if(window._launching)return;if(dirtyKeys().length){e.preventDefault();e.returnValue=""}});
 function vdate(v){const x=v.items[0];return (x.data?.measuredAt||x.createdAt||"").slice(0,10)}
 async function visitHtml(v){
   let h=`<div class="card"><h3>${esc(vdate(v))} の来院</h3>`;
