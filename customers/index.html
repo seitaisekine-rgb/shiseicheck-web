@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月4日 21:25';
+const APP_VER='2026年12月4日 21:55';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -316,12 +316,12 @@ function tidyLine(t){
   return t.replace(/\n{3,}/g,"\n\n").trim();
 }
 /* 貼ったあと: 自動で保存し、本日のお話の画像も作る(ボタンを押す手間を省く) */
-async function autoFinish(key){
+async function autoFinish(key,noImg){
   try{await saveConv(key)}catch(e){return}
   document.querySelectorAll(`#detail [data-cv="${key}"]`).forEach(x=>x.dataset.orig=x.type==="checkbox"?String(x.checked):x.value);
   const lt=document.querySelector(`#detail textarea[data-cv="${key}"][data-f="lineText"]`);
-  if(lt&&lt.value.trim()){document.querySelector(`#detail [data-mkline="${key}"]`)?.click();window._sum.img=true}
-  window._sum.saved=true;updateSumBanner();
+  if(!noImg&&lt&&lt.value.trim()){document.querySelector(`#detail [data-mkline="${key}"]`)?.click();window._sum.img=true}
+  if(!noImg)window._sum.saved=true;updateSumBanner();
 }
 function applySummary(key,t){
   const S=window._sum;t=(t||"").trim();
@@ -335,7 +335,10 @@ function applySummary(key,t){
   const ta=document.querySelector(`#detail textarea[data-cv="${key}"][data-f="${f}"]`);if(!ta)return false;
   ta.value=t;ta.dispatchEvent(new Event("input",{bubbles:true}));
   window._sum={key,f,st:"done",t0:S.t0||Date.now(),at:new Date().toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"})};updateSumBanner();
-  autoFinish(key);
+  // 要約が入ったら、続けて本日のお話を自動で作る(要約だけをもとに、別の依頼として)
+  const nb=f==="summary"&&!line?document.querySelector(`#detail [data-runsum="${key}"][data-pf="lineText"]`):null;
+  autoFinish(key,!!nb);
+  if(nb){window._chain=true;nb.dataset.later="1";nb.click();delete nb.dataset.later}
   return true;
 }
 /* ⌘V(貼り付け)を受け取る。要約の待ち中は、どこで押しても要約欄に入れる */
@@ -442,9 +445,9 @@ async function renderDetail(){
     if(r.staff?.counseling)delete r.staff.counseling.trans;
     await put("records",r);await renderList();renderDetail();
   });
-  const LINE_RULES="【本日のお話の書き方】\n・整体セキネのスタッフが、今日のお客様に個人的に送る手紙のつもりで書く。「この人はちゃんと話を聞いて、よく見てくれている」と感じてもらうのが目的\n・会話に出てきた、そのお客様だけの具体的な話を2つ入れる(いちばん印象に残った話を選ぶ)(例: 痛む場所やきっかけ、お仕事や家事の場面、趣味・運動、最近の出来事、ご本人の言葉、施術後の変化、お伝えしたセルフケアの名前とやり方)。ご本人の言葉や場面を少し引用すると親近感が出る\n・それぞれに、スタッフとしての共感や気づき、ひとことの励ましを添える\n・誰にでも当てはまる一般論や、ぼんやりした締めの言葉は書かない\n・【語尾】お客様の体の具合や気持ちは、スタッフには本当のところが分からないので、言い切らない。お客様が話したことは「〜とおっしゃっていましたね」「〜とのことでしたね」、今の様子は「〜はいかがですか?」「少し楽になっていたらうれしいです」、これからのことは「〜かもしれませんね」「ご無理なさらないでくださいね」のように、相手を気づかう語尾にする\n・お客様のことを、お客様本人が書いた日記のように「〜していました」「〜しています」と断定して書かない\n・お礼は最初の1回だけにする\n・やさしく親しみのある丁寧語(です・ます)。かたい言い方や上から目線は避ける\n・「本日はご来院ありがとうございました。」から始め、最後は次回を楽しみにしているひとことで終える\n・全体で4〜6文くらいに短くまとめる。1文も短めにし、1文ごとに改行する\n・見出し、記号(・#*)、絵文字は使わない\n・病名を決めつけたり、効果を約束したりしない。料金、院内の事情、スタッフ向けのメモ、ご家族などの立ち入った話は入れない\n・会話にないことは作らない\n・【言葉の正しさ】文字起こしには聞き間違い・変換ミスが多い。文字起こしの言葉をそのまま写さず、会話全体の流れから本当の意味を考えて、正しい言葉で書く。どうしても意味が分からない言葉は使わずに省く\n・書き終えたら1文ずつ読み返し、意味の通らない文、不自然な言葉がある文は書き直すか消す";
+  const LINE_RULES="【書き方】\n・お客様のお体のこと、施術のこと、お客様の暮らしの話だけを書く。アプリ・機械・院の作業や準備の話は書かない\n・要約の中から、お客様の具体的な話を2つ選んで、それに触れる\n・お客様の体調や気持ちは言い切らない。「〜とおっしゃっていましたね」「〜はいかがですか?」のように気づかう\n・最初は「本日はご来院ありがとうございました。」、最後は次回を楽しみにしているひとこと\n・全部で4〜6文。1文ごとに改行する\n・意味の分からない言葉は使わない\n・病名の決めつけ、効果の約束、料金、記号、絵文字は書かない";
   const linePrompt=(t,isSum)=>"整体セキネのスタッフとして、今日来院されたお客様にLINEで送る「本日のお話」の文面を書いてください。下は"+(isSum?"施術中の会話の要約":"施術中の会話を音声から自動で文字にしたもの(聞き間違い・変換ミスがあるので、文脈から正しい言葉に直して読んでください)")+"です。"+""+"\n\n"+LINE_RULES+"\n\n--- ここから ---\n"+t+"\n--- ここまで ---\n\n上をもとに、お客様に送る文面だけを書いてください。";
-  const sumPrompt=t=>"以下は、整体院での施術中の会話を、音声から自動で文字にしたものです。会話全体の要点を掻い摘んで、要約してください。\n\n【誤変換を直す】自動の文字起こしなので、聞き間違い・変換ミスがたくさんあります(同じ音の別の言葉、カタカナ語や地名・人名の間違いなど)。前後の文脈から本当に言いたかった言葉を考えて、正しい言葉に直して要約してください。\n\n【書き方】\n・話題ごとに分け、1行に1つの要点を「・」で始めて書く\n・1行は短く、1文だけにする\n・話題が変わるところは1行空ける\n・見出し記号(#や*)や太字は使わない\n・長さは会話の長さに合わせ、大事な話が抜けない程度に(元の文章のおよそ5分の1が目安)\n・文字起こしをそのまま書き写したり、順に言い換えたりしない\n・会話にないことは書かない\n\n【もう1つ】同じ会話から、お客様にLINEで送る「本日のお話」も書いてください。この文面は、上で誤変換を直して書いた【要約】の内容をもとに書き、文字起こしの言葉をそのまま使わないでください。\n"+LINE_RULES+"\n\n【出力の形】必ず次の形で書いてください。\n【要約】\n(要約)\n【本日のお話】\n(お客様に送る文面)\n\n--- 文字起こし ここから ---\n"+t+"\n--- 文字起こし ここまで ---\n\n上の会話について、【要約】と【本日のお話】の2つだけを書いてください。";
+  const sumPrompt=t=>"以下は、整体院での施術中の会話を、音声から自動で文字にしたものです。会話全体の要点を掻い摘んで、要約してください。\n\n【誤変換を直す】自動の文字起こしなので、聞き間違い・変換ミスがたくさんあります(同じ音の別の言葉、カタカナ語や地名・人名の間違いなど)。前後の文脈から本当に言いたかった言葉を考えて、正しい言葉に直して要約してください。\n\n【書き方】\n・話題ごとに分け、1行に1つの要点を「・」で始めて書く\n・1行は短く、1文だけにする\n・話題が変わるところは1行空ける\n・見出し記号(#や*)や太字は使わない\n・長さは会話の長さに合わせ、大事な話が抜けない程度に(元の文章のおよそ5分の1が目安)\n・文字起こしをそのまま書き写したり、順に言い換えたりしない\n・会話にないことは書かない\n\n--- 文字起こし ここから ---\n"+t+"\n--- 文字起こし ここまで ---\n\n上の会話の要約だけを、上の書き方で書いてください。";
   const trOf=k=>box.querySelector(`textarea[data-cv="${k}"][data-f="transcript"]`).value.trim();
   const sumTa=k=>box.querySelector(`textarea[data-cv="${k}"][data-f="summary"]`);
   box.querySelectorAll("[data-copyprompt]").forEach(b=>b.onclick=async()=>{
@@ -469,18 +472,19 @@ async function renderDetail(){
     setTimeout(()=>URL.revokeObjectURL(url),60000);
   });
   box.querySelectorAll("[data-runsum]").forEach(b=>b.onclick=async()=>{
-    const k=b.dataset.runsum,f=b.dataset.pf||"summary";let P;
+    const k=b.dataset.runsum,f=b.dataset.pf||"summary",later=!!b.dataset.later;let P;
     if(f==="lineText"){
       const sm=(sumTa(k)?.value||"").trim(),tr=(box.querySelector(`textarea[data-cv="${k}"][data-f="transcript"]`)?.value||"").trim();
       if(!sm&&!tr)return alert("先に、会話の記録(文字起こしか要約)を入れてください");
       const ta=box.querySelector(`textarea[data-cv="${k}"][data-f="lineText"]`);
-      if(ta&&ta.value.trim()&&ta.value.trim()!==sm&&!confirm("本日のお話に、すでに文面があります。作り直して置き換えますか?"))return;
-      P=linePrompt(sm||tr,!!sm);
+      if(!window._chain&&ta&&ta.value.trim()&&ta.value.trim()!==sm&&!confirm("本日のお話に、すでに文面があります。作り直して置き換えますか?"))return;
+      P=linePrompt(sm||tr,!!sm);if(window._chain)window._chain=false;
     }else{const t=trOf(k);if(!t)return alert("先に、文字起こしを入力してください");P=sumPrompt(t)}
     try{await navigator.clipboard.writeText(P)}catch{return alert("クリップボードに入れられませんでした。")}
     window._sumKey=k;window._sumSent=P;window._sum={key:k,f,st:"running",t0:Date.now(),at:""};window._blurred=false;updateSumBanner();focusSum(b.dataset.runsum);
-    window._launching=true;setTimeout(()=>window._launching=false,3000);
-    location.href="shortcuts://run-shortcut?name="+encodeURIComponent("セキネ要約");
+    window._launching=true;setTimeout(()=>window._launching=false,4000);
+    const go=()=>{location.href="shortcuts://run-shortcut?name="+encodeURIComponent("セキネ要約")};
+    if(later)setTimeout(go,1800);else go();
   });
   box.querySelectorAll("[data-pastesum]").forEach(b=>b.onclick=async()=>{
     const k=b.dataset.pastesum;let t;
