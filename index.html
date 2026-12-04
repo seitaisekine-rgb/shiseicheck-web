@@ -1480,6 +1480,7 @@ async function openLiveCamera(){
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) throw new Error('no getUserMedia');
     // 問診票の枠の中で開いているときは、問診票の画面からカメラを開く（録音のマイクが切れないように）
     let pcam=null; try{ if(window.parent!==window&&typeof window.parent.sekineCam==='function') pcam=window.parent.sekineCam; }catch(e){}
+    try{ if(window.parent!==window&&window.parent.sekineLog) window.parent.sekineLog('姿勢側：カメラ'+(pcam?'を問診票に頼む':'を自分で開く')); }catch(e){}
     const cc={video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false};
     stream=await (pcam?pcam(cc):navigator.mediaDevices.getUserMedia(cc));
   }catch(e){
