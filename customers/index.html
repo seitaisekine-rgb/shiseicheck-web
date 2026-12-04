@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月4日 17:20';
+const APP_VER='2026年12月4日 17:40';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -363,6 +363,17 @@ async function renderDetail(){
     const t=trOf(b.dataset.copyprompt);if(!t)return alert("先に、文字起こしを入力してください");
     try{await navigator.clipboard.writeText(sumPrompt(t));alert("コピーしました。要約に使う場所に貼り付けてください。")}catch{alert("コピーできませんでした。文字起こしを選んで、手でコピーしてください。")}
   });
+  box.querySelectorAll("[data-mkline]").forEach(b=>b.onclick=async()=>{
+    const ta=box.querySelector(`textarea[data-cv="${b.dataset.mkline}"][data-f="lineText"]`);const t=ta.value.trim();
+    if(!t)return alert("先に、本日のお話の文面を入れてください");
+    const durl=makeLineImage(b.dataset.name,b.dataset.date,t);const url=URL.createObjectURL(await (await fetch(durl)).blob());const fn=`本日のお話_${b.dataset.name||"お客様"}_${b.dataset.date}.png`;
+    box.querySelector(`[data-lineout="${b.dataset.mkline}"]`).innerHTML=`<a href="${url}" download="${esc(fn)}"><img src="${url}" data-lineimg="1" data-fn="${esc(fn)}" style="height:220px;border:1px solid var(--line);border-radius:6px"></a><div class="muted small">画像を押すと保存できます。</div>`;
+  });
+  box.querySelectorAll("[data-saveall]").forEach(b=>b.onclick=async()=>{
+    const card=b.closest(".card");const links=[...card.querySelectorAll("a[download]")];
+    if(!links.length)return alert("保存できる画像がありません。先に「本日のお話の画像を作る」を押してください。");
+    for(const a of links){a.click();await new Promise(r=>setTimeout(r,400))}
+  });
   box.querySelectorAll("[data-runsum]").forEach(b=>b.onclick=async()=>{
     const t=trOf(b.dataset.runsum);if(!t)return alert("先に、文字起こしを入力してください");
     try{await navigator.clipboard.writeText(sumPrompt(t))}catch{return alert("クリップボードに入れられませんでした。「依頼文だけコピー」を使ってください。")}
@@ -427,6 +438,45 @@ async function confirmLeave(same){
 }
 window.addEventListener("beforeunload",e=>{if(window._launching)return;if(dirtyKeys().length){e.preventDefault();e.returnValue=""}});
 function vdate(v){const x=v.items[0];return (x.data?.measuredAt||x.createdAt||"").slice(0,10)}
+/* LINEで送る資料(姿勢アプリのLINE用画像 + 本日のお話の画像)。送るのは人がLINEアプリで行う */
+async function lineHtml(v){
+  const intake=v.items.find(i=>i.kind==="intake"),posts=v.items.filter(i=>i.kind==="posture");
+  const imgs=[];
+  for(const p of posts)for(const n of (p.data?.reportImages||[])){const ph=await get("photos",n);imgs.push({name:n,data:ph?.data})}
+  const cv=intake?.conv||{};
+  if(!imgs.length&&!intake)return "";
+  let h=`<div class="card" style="border-top-color:#06c755"><b>LINEで送る資料</b>
+    <p class="muted small" style="margin:4px 0">画像を保存して、LINEアプリから、スタッフがお客様へ送ります。アプリが自動で送ることはありません。</p>`;
+  h+=`<div class="muted" style="margin-top:6px">姿勢の分析(姿勢アプリのLINE用画像)</div>`;
+  h+=imgs.length?`<div style="display:flex;gap:8px;flex-wrap:wrap">${imgs.map(i=>i.data?`<a href="${i.data}" download="${esc(i.name)}" title="保存"><img src="${i.data}" style="height:160px;border:1px solid var(--line);border-radius:6px"></a>`:`<span class="muted small">${esc(i.name)}(まだ届いていません)</span>`).join("")}</div>`
+    :`<p class="muted small">まだありません。姿勢アプリの「顧客管理へ渡す(LINE画像つき)」で届きます。</p>`;
+  if(intake){
+    const txt=cv.lineText!==undefined?cv.lineText:(cv.summary||"");
+    h+=`<div class="muted" style="margin-top:10px">本日のお話(会話の要約から。お客様向けに直してください)</div>
+      <textarea rows="6" data-cv="${esc(intake.key)}" data-f="lineText" placeholder="会話の要約を保存すると、ここに入ります">${esc(txt)}</textarea>
+      <p><button class="ghost" data-savecv="${esc(intake.key)}">文面を保存</button> <button data-mkline="${esc(intake.key)}" data-name="${esc(intake.patient?.name||"")}" data-date="${esc(vdate(v))}">本日のお話の画像を作る</button></p>
+      <div data-lineout="${esc(intake.key)}"></div>`;
+  }
+  h+=`<p><button data-saveall="${esc(v.id)}">画像をまとめて保存</button> <span class="muted small">「ダウンロード」フォルダに入ります。LINEのトークに、まとめてドラッグして送れます。</span></p></div>`;
+  return h;
+}
+function makeLineImage(name,date,text){
+  const W=1080,P=72,LH=56,F='"Hiragino Sans","Hiragino Kaku Gothic ProN",sans-serif';
+  const c=document.createElement("canvas"),x=c.getContext("2d");
+  x.font=`38px ${F}`;
+  const lines=[];for(const para of String(text).split(/\n/)){let cur="";for(const ch of para){if(x.measureText(cur+ch).width>W-P*2-20&&!"。、」）)！？!?ーぁぃぅぇぉっゃゅょ".includes(ch)){lines.push(cur);cur=ch}else cur+=ch}lines.push(cur)}
+  const H=Math.max(900,330+lines.length*LH+160);c.width=W;c.height=H;
+  x.fillStyle="#ffffff";x.fillRect(0,0,W,H);
+  const g=x.createLinearGradient(0,0,W,0);g.addColorStop(0,"#4fa9bf");g.addColorStop(1,"#7ec0d0");
+  x.fillStyle=g;x.fillRect(0,0,W,200);x.fillStyle="#efd559";x.fillRect(0,200,W,14);
+  x.fillStyle="#fff";x.font=`bold 60px ${F}`;x.fillText("本日のお話のまとめ",P,118);
+  x.font=`32px ${F}`;x.fillText(`${name?name+" 様　":""}${(date||"").replace(/^(\d+)-0?(\d+)-0?(\d+)$/,"$1年$2月$3日")}`,P,172);
+  x.fillStyle="#2a2a2a";x.font=`38px ${F}`;
+  lines.forEach((l,i)=>x.fillText(l,P,300+i*LH));
+  x.fillStyle="#efd559";x.fillRect(P,H-120,W-P*2,4);
+  x.fillStyle="#1d6b80";x.font=`bold 34px ${F}`;x.fillText("整体セキネ",P,H-60);
+  return c.toDataURL("image/png");
+}
 async function visitHtml(v){
   let h=`<div class="card"><h3>${esc(vdate(v))} の来院</h3>`;
   for(const r of v.items.sort((a,b)=>a.kind.localeCompare(b.kind))){
@@ -470,6 +520,7 @@ async function visitHtml(v){
       h+=`</div>`;
     }
   }
+  h+=await lineHtml(v);
   return h+"</div>";
 }
 async function compareHtml(list){
