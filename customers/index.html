@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月5日 8:20';
+const APP_VER='2026年12月5日 8:25';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -327,6 +327,22 @@ async function autoFinish(key,noImg){
   const lt=document.querySelector(`#detail textarea[data-cv="${key}"][data-f="lineText"]`);
   if(!noImg)window._sum.saved=true;updateSumBanner();
 }
+/* 手書き画像の上に、AIへの指示を活字で書き込んだ1枚の画像を作る(いつもの「セキネ要約」でそのまま読める) */
+async function hwAskImage(src,label){
+  const im=new Image();await new Promise((ok,ng)=>{im.onload=ok;im.onerror=ng;im.src=src});
+  const W=Math.max(900,im.width),F='"Hiragino Sans","Hiragino Kaku Gothic ProN",sans-serif';
+  const lines=["【AIへのお願い】この画像の下の枠に、整体院の問診票の手書き欄「"+label+"」の文字があります。",
+    "手書きの文字を正確に読み取り、日本語の文字にしてください。病名・お薬・地名などは実在する正しい表記で。",
+    "読めない部分は無理に作らず「?」にしてください。説明や前置きは書かず、読み取った文字だけを答えてください。",
+    "(この上の文は指示なので、答えに含めないでください)"];
+  const c=document.createElement("canvas"),x=c.getContext("2d");x.font=`22px ${F}`;
+  const wr=[];for(const l of lines){let cur="";for(const ch of l){if(x.measureText(cur+ch).width>W-40){wr.push(cur);cur=""}cur+=ch}wr.push(cur)}
+  const top=40+wr.length*34+20;c.width=W;c.height=top+im.height+30;
+  x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);
+  x.fillStyle="#333";x.font=`22px ${F}`;wr.forEach((l,i)=>x.fillText(l,20,40+i*34));
+  x.strokeStyle="#7ec0d0";x.lineWidth=3;x.strokeRect(10,top-10,im.width+20,im.height+20);x.drawImage(im,20,top);
+  return await new Promise(r=>c.toBlob(r,"image/png"));
+}
 function applySummary(key,t){
   const S=window._sum;t=(t||"").trim();
   if(!t){S.key=key;S.st="empty";updateSumBanner();return false}
@@ -463,11 +479,11 @@ async function renderDetail(){
     const k=b.dataset.aiimg,f="hw:"+b.dataset.k,ta=box.querySelector(tgtSel(k,f));
     if(ta&&ta.value.trim()&&ta.dataset.orig!==undefined&&ta.value!==ta.dataset.orig&&!confirm("この欄は入力途中です。AIが読み取った文に置き換えますか?"))return;
     // 手書きの画像をクリップボードへ(ジェスチャー内で書くため、画像はPromiseで渡す)
-    try{await navigator.clipboard.write([new ClipboardItem({"image/png":fetch(b.dataset.img).then(r=>r.blob()).then(x=>x.type==="image/png"?x:new Blob([x],{type:"image/png"}))})])}
+    try{await navigator.clipboard.write([new ClipboardItem({"image/png":hwAskImage(b.dataset.img,b.dataset.label||"")})])}
     catch(e){return alert("画像をクリップボードに入れられませんでした。")}
     window._sumSent="";window._sum={key:k,f,st:"running",t0:Date.now(),at:""};window._blurred=false;updateSumBanner();ta?.focus();
     window._launching=true;setTimeout(()=>window._launching=false,4000);
-    location.href="shortcuts://run-shortcut?name="+encodeURIComponent("セキネ手書き");
+    location.href="shortcuts://run-shortcut?name="+encodeURIComponent("セキネ要約");
   });
   box.querySelectorAll("[data-aifix]").forEach(b=>b.onclick=async()=>{
     const k=b.dataset.aifix,f="hw:"+b.dataset.k,ta=box.querySelector(tgtSel(k,f));const t=(ta?.value||"").trim();
@@ -626,7 +642,7 @@ async function visitHtml(v){
         const tr=r.transcript||{};const shown=new Set();
         h+=hwItems(r).map(i=>{const t=tr[i.tk];let rd="";return `<div class="two" style="margin-bottom:12px"><div><div class="muted">${esc(i.label)}(手書き)</div><img class="ink" src="${esc(i.img)}" alt="手書き"></div>
           <div><div class="muted">正字(文字に直した内容) ${t?'<span class="badge ok">済</span>':'<span class="badge">正字待ち</span>'}</div>
-          <textarea rows="5" data-t="${esc(r.key)}" data-k="${esc(i.tk)}" placeholder="画像を見ながら入力してください">${esc(t||(rd=readFor(r,i.tk)))}</textarea>${!t&&rd?'<div class="muted small">手書きの読み取り結果を入れてあります。画像と見比べて直してから保存してください。</div>':""}${lookupHtml(r,i.tk,shown)}<p style="margin:4px 0"><button data-aiimg="${esc(r.key)}" data-k="${esc(i.tk)}" data-img="${esc(i.img)}">画像をAIで読む</button> <button class="ghost" data-aifix="${esc(r.key)}" data-k="${esc(i.tk)}" data-label="${esc(i.label)}">読み取り結果をAIで整える</button></p><div class="sumstat" data-sumstat="${esc(r.key)}" data-sumf="hw:${esc(i.tk)}"></div>${canSearch(i.tk)?`<button class="ghost" data-search="${esc(i.tk)}" data-rec="${esc(r.key)}" style="margin-top:6px">この言葉を調べる</button>`:""}</div></div>`}).join("")
+          <textarea rows="5" data-t="${esc(r.key)}" data-k="${esc(i.tk)}" placeholder="画像を見ながら入力してください">${esc(t||(rd=readFor(r,i.tk)))}</textarea>${!t&&rd?'<div class="muted small">手書きの読み取り結果を入れてあります。画像と見比べて直してから保存してください。</div>':""}${lookupHtml(r,i.tk,shown)}<p style="margin:4px 0"><button data-aiimg="${esc(r.key)}" data-k="${esc(i.tk)}" data-img="${esc(i.img)}" data-label="${esc(i.label)}">画像をAIで読む</button> <button class="ghost" data-aifix="${esc(r.key)}" data-k="${esc(i.tk)}" data-label="${esc(i.label)}">読み取り結果をAIで整える</button></p><div class="sumstat" data-sumstat="${esc(r.key)}" data-sumf="hw:${esc(i.tk)}"></div>${canSearch(i.tk)?`<button class="ghost" data-search="${esc(i.tk)}" data-rec="${esc(r.key)}" style="margin-top:6px">この言葉を調べる</button>`:""}</div></div>`}).join("")
           +`<p><button data-save="${esc(r.key)}">正字を保存</button></p>`;
         const rest=Object.keys(r.staff?.lookup||{}).filter(k=>!shown.has(k));
         if(rest.length)h+=`<details open><summary>口頭問診で調べた内容</summary>${rest.map(k=>lookupBlock(k,r.staff.lookup[k])).join("")}</details>`;
