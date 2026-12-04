@@ -704,7 +704,7 @@ function recSaveHTML(chk){
   if(app){
     if(recState==='on') h+='<div class="alert pre">録音が続いています（<span class="nw">お客様が退店されたら止めます）。</span></div>';
     h+='<div class="trbtns"><button type="button" class="btn primary" data-act="recappgo">① 録音を終えて、文字起こしする</button>'+(REC.needTap?'<button type="button" class="btn primary" data-act="recappshare" data-n="-1">① もう一度：文字起こしに送る</button>':'')+'<button type="button" class="btn primary" data-act="transpaste">② 文字起こしを貼り付ける</button></div>'+
-       ((REC.ready&&REC.ready.length>1)?'<details class="recalt"><summary>録音が'+REC.ready.length+'個に分かれています（1個ずつ送る場合）</summary><div class="trbtns">'+REC.ready.map((f,n)=>'<button type="button" class="btn'+(n<(REC.si||0)?' done':'')+'" data-act="recappshare" data-n="'+n+'">'+(n+1)+'個目を送る'+(n<(REC.si||0)?'（済）':'')+'</button>').join('')+'</div><p class="small"><span class="nw">まとめて送って一部しか文字にならないときは、</span><span class="nw">1個ずつ送って②を押します</span><span class="nw">（②の文字は後ろに足されます）。</span></p></details>':'')+'<p class="small"><span class="nw">①で出てくる一覧から</span><span class="nw">「セキネ文字起こし」を選びます。</span><span class="nw">文字起こしが終わるまで少し待ち、</span><span class="nw">この画面で②を押します</span><span class="nw">（②を押さずに「MacBookへまとめて送る」を押しても、</span><span class="nw">文字起こしは自動で入ります）。</span><br><span class="nw">（iPadの「ショートカット」に</span><span class="nw">「セキネ文字起こし」がある場合）</span></p>';
+       ((REC.ready&&REC.ready.length>1)?'<details class="recalt"><summary>録音が'+REC.ready.length+'個に分かれています（1個ずつ送る場合）</summary><div class="trbtns">'+REC.ready.map((f,n)=>'<button type="button" class="btn'+(n<(REC.si||0)?' done':'')+'" data-act="recappshare" data-n="'+n+'">'+(n+1)+'個目を送る（'+Math.max(1,Math.round(f.size/1024))+'KB）'+(n<(REC.si||0)?'（済）':'')+'</button>').join('')+'</div><p class="small"><span class="nw">まとめて送って一部しか文字にならないときは、</span><span class="nw">1個ずつ送って②を押します</span><span class="nw">（②の文字は後ろに足されます）。</span></p></details>':'')+'<p class="small"><span class="nw">①で出てくる一覧から</span><span class="nw">「セキネ文字起こし」を選びます。</span><span class="nw">文字起こしが終わるまで少し待ち、</span><span class="nw">この画面で②を押します</span><span class="nw">（②を押さずに「MacBookへまとめて送る」を押しても、</span><span class="nw">文字起こしは自動で入ります）。</span><br><span class="nw">（iPadの「ショートカット」に</span><span class="nw">「セキネ文字起こし」がある場合）</span></p>';
     if(recState==='ended'&&!(REC.ready&&REC.ready.length)) h+='<p class="small"><button type="button" class="btn sm" data-act="recappreload">録音を読み込み直す</button></p>';
     h+='<div class="chips">'+chk('recfile',!!consent.sent,'文字起こしを、下の欄に貼った')+'</div>';
   } else {
@@ -828,7 +828,7 @@ function startHTML(){
   '<div class="posejump"><a class="btn sm" href="../">スタッフ用：姿勢チェックへ</a><span class="small"><span class="nw">2回目以降の来院など、</span><span class="nw">問診票を使わずに測るとき</span></span></div>'+
   '<div class="updbox"><button type="button" class="btn sm" data-act="reloadapp">最新版に更新する</button><div class="small">更新があったときは、このボタンを押すと最新の状態になります。<br><span style="white-space:nowrap">（この版の更新日時：'+APP_VER+'）</span></div></div></main>';
 }
-const APP_VER='2026年12月4日 09:20';
+const APP_VER='2026年12月4日 09:29';
 function draftHTML(){
   const d=new Date(draft.savedAt), hm=d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
   return '<div class="alert pre draftb"><b>前回の続きがあります（'+hm+'に保存）。</b><br>画面が読み込み直されたときの、自動保存です。</div><button type="button" class="btn primary wide" data-act="resume">続きから始める</button><button type="button" class="btn wide" data-act="newstart">新しく始める（前回の内容は消えます）</button>';
