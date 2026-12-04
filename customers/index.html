@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月4日 20:55';
+const APP_VER='2026年12月4日 21:00';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -121,6 +121,23 @@ async function nextCustomerId(){
 
 /* ---------- 取り込み ---------- */
 // zip(1人分まとめ)を中身のファイルに展開する。外部の部品は使わず、ブラウザ内だけで処理
+/* 無圧縮のzipを作る(画像をお名前つきフォルダで渡すため) */
+const CRCT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRCT[(c^u[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+function makeZip(files){
+  const enc=new TextEncoder(),parts=[],cen=[];let off=0;
+  const d=new Date(),dt=((d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1))&0xFFFF,dd=(((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate())&0xFFFF;
+  for(const f of files){
+    const data=f.data,nm=enc.encode(f.name),crc=crc32(data);
+    const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(10,dt,true);h.setUint16(12,dd,true);h.setUint32(14,crc,true);h.setUint32(18,data.length,true);h.setUint32(22,data.length,true);h.setUint16(26,nm.length,true);
+    parts.push(h.buffer,nm,data);
+    const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(12,dt,true);c.setUint16(14,dd,true);c.setUint32(16,crc,true);c.setUint32(20,data.length,true);c.setUint32(24,data.length,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+    cen.push(c.buffer,nm);off+=30+nm.length+data.length;
+  }
+  let cl=0;cen.forEach(x=>cl+=x.byteLength);
+  const e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cl,true);e.setUint32(16,off,true);
+  return new Blob(parts.concat(cen,[e.buffer]),{type:"application/zip"});
+}
 async function unzipFile(f){
   const b=new Uint8Array(await f.arrayBuffer()),dv=new DataView(b.buffer),out=[];
   let e=b.length-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;
@@ -435,7 +452,13 @@ async function renderDetail(){
   box.querySelectorAll("[data-saveall]").forEach(b=>b.onclick=async()=>{
     const card=b.closest(".card");const links=[...card.querySelectorAll("a[download]")];
     if(!links.length)return alert("保存できる画像がありません。先に「本日のお話の画像を作る」を押してください。");
-    for(const a of links){a.click();await new Promise(r=>setTimeout(r,400))}
+    // お名前つきの1つのまとめ(zip)にする。Safariが自動でフォルダに開きます
+    const files=[];const seen=new Set();
+    for(const a of links){let n=a.getAttribute("download")||"image.jpg";if(seen.has(n))continue;seen.add(n);files.push({name:n,data:new Uint8Array(await (await fetch(a.href)).arrayBuffer())})}
+    const nm=(b.dataset.name||"お客様").replace(/[\\/:*?"<>|\s]/g,"");
+    const zn=`LINE資料_${nm}様_${b.dataset.date||""}.zip`;
+    const url=URL.createObjectURL(makeZip(files));const a=document.createElement("a");a.href=url;a.download=zn;document.body.append(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
   });
   box.querySelectorAll("[data-runsum]").forEach(b=>b.onclick=async()=>{
     const k=b.dataset.runsum,f=b.dataset.pf||"summary";let P;
@@ -530,7 +553,7 @@ async function lineHtml(v){
       <p><button class="ghost" data-savecv="${esc(intake.key)}">文面を保存</button> <button data-mkline="${esc(intake.key)}" data-name="${esc(intake.patient?.name||"")}" data-date="${esc(vdate(v))}">本日のお話の画像を作る</button></p>
       <div data-lineout="${esc(intake.key)}"></div>`;
   }
-  h+=`<p><button data-saveall="${esc(v.id)}">画像をまとめて保存</button> <span class="muted small">「ダウンロード」フォルダに入ります。LINEのトークに、まとめてドラッグして送れます。</span></p></div>`;
+  h+=`<p><button data-saveall="${esc(v.id)}" data-name="${esc(v.items.find(i=>i.patient?.name)?.patient?.name||"")}" data-date="${esc(vdate(v))}">画像をまとめて保存</button> <span class="muted small">「ダウンロード」に「LINE資料_お名前様_日付」のフォルダで入ります。LINEのトークに、まとめてドラッグして送れます。</span></p></div>`;
   return h;
 }
 function makeLineImage(name,date,text){
