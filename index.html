@@ -299,6 +299,16 @@ function phrase(m,v){
 }
 
 // ----- ビフォーアフター -----
+// 比べる2つが「同じ来院の施術前→施術後」か「別の来院どうし（前回→今回）」かを判定する
+function cmpKind(b,a){
+  if(b.visitId&&a.visitId) return b.visitId!==a.visitId?'visits':'prepost';
+  return dateStr(b.date)!==dateStr(a.date)?'visits':'prepost';
+}
+const md=d=>{d=new Date(d);return (d.getMonth()+1)+'/'+d.getDate();};
+function cmpWords(b,a){
+  if(cmpKind(b,a)==='visits') return {kind:'visits',before:'前回',after:'今回',heading:'前回（'+md(b.date)+'）と比べて、変わったところ',greetMid:'前回（'+md(b.date)+'）から今回で体がどう変わったか'};
+  return {kind:'prepost',before:'ビフォー',after:'アフター',heading:'施術の前と後で、変わったところ',greetMid:'施術の前と後で体がどう変わったか'};
+}
 function compareRows(bv,av){
   const rows=[];
   for(const m of ALL_METRICS){
@@ -340,14 +350,15 @@ function meaningFor(r){
 }
 
 // 比較レポート（表示用の構造データ）
-function compareReport(rows,name){
+function compareReport(rows,name,words){
+  words=words||{greetMid:'施術の前と後で体がどう変わったか'};
   const imp=rows.filter(r=>r.status==='improve').sort((x,y)=>y.gain-x.gain);
   const wor=rows.filter(r=>r.status==='worse').sort((x,y)=>x.gain-y.gain);
   const same=rows.filter(r=>r.status==='same');
   const rem=rows.filter(r=>r.la>0).sort((x,y)=> x.la!==y.la ? y.la-x.la : Math.abs(y.a)/threshold(y.m.kind)[1]-Math.abs(x.a)/threshold(x.m.kind)[1]);
   const lab=r=>{const tc=termChange(r); return (tc && tc!=='良好') ? `${r.m.label}（${tc}）` : r.m.label;};
   const vals=r=>`${fmtAbs(r.b,r.m)} → ${fmtAbs(r.a,r.m)}`;
-  const rep={greet:(name?name+'さん、':'')+'おつかれさまでした。施術の前と後で体がどう変わったか、そしていまの体に合うアドバイスを、まとめました。',
+  const rep={greet:(name?name+'さん、':'')+'おつかれさまでした。'+words.greetMid+'、そしていまの体に合うアドバイスを、まとめました。',
     changes:[],noChange:imp.length===0&&wor.length===0,worseNote:wor.length>0,restCount:(same.length&&(imp.length||wor.length))?same.length:0,
     now:{good:rem.length===0,oneLine:'',lines:[],more:0},advices:[]};
   for(const r of imp.slice(0,4)) rep.changes.push({mood:1,label:lab(r),vals:vals(r),status:'よくなりました',meaning:meaningFor(r)});
@@ -899,7 +910,7 @@ async function makePlanImage(){
   }catch(e){ console.error(e); modal.replaceChildren(h('div',{class:'in'},h('b',null,'画像を作れませんでした'),h('div',{class:'small'},String(e&&e.message||e)),h('button',{class:'btn',onclick:()=>modal.remove()},'閉じる'))); }
 }
 
-const APP_VER='2026年12月4日 17:55';
+const APP_VER='2026年12月4日 22:42';
 // ===== 画面 =====
 const $ = id => document.getElementById(id);
 function h(tag, attrs, ...kids){
@@ -1223,18 +1234,18 @@ function buildOverlayCanvas(view,w,hgt){
 function buildSideBySide(view){
   const C=S.cmp, mk=(rec,bm,tone)=>{const cv=document.createElement('canvas'); cv.className='fit'; drawPhotoOverlay(cv,bm[view],rec[view],view==='front',{tone,lineColor:tone==='before'?'#9aa3ad':'#ffb020'}); return cv;};
   return h('div',{class:'two'},
-    h('div',null,h('div',{class:'cap'},'ビフォー　'+dateTimeStr(C.b.date)),mk(C.b,C.bb,'before')),
-    h('div',null,h('div',{class:'cap'},'アフター　'+dateTimeStr(C.a.date)),mk(C.a,C.ab,'after')));
+    h('div',null,h('div',{class:'cap'},cmpWords(C.b,C.a).before+'　'+dateTimeStr(C.b.date)),mk(C.b,C.bb,'before')),
+    h('div',null,h('div',{class:'cap'},cmpWords(C.b,C.a).after+'　'+dateTimeStr(C.a.date)),mk(C.a,C.ab,'after')));
 }
-function legendEl(){ return h('div',{class:'legend'},h('span',null,h('span',{class:'dot',style:'background:#808080'}),'ビフォー（灰）'),h('span',null,h('span',{class:'dot',style:'background:#1fa666'}),'アフター（緑）')); }
+function legendEl(){ const w=cmpWords(S.cmp.b,S.cmp.a); return h('div',{class:'legend'},h('span',null,h('span',{class:'dot',style:'background:#808080'}),w.before+'（灰）'),h('span',null,h('span',{class:'dot',style:'background:#1fa666'}),w.after+'（緑）')); }
 function scoreBlock(){
   const C=S.cmp, sb=scoreOf(recordValues(C.b)), sa=scoreOf(recordValues(C.a));
   if(sb.total==null||sa.total==null) return null;
   const d=sa.total-sb.total, mood=d>=10?2:(d>0?1:(d===0?0:-1));
   return h('div',{class:'scorebox'},
-    h('div',null,h('div',{class:'small'},'ビフォー'),h('span',{class:'scorenum'},String(sb.total)),' 点'),
+    h('div',null,h('div',{class:'small'},cmpWords(C.b,C.a).before),h('span',{class:'scorenum'},String(sb.total)),' 点'),
     h('div',{style:'font-size:2rem'},'→'),
-    h('div',null,h('div',{class:'small'},'アフター'),h('span',{class:'scorenum'},String(sa.total)),' 点'),
+    h('div',null,h('div',{class:'small'},cmpWords(C.b,C.a).after),h('span',{class:'scorenum'},String(sa.total)),' 点'),
     faceEl(mood,64),
     h('div',{style:'font-weight:800'},d===0?'変化なし':(d>0?`＋${d}点`:`${d}点`)));
 }
@@ -1252,13 +1263,13 @@ function rowEl(r){
     h('div',{class:'num',style:'color:'+col},deltaText(r)));
 }
 function reportEl(){
-  const C=S.cmp, rows=compareRows(recordValues(C.b),recordValues(C.a)), rep=compareReport(rows,C.a.customerName);
+  const C=S.cmp, rows=compareRows(recordValues(C.b),recordValues(C.a)), rep=compareReport(rows,C.a.customerName,cmpWords(C.b,C.a));
   const cm=h('div',{class:'cm'});
   const hd=(t,c,i)=>cm.append(h('div',{class:'hd',style:'background:'+c},i+' '+t));
   const p=t=>cm.append(h('div',null,t));
   const card=(sym,color,label,text)=>cm.append(h('div',{class:'cardc',style:'background:'+({'#d9a000':'rgba(217,160,0,.13)','var(--teal)':'rgba(10,138,158,.13)','var(--purple)':'rgba(115,64,204,.13)'}[color]||'rgba(128,128,128,.12)')},h('div',{class:'ic',style:'background:'+color},sym),h('div',null,h('b',{style:'color:'+color},label+'：'),text)));
   p(rep.greet);
-  hd('施術の前と後で、変わったところ','var(--green)','↗');
+  hd(cmpWords(C.b,C.a).heading,'var(--green)','↗');
   if(rep.noChange) p('・写真で見た数値は、ほぼ変わりませんでした。');
   for(const c of rep.changes){
     const col=c.mood>0?'var(--green)':'var(--orange)';
