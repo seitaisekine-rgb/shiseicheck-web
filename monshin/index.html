@@ -828,7 +828,7 @@ function startHTML(){
   '<div class="posejump"><a class="btn sm" href="../">スタッフ用：姿勢チェックへ</a><span class="small"><span class="nw">2回目以降の来院など、</span><span class="nw">問診票を使わずに測るとき</span></span></div>'+
   '<div class="updbox"><button type="button" class="btn sm" data-act="reloadapp">最新版に更新する</button><div class="small">更新があったときは、このボタンを押すと最新の状態になります。<br><span style="white-space:nowrap">（この版の更新日時：'+APP_VER+'）</span></div></div></main>';
 }
-const APP_VER='2026年12月3日 23:12';
+const APP_VER='2026年12月4日 09:20';
 function draftHTML(){
   const d=new Date(draft.savedAt), hm=d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
   return '<div class="alert pre draftb"><b>前回の続きがあります（'+hm+'に保存）。</b><br>画面が読み込み直されたときの、自動保存です。</div><button type="button" class="btn primary wide" data-act="resume">続きから始める</button><button type="button" class="btn wide" data-act="newstart">新しく始める（前回の内容は消えます）</button>';
@@ -1117,10 +1117,20 @@ async function prepBundle(){
   const el=document.getElementById('bundleinfo');
   if(el) el.textContent=bundle.rid===rid?(bundle.n?'問診票のデータと、姿勢の測定'+bundle.n+'件（写真'+bundle.files.filter(f=>/\.jpg$/.test(f.name)).length+'枚）を、1回のAirDropで送ります。':'問診票のデータを送ります。（この来院の姿勢の測定は、まだありません）'):'姿勢の測定を準備できませんでした。問診票のデータだけ送ります。';
 }
+// クリップボードに複数の文字起こし（分かれた録音の分）が入っていても、全部つないで読む
+async function clipAll(){
+  if(navigator.clipboard&&navigator.clipboard.read){
+    try{ const its=await navigator.clipboard.read(), out=[];
+      for(const it of its){ if(it.types.includes('text/plain')){ const t=(await (await it.getType('text/plain')).text()).trim(); if(t) out.push(t); } }
+      if(out.length) return out.join('\n');
+    }catch(e){}
+  }
+  return (await navigator.clipboard.readText())||'';
+}
 async function sendAll(){
   // 文字起こしがまだ欄に無ければ、ここで貼り付けまで済ませる（①のあと②を押さなくてもよい）
   if(recMode==='app'&&REC.shared&&!(counsel.trans||'').trim()&&navigator.clipboard&&navigator.clipboard.readText){
-    try{ const t=((await navigator.clipboard.readText())||'').trim(); if(t){ counsel.trans=t; consent.sent=true; saveDraftNow(); rerenderKeep(); } }catch(e){}
+    try{ const t=((await clipAll())||'').trim(); if(t){ counsel.trans=t; consent.sent=true; saveDraftNow(); rerenderKeep(); } }catch(e){}
   }
   const jf=new File([JSON.stringify(record(),null,1)],fname('問診票データ','json'),{type:'application/json'});
   const all=[jf].concat(bundle.rid===rid?bundle.files:[]);
@@ -1244,7 +1254,7 @@ app.addEventListener('click',(ev)=>{
   else if(act==='recstopshort'){ recState='ended'; saveDraftNow(); rerenderKeep(); location.href='shortcuts://run-shortcut?name='+encodeURIComponent('セキネ録音終了'); }
   else if(act==='transpaste'){
     if(!(navigator.clipboard&&navigator.clipboard.readText)){ alert('貼り付けできませんでした。下の欄を長押しして「ペースト」してください。'); return; }
-    navigator.clipboard.readText().then(t=>{ t=(t||'').trim(); if(!t){ alert('コピーされた文字起こしがありません。①をもう一度試すか、下の欄に手で貼り付けてください。'); return; }
+    clipAll().then(t=>{ t=(t||'').trim(); if(!t){ alert('コピーされた文字起こしがありません。①をもう一度試すか、下の欄に手で貼り付けてください。'); return; }
       const cur=(counsel.trans||'').trim();
       if(cur&&cur.indexOf(t)>=0){ alert('この文字起こしは、もう入っています。'); return; }
       if(recMode==='app'&&REC.ready&&REC.ready.length>1&&cur){ counsel.trans=cur+'\n'+t; }
