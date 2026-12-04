@@ -899,7 +899,7 @@ async function makePlanImage(){
   }catch(e){ console.error(e); modal.replaceChildren(h('div',{class:'in'},h('b',null,'画像を作れませんでした'),h('div',{class:'small'},String(e&&e.message||e)),h('button',{class:'btn',onclick:()=>modal.remove()},'閉じる'))); }
 }
 
-const APP_VER='2026年12月4日 17:10';
+const APP_VER='2026年12月4日 17:55';
 // ===== 画面 =====
 const $ = id => document.getElementById(id);
 function h(tag, attrs, ...kids){
@@ -1453,6 +1453,14 @@ async function customerFilesAll(rs){
   }
   let all=[]; for(let i=0;i<rs.length;i++) all=all.concat(await customerFiles(rs[i], i===rs.length-1?rep.map(f=>f.name):null));
   return all.concat(rep);
+}
+// 問診票の「MacBookへまとめて送る」用：その来院の測定に、前回来院の最後の測定をそえて渡す（前回→今回のLINE資料画像が作れる）
+async function customerFilesForVisit(visitId){
+  const mine=ALL.filter(r=>r.visitId===visitId).sort((x,y)=>x.date-y.date);
+  if(!mine.length) return [];
+  const first=mine[0];
+  const prev=ALL.filter(r=>r.customerID===first.customerID&&r.visitId!==visitId&&r.date<first.date).sort((x,y)=>y.date-x.date)[0];
+  return customerFilesAll(prev?[prev,...mine]:mine);
 }
 async function exportForCustomerApp(rs){
   try{
