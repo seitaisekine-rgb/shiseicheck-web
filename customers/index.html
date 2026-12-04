@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月4日 19:50';
+const APP_VER='2026年12月4日 20:15';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -265,6 +265,7 @@ function updateSumBanner(){
       S.st==="back"?`アプリに戻りました。黄色い枠の「${W.paste}」を押してください(「ペースト」が出たら、それも押します)。${KEY} でも入ります。(実行から${sec}秒)`:
       S.st==="notyet"?`⚠ まだ${W.name}ができていません(クリップボードは依頼文のままです)。少し待ってから、もう一度「${W.paste}」を押してください。`:
       S.st==="empty"?`⚠ クリップボードが空でした。もう一度やり直してください。`:
+      S.saved?`✓ ${SUMF()==="summary"?"要約"+(S.img?"と本日のお話":""):"本日のお話"}ができて、保存しました(${esc(S.at)})。${S.img?"LINE用の画像も作りました。":""}直したいところがあれば直して、「${W.save}」${S.img?"と「本日のお話の画像を作る」":""}を押してください。`:
       `✓ ${W.name}ができました(${esc(S.at)})。内容を確認して、「${W.save}」を押してください。`;
     el.className="sumstat show"+(S.st==="done"?" done":"");
   });
@@ -297,15 +298,27 @@ function tidyLine(t){
   t=t.split("\n").map(l=>l.split(/(?<=。)/).map(x=>x.trim()).filter(Boolean).join("\n")).join("\n");
   return t.replace(/\n{3,}/g,"\n\n").trim();
 }
+/* 貼ったあと: 自動で保存し、本日のお話の画像も作る(ボタンを押す手間を省く) */
+async function autoFinish(key){
+  try{await saveConv(key)}catch(e){return}
+  document.querySelectorAll(`#detail [data-cv="${key}"]`).forEach(x=>x.dataset.orig=x.type==="checkbox"?String(x.checked):x.value);
+  const lt=document.querySelector(`#detail textarea[data-cv="${key}"][data-f="lineText"]`);
+  if(lt&&lt.value.trim()){document.querySelector(`#detail [data-mkline="${key}"]`)?.click();window._sum.img=true}
+  window._sum.saved=true;updateSumBanner();
+}
 function applySummary(key,t){
   const S=window._sum;t=(t||"").trim();
   if(!t){S.key=key;S.st="empty";updateSumBanner();return false}
   if(isPromptText(t)){S.key=key;S.st="notyet";updateSumBanner();return false}
-  const f=SUMF();
+  const f=SUMF();let line="";
+  if(f==="summary"){const m=t.split(/【\s*本日のお話\s*】/);if(m.length>1){line=tidyLine(m.slice(1).join("\n"));t=m[0]}t=t.replace(/【\s*要約\s*】/g,"")}
   t=f==="lineText"?tidyLine(t):tidySummary(t);
+  if(line){const lt=document.querySelector(`#detail textarea[data-cv="${key}"][data-f="lineText"]`);
+    if(lt&&(!lt.value.trim()||lt.value.trim()===(document.querySelector(`#detail textarea[data-cv="${key}"][data-f="summary"]`)?.value||"").trim()||confirm("本日のお話に、すでに文面があります。新しく作った文面に置き換えますか?"))){lt.value=line;lt.dispatchEvent(new Event("input",{bubbles:true}))}}
   const ta=document.querySelector(`#detail textarea[data-cv="${key}"][data-f="${f}"]`);if(!ta)return false;
   ta.value=t;ta.dispatchEvent(new Event("input",{bubbles:true}));
   window._sum={key,f,st:"done",t0:S.t0||Date.now(),at:new Date().toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"})};updateSumBanner();
+  autoFinish(key);
   return true;
 }
 /* ⌘V(貼り付け)を受け取る。要約の待ち中は、どこで押しても要約欄に入れる */
@@ -405,7 +418,7 @@ async function renderDetail(){
     await put("records",r);await renderList();renderDetail();
   });
   const linePrompt=(t,isSum)=>"整体セキネのスタッフとして、今日来院されたお客様にLINEで送る「本日のお話」の文面を書いてください。下は"+(isSum?"施術中の会話の要約":"施術中の会話を音声から自動で文字にしたもの(聞き間違い・変換ミスがあるので、文脈から正しい言葉に直して読んでください)")+"です。\n\n【内容】今日お聞きしたお体の状態や、お話しした内容のふりかえり。会話にあれば、おすすめしたセルフケアや、次回に向けてのこと。\n【書き方】\n・お客様に語りかける、やさしく丁寧な言葉で(です・ます)\n・最初は「本日はご来院ありがとうございました。」\n・全体で4〜8文くらい。1文ごとに改行する\n・見出し、記号(・#*)、絵文字は使わない\n・病名を決めつけたり、効果を約束したりしない\n・料金、院内の事情、スタッフ向けのメモ、ご家族などの立ち入った話は入れない\n・会話にないことは書かない\n\n--- ここから ---\n"+t+"\n--- ここまで ---\n\n上をもとに、お客様に送る文面だけを書いてください。";
-  const sumPrompt=t=>"以下は、整体院での施術中の会話を、音声から自動で文字にしたものです。会話全体の要点を掻い摘んで、要約してください。\n\n【誤変換を直す】自動の文字起こしなので、聞き間違い・変換ミスがたくさんあります(同じ音の別の言葉、カタカナ語や地名・人名の間違いなど)。前後の文脈から本当に言いたかった言葉を考えて、正しい言葉に直して要約してください。\n\n【書き方】\n・話題ごとに分け、1行に1つの要点を「・」で始めて書く\n・1行は短く、1文だけにする\n・話題が変わるところは1行空ける\n・見出し記号(#や*)や太字は使わない\n・長さは会話の長さに合わせ、大事な話が抜けない程度に(元の文章のおよそ5分の1が目安)\n・文字起こしをそのまま書き写したり、順に言い換えたりしない\n・会話にないことは書かない\n\n--- 文字起こし ここから ---\n"+t+"\n--- 文字起こし ここまで ---\n\n上の会話の要約だけを、上の書き方で書いてください。";
+  const sumPrompt=t=>"以下は、整体院での施術中の会話を、音声から自動で文字にしたものです。会話全体の要点を掻い摘んで、要約してください。\n\n【誤変換を直す】自動の文字起こしなので、聞き間違い・変換ミスがたくさんあります(同じ音の別の言葉、カタカナ語や地名・人名の間違いなど)。前後の文脈から本当に言いたかった言葉を考えて、正しい言葉に直して要約してください。\n\n【書き方】\n・話題ごとに分け、1行に1つの要点を「・」で始めて書く\n・1行は短く、1文だけにする\n・話題が変わるところは1行空ける\n・見出し記号(#や*)や太字は使わない\n・長さは会話の長さに合わせ、大事な話が抜けない程度に(元の文章のおよそ5分の1が目安)\n・文字起こしをそのまま書き写したり、順に言い換えたりしない\n・会話にないことは書かない\n\n【もう1つ】同じ会話から、お客様にLINEで送る「本日のお話」も書いてください。整体セキネのスタッフとしてお客様に語りかける、やさしく丁寧な言葉(です・ます)で、「本日はご来院ありがとうございました。」から始め、今日のお体の状態のふりかえりと、会話にあればおすすめしたセルフケアや次回に向けてのことを、4〜8文で1文ごとに改行して書きます。見出し・記号・絵文字は使わず、病名の決めつけ、効果の約束、料金、院内の事情、スタッフ向けのメモ、ご家族などの立ち入った話は入れません。\n\n【出力の形】必ず次の形で書いてください。\n【要約】\n(要約)\n【本日のお話】\n(お客様に送る文面)\n\n--- 文字起こし ここから ---\n"+t+"\n--- 文字起こし ここまで ---\n\n上の会話について、【要約】と【本日のお話】の2つだけを書いてください。";
   const trOf=k=>box.querySelector(`textarea[data-cv="${k}"][data-f="transcript"]`).value.trim();
   const sumTa=k=>box.querySelector(`textarea[data-cv="${k}"][data-f="summary"]`);
   box.querySelectorAll("[data-copyprompt]").forEach(b=>b.onclick=async()=>{
