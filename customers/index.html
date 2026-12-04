@@ -99,7 +99,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月3日 22:40';
+const APP_VER='2026年12月4日 13:30';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -224,7 +224,8 @@ function convHtml(r){
     <p class="muted small" style="margin:4px 0">iPadで文字にした会話を貼り、要約はこのMacの中で作ります。外部のサービスには送りません。</p>
     <div class="muted">文字起こし</div>
     <textarea rows="6" data-cv="${esc(r.key)}" data-f="transcript" placeholder="ボイスメモの文字起こしを貼り付けてください">${esc(cv.transcript!==undefined?cv.transcript:(cv.transcriptCleared?"":(r.staff?.counseling?.trans||"")))}</textarea>
-    <p><button class="ghost" data-copyprompt="${esc(r.key)}">要約の依頼文をコピー</button> <span class="muted small">コピーして、Macの「メモ」などのAppleのライティングツール(要約)や、院内で使うMac内の道具に貼ります。</span></p>
+    <p><button data-runsum="${esc(r.key)}">要約する(Mac内のショートカット)</button> <button class="ghost" data-pastesum="${esc(r.key)}">要約を貼る</button> <button class="ghost" data-copyprompt="${esc(r.key)}">依頼文だけコピー</button></p>
+    <p class="muted small" style="margin-top:0">「要約する」→ ショートカット「セキネ要約」が、Macの中だけで要約します → このページに戻って「要約を貼る」→「会話の記録を保存」。外部には送りません。</p>
     <div class="muted">要約(施術の記録として保管)</div>
     <textarea rows="6" data-cv="${esc(r.key)}" data-f="summary" placeholder="要約を貼り付けるか、直接入力してください">${esc(cv.summary||"")}</textarea>
     <label class="opt" style="margin-top:8px"><input type="checkbox" data-cv="${esc(r.key)}" data-f="recordingDeleted" ${cv.recordingDeleted?"checked":""}> iPadとMacの録音ファイルを削除しました</label>
@@ -298,11 +299,27 @@ async function renderDetail(){
     if(r.staff?.counseling)delete r.staff.counseling.trans;
     await put("records",r);await renderList();renderDetail();
   });
+  const sumPrompt=t=>"次の整体の施術中の会話を、施術の記録として、日本語で簡潔に要約してください。症状・原因の見立て・提案した施術・セルフケア・次回に向けて、の順に箇条書きで。会話にないことは書かないでください。\n\n"+t;
+  const trOf=k=>box.querySelector(`textarea[data-cv="${k}"][data-f="transcript"]`).value.trim();
+  const sumTa=k=>box.querySelector(`textarea[data-cv="${k}"][data-f="summary"]`);
   box.querySelectorAll("[data-copyprompt]").forEach(b=>b.onclick=async()=>{
-    const t=box.querySelector(`textarea[data-cv="${b.dataset.copyprompt}"][data-f="transcript"]`).value.trim();
-    if(!t)return alert("先に、文字起こしを入力してください");
-    const txt="次の整体の施術中の会話を、施術の記録として、日本語で簡潔に要約してください。症状・原因の見立て・提案した施術・セルフケア・次回に向けて、の順に箇条書きで。会話にないことは書かないでください。\n\n"+t;
-    try{await navigator.clipboard.writeText(txt);alert("コピーしました。要約に使う場所に貼り付けてください。")}catch{alert("コピーできませんでした。文字起こしを選んで、手でコピーしてください。")}
+    const t=trOf(b.dataset.copyprompt);if(!t)return alert("先に、文字起こしを入力してください");
+    try{await navigator.clipboard.writeText(sumPrompt(t));alert("コピーしました。要約に使う場所に貼り付けてください。")}catch{alert("コピーできませんでした。文字起こしを選んで、手でコピーしてください。")}
+  });
+  box.querySelectorAll("[data-runsum]").forEach(b=>b.onclick=async()=>{
+    const t=trOf(b.dataset.runsum);if(!t)return alert("先に、文字起こしを入力してください");
+    try{await navigator.clipboard.writeText(sumPrompt(t))}catch{return alert("クリップボードに入れられませんでした。「依頼文だけコピー」を使ってください。")}
+    window._sumKey=b.dataset.runsum;window._sumSent=sumPrompt(t);
+    location.href="shortcuts://run-shortcut?name="+encodeURIComponent("セキネ要約");
+  });
+  box.querySelectorAll("[data-pastesum]").forEach(b=>b.onclick=async()=>{
+    let t="";try{t=(await navigator.clipboard.readText()).trim()}catch{return alert("クリップボードを読めませんでした。要約欄に、手で貼り付けてください(Command+V)。")}
+    if(!t)return alert("クリップボードが空です。");
+    if(t===(window._sumSent||"").trim()||t.startsWith("次の整体の施術中の会話を"))return alert("まだ要約ができていないようです(依頼文のままです)。ショートカットが終わってから、もう一度押してください。");
+    const ta=sumTa(b.dataset.pastesum);
+    if(ta.value.trim()&&ta.value.trim()!==t&&!confirm("要約欄に、すでに入力があります。クリップボードの内容で置き換えますか?"))return;
+    ta.value=t;ta.dispatchEvent(new Event("input",{bubbles:true}));
+    alert("要約欄に入れました。内容を確認して、「会話の記録を保存」を押してください。");
   });
   box.querySelectorAll("[data-save]").forEach(b=>b.onclick=async()=>{await saveTranscripts(b.dataset.save);await renderList();renderDetail()});
 }
