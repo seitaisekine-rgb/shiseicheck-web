@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月5日 8:15';
+const APP_VER='2026年12月5日 8:20';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -272,7 +272,7 @@ const SUMF=()=>window._sum.f||"summary";
 /* 依頼の行き先の入力欄: 会話の記録(data-cv/data-f) か 正字欄(data-t/data-k、f="hw:<k>") */
 const tgtSel=(key,f)=>f.startsWith("hw:")?`#detail textarea[data-t="${key}"][data-k="${f.slice(3)}"]`:`#detail textarea[data-cv="${key}"][data-f="${f}"]`;
 const isTgt=(el,key,f)=>!!el&&!!el.dataset&&(f.startsWith("hw:")?el.dataset.t===key&&el.dataset.k===f.slice(3):el.dataset.cv===key&&el.dataset.f===f);
-const SUMW=()=>SUMF().startsWith("hw:")?{run:"AIで読み取り結果を整えています",paste:"整えた文を貼る",name:"整えた文",save:"正字を保存"}:SUMF()==="lineText"?{run:"お客様向けの文面を作っています",paste:"文面を貼る",name:"文面",save:"文面を保存"}:{run:"要約しています",paste:"要約を貼る",name:"要約",save:"会話の記録を保存"};
+const SUMW=()=>SUMF().startsWith("hw:")?{run:"AIで読み取っています",paste:"整えた文を貼る",name:"整えた文",save:"正字を保存"}:SUMF()==="lineText"?{run:"お客様向けの文面を作っています",paste:"文面を貼る",name:"文面",save:"文面を保存"}:{run:"要約しています",paste:"要約を貼る",name:"要約",save:"会話の記録を保存"};
 function updateSumBanner(){
   const S=window._sum;
   document.querySelectorAll("[data-sumstat]").forEach(el=>{
@@ -286,7 +286,7 @@ function updateSumBanner(){
       S.st==="back"?`アプリに戻りました。黄色い枠の「${W.paste}」を押してください(「ペースト」が出たら、それも押します)。${KEY} でも入ります。(実行から${sec}秒)`:
       S.st==="notyet"?`⚠ まだ${W.name}ができていません(クリップボードは依頼文のままです)。少し待ってから、もう一度「${W.paste}」を押してください。`:
       S.st==="empty"?`⚠ クリップボードが空でした。もう一度やり直してください。`:
-      SUMF().startsWith("hw:")?`✓ AIで整えました(${esc(S.at)})。画像と見比べて、直してから「正字を保存」を押してください。`:
+      SUMF().startsWith("hw:")?`✓ AIで読み取りました(${esc(S.at)})。画像と見比べて、直してから「正字を保存」を押してください。`:
       S.saved?`✓ ${SUMF()==="summary"?"要約"+(S.img?"と本日のお話":""):"本日のお話"}ができて、保存しました(${esc(S.at)})。直したいところがあれば直して、「${W.save}」を押してください。${SUMF()==="lineText"?"LINEには「文面をコピー」で貼れます。":""}`:
       `✓ ${W.name}ができました(${esc(S.at)})。内容を確認して、「${W.save}」を押してください。`;
     el.className="sumstat show"+(S.st==="done"?" done":"");
@@ -459,6 +459,16 @@ async function renderDetail(){
     const t=trOf(b.dataset.copyprompt);if(!t)return alert("先に、文字起こしを入力してください");
     try{await navigator.clipboard.writeText(sumPrompt(t));alert("コピーしました。要約に使う場所に貼り付けてください。")}catch{alert("コピーできませんでした。文字起こしを選んで、手でコピーしてください。")}
   });
+  box.querySelectorAll("[data-aiimg]").forEach(b=>b.onclick=async()=>{
+    const k=b.dataset.aiimg,f="hw:"+b.dataset.k,ta=box.querySelector(tgtSel(k,f));
+    if(ta&&ta.value.trim()&&ta.dataset.orig!==undefined&&ta.value!==ta.dataset.orig&&!confirm("この欄は入力途中です。AIが読み取った文に置き換えますか?"))return;
+    // 手書きの画像をクリップボードへ(ジェスチャー内で書くため、画像はPromiseで渡す)
+    try{await navigator.clipboard.write([new ClipboardItem({"image/png":fetch(b.dataset.img).then(r=>r.blob()).then(x=>x.type==="image/png"?x:new Blob([x],{type:"image/png"}))})])}
+    catch(e){return alert("画像をクリップボードに入れられませんでした。")}
+    window._sumSent="";window._sum={key:k,f,st:"running",t0:Date.now(),at:""};window._blurred=false;updateSumBanner();ta?.focus();
+    window._launching=true;setTimeout(()=>window._launching=false,4000);
+    location.href="shortcuts://run-shortcut?name="+encodeURIComponent("セキネ手書き");
+  });
   box.querySelectorAll("[data-aifix]").forEach(b=>b.onclick=async()=>{
     const k=b.dataset.aifix,f="hw:"+b.dataset.k,ta=box.querySelector(tgtSel(k,f));const t=(ta?.value||"").trim();
     if(!t)return alert("整える読み取り結果がありません。画像を見ながら入力してください。");
@@ -616,7 +626,7 @@ async function visitHtml(v){
         const tr=r.transcript||{};const shown=new Set();
         h+=hwItems(r).map(i=>{const t=tr[i.tk];let rd="";return `<div class="two" style="margin-bottom:12px"><div><div class="muted">${esc(i.label)}(手書き)</div><img class="ink" src="${esc(i.img)}" alt="手書き"></div>
           <div><div class="muted">正字(文字に直した内容) ${t?'<span class="badge ok">済</span>':'<span class="badge">正字待ち</span>'}</div>
-          <textarea rows="5" data-t="${esc(r.key)}" data-k="${esc(i.tk)}" placeholder="画像を見ながら入力してください">${esc(t||(rd=readFor(r,i.tk)))}</textarea>${!t&&rd?'<div class="muted small">手書きの読み取り結果を入れてあります。画像と見比べて直してから保存してください。</div>':""}${lookupHtml(r,i.tk,shown)}<p style="margin:4px 0"><button class="ghost" data-aifix="${esc(r.key)}" data-k="${esc(i.tk)}" data-label="${esc(i.label)}">AIで整える</button></p><div class="sumstat" data-sumstat="${esc(r.key)}" data-sumf="hw:${esc(i.tk)}"></div>${canSearch(i.tk)?`<button class="ghost" data-search="${esc(i.tk)}" data-rec="${esc(r.key)}" style="margin-top:6px">この言葉を調べる</button>`:""}</div></div>`}).join("")
+          <textarea rows="5" data-t="${esc(r.key)}" data-k="${esc(i.tk)}" placeholder="画像を見ながら入力してください">${esc(t||(rd=readFor(r,i.tk)))}</textarea>${!t&&rd?'<div class="muted small">手書きの読み取り結果を入れてあります。画像と見比べて直してから保存してください。</div>':""}${lookupHtml(r,i.tk,shown)}<p style="margin:4px 0"><button data-aiimg="${esc(r.key)}" data-k="${esc(i.tk)}" data-img="${esc(i.img)}">画像をAIで読む</button> <button class="ghost" data-aifix="${esc(r.key)}" data-k="${esc(i.tk)}" data-label="${esc(i.label)}">読み取り結果をAIで整える</button></p><div class="sumstat" data-sumstat="${esc(r.key)}" data-sumf="hw:${esc(i.tk)}"></div>${canSearch(i.tk)?`<button class="ghost" data-search="${esc(i.tk)}" data-rec="${esc(r.key)}" style="margin-top:6px">この言葉を調べる</button>`:""}</div></div>`}).join("")
           +`<p><button data-save="${esc(r.key)}">正字を保存</button></p>`;
         const rest=Object.keys(r.staff?.lookup||{}).filter(k=>!shown.has(k));
         if(rest.length)h+=`<details open><summary>口頭問診で調べた内容</summary>${rest.map(k=>lookupBlock(k,r.staff.lookup[k])).join("")}</details>`;
