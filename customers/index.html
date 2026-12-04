@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月5日 8:25';
+const APP_VER='2026年12月5日 8:40';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -642,7 +642,7 @@ async function visitHtml(v){
         const tr=r.transcript||{};const shown=new Set();
         h+=hwItems(r).map(i=>{const t=tr[i.tk];let rd="";return `<div class="two" style="margin-bottom:12px"><div><div class="muted">${esc(i.label)}(手書き)</div><img class="ink" src="${esc(i.img)}" alt="手書き"></div>
           <div><div class="muted">正字(文字に直した内容) ${t?'<span class="badge ok">済</span>':'<span class="badge">正字待ち</span>'}</div>
-          <textarea rows="5" data-t="${esc(r.key)}" data-k="${esc(i.tk)}" placeholder="画像を見ながら入力してください">${esc(t||(rd=readFor(r,i.tk)))}</textarea>${!t&&rd?'<div class="muted small">手書きの読み取り結果を入れてあります。画像と見比べて直してから保存してください。</div>':""}${lookupHtml(r,i.tk,shown)}<p style="margin:4px 0"><button data-aiimg="${esc(r.key)}" data-k="${esc(i.tk)}" data-img="${esc(i.img)}" data-label="${esc(i.label)}">画像をAIで読む</button> <button class="ghost" data-aifix="${esc(r.key)}" data-k="${esc(i.tk)}" data-label="${esc(i.label)}">読み取り結果をAIで整える</button></p><div class="sumstat" data-sumstat="${esc(r.key)}" data-sumf="hw:${esc(i.tk)}"></div>${canSearch(i.tk)?`<button class="ghost" data-search="${esc(i.tk)}" data-rec="${esc(r.key)}" style="margin-top:6px">この言葉を調べる</button>`:""}</div></div>`}).join("")
+          <textarea rows="5" data-t="${esc(r.key)}" data-k="${esc(i.tk)}" placeholder="画像を見ながら入力してください">${esc(t||(rd=readFor(r,i.tk)))}</textarea>${!t&&rd?'<div class="muted small">手書きの読み取り結果を入れてあります。画像と見比べて直してから保存してください。</div>':""}${lookupHtml(r,i.tk,shown)}<p style="margin:4px 0"><button data-aiimg="${esc(r.key)}" data-k="${esc(i.tk)}" data-img="${esc(i.img)}" data-label="${esc(i.label)}">画像をAIで読む</button> ${rd?`<button class="ghost" data-aifix="${esc(r.key)}" data-k="${esc(i.tk)}" data-label="${esc(i.label)}">読み取り結果をAIで整える</button>`:""}</p><div class="sumstat" data-sumstat="${esc(r.key)}" data-sumf="hw:${esc(i.tk)}"></div>${canSearch(i.tk)?`<button class="ghost" data-search="${esc(i.tk)}" data-rec="${esc(r.key)}" style="margin-top:6px">この言葉を調べる</button>`:""}</div></div>`}).join("")
           +`<p><button data-save="${esc(r.key)}">正字を保存</button></p>`;
         const rest=Object.keys(r.staff?.lookup||{}).filter(k=>!shown.has(k));
         if(rest.length)h+=`<details open><summary>口頭問診で調べた内容</summary>${rest.map(k=>lookupBlock(k,r.staff.lookup[k])).join("")}</details>`;
