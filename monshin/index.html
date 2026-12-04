@@ -640,6 +640,13 @@ async function recGet(id){ const db=await recDB(); const out=await new Promise(r
 async function recClear(id){ const db=await recDB(); await new Promise(r=>{ const tx=db.transaction('chunks','readwrite'); const c=tx.objectStore('chunks').index('rid').openCursor(IDBKeyRange.only(id)); c.onsuccess=()=>{ const cur=c.result; if(cur){ cur.delete(); cur.continue(); } }; tx.oncomplete=r; tx.onerror=r; }); db.close(); }
 function recMime(){ if(!window.MediaRecorder) return ''; for(const m of ['audio/mp4','audio/webm;codecs=opus','audio/webm']){ try{ if(MediaRecorder.isTypeSupported(m)) return m; }catch(e){} } return ''; }
 function recTimeText(){ if(!REC.started) return '0:00'; const sec=Math.floor((Date.now()-REC.started)/1000), m=Math.floor(sec/60); return (m>=60?Math.floor(m/60)+':'+String(m%60).padStart(2,'0'):m)+':'+String(sec%60).padStart(2,'0'); }
+// カメラの開け閉めでiPadがマイクを黙らせることがあるので、そのたびに新しいマイクで録り直す（前の分は残る）
+async function recKick(){
+  if(!REC.want||REC.starting) return;
+  const old=REC.mr;
+  try{ await recStartSeg(); }catch(e){ return; }
+  try{ if(old&&old!==REC.mr&&old.state!=='inactive') old.stop(); }catch(e){}
+}
 function recLive(){ const tr=REC.stream&&REC.stream.getAudioTracks()[0]; return !!(REC.mr&&REC.mr.state==='recording'&&tr&&tr.readyState==='live'); }
 async function recStartSeg(){
   if(REC.starting) return; REC.starting=true;
@@ -657,7 +664,7 @@ function recWatchOn(){
   if(!REC.tick) REC.tick=setInterval(()=>{ const el=document.getElementById('rectime'); if(el) el.textContent=recTimeText(); },1000);
   if(!REC.watch) REC.watch=setInterval(async()=>{
     if(!REC.want||document.visibilityState!=='visible'||REC.starting) return;
-    if(recLive()) return;
+    if(recLive()){ const tr=REC.stream.getAudioTracks()[0]; REC.mutedN=tr.muted?(REC.mutedN||0)+1:0; if(REC.mutedN<2) return; REC.mutedN=0; }
     try{ if(REC.mr&&REC.mr.state!=='inactive') REC.mr.stop(); }catch(e){}
     try{ await recStartSeg(); }catch(e){ REC.warn='録音が止まっています。上の帯を確認してください'; }
     if(st==='review'&&staff) rerenderKeep();
@@ -729,7 +736,10 @@ function hookSub(f){
   // 姿勢チェックのカメラを、この画面（問診票）から開く。iPadは別の画面がカメラを使うと録音のマイクを止めるため、同じ画面で開けば録音が途切れない
   try{
     const md=f.contentWindow&&f.contentWindow.navigator&&f.contentWindow.navigator.mediaDevices;
-    if(md&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){ const own=c=>navigator.mediaDevices.getUserMedia(c); try{ Object.defineProperty(md,'getUserMedia',{value:own,configurable:true,writable:true}); }catch(e){ md.getUserMedia=own; } }
+    if(md&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){ const own=c=>navigator.mediaDevices.getUserMedia(c).then(s=>{
+      if(c&&c.video&&!c.audio&&REC.want){ setTimeout(recKick,1200);
+        s.getVideoTracks().forEach(t=>{ const st=t.stop.bind(t); t.stop=()=>{ st(); setTimeout(recKick,1200); }; }); }
+      return s; }); try{ Object.defineProperty(md,'getUserMedia',{value:own,configurable:true,writable:true}); }catch(e){ md.getUserMedia=own; } }
   }catch(e){}
   try{
     const d=f.contentDocument; if(!d) return;
@@ -833,7 +843,7 @@ function startHTML(){
   '<div class="posejump"><a class="btn sm" href="../">スタッフ用：姿勢チェックへ</a><span class="small"><span class="nw">2回目以降の来院など、</span><span class="nw">問診票を使わずに測るとき</span></span></div>'+
   '<div class="updbox"><button type="button" class="btn sm" data-act="reloadapp">最新版に更新する</button><div class="small">更新があったときは、このボタンを押すと最新の状態になります。<br><span style="white-space:nowrap">（この版の更新日時：'+APP_VER+'）</span></div></div></main>';
 }
-const APP_VER='2026年12月4日 09:34';
+const APP_VER='2026年12月4日 09:42';
 function draftHTML(){
   const d=new Date(draft.savedAt), hm=d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
   return '<div class="alert pre draftb"><b>前回の続きがあります（'+hm+'に保存）。</b><br>画面が読み込み直されたときの、自動保存です。</div><button type="button" class="btn primary wide" data-act="resume">続きから始める</button><button type="button" class="btn wide" data-act="newstart">新しく始める（前回の内容は消えます）</button>';
