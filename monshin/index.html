@@ -641,37 +641,44 @@ async function recClear(id){ const db=await recDB(); await new Promise(r=>{ cons
 function recMime(){ if(!window.MediaRecorder) return ''; for(const m of ['audio/mp4','audio/webm;codecs=opus','audio/webm']){ try{ if(MediaRecorder.isTypeSupported(m)) return m; }catch(e){} } return ''; }
 function recTimeText(){ if(!REC.started) return '0:00'; const sec=Math.floor((Date.now()-REC.started)/1000), m=Math.floor(sec/60); return (m>=60?Math.floor(m/60)+':'+String(m%60).padStart(2,'0'):m)+':'+String(sec%60).padStart(2,'0'); }
 // カメラの開け閉めでiPadがマイクを黙らせることがあるので、そのたびに新しいマイクで録り直す（前の分は残る）
-async function recKick(){
-  if(!REC.want||REC.starting) return;
-  const old=REC.mr;
-  try{ await recStartSeg(); }catch(e){ return; }
+function rlog(m){ const d=new Date(), p=n=>String(n).padStart(2,'0'); REC.log=REC.log||[]; REC.log.push(p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds())+' '+m); if(REC.log.length>60) REC.log.shift(); try{ localStorage.setItem('sekine_reclog',JSON.stringify(REC.log)); }catch(e){} }
+async function recKick(given,why){
+  if(!REC.want||REC.starting){ if(given) try{ given.getTracks().forEach(t=>t.stop()); }catch(e){} return; }
+  const old=REC.mr; rlog('つなぎ直し（'+(why||'')+'）');
+  try{ await recStartSeg(given); }catch(e){ return; }
   try{ if(old&&old!==REC.mr&&old.state!=='inactive') old.stop(); }catch(e){}
 }
 function recLive(){ const tr=REC.stream&&REC.stream.getAudioTracks()[0]; return !!(REC.mr&&REC.mr.state==='recording'&&tr&&tr.readyState==='live'); }
-async function recStartSeg(){
+const REC_AUDIO={echoCancellation:true,noiseSuppression:true,autoGainControl:true};
+async function recStartSeg(given){
   if(REC.starting) return; REC.starting=true;
   try{
     const ex=await recGet(rid); REC.seg=Math.max(REC.seg||0,...ex.map(c=>c.seg||0));
-    const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+    let stream=given;
+    if(!stream){ try{ stream=await navigator.mediaDevices.getUserMedia({audio:REC_AUDIO,video:false}); }catch(e){ rlog('マイクを開けない：'+(e&&e.name)); throw e; } }
+    const at=stream.getAudioTracks()[0];
+    if(at){ at.addEventListener('mute',()=>rlog('マイクが黙った')); at.addEventListener('unmute',()=>rlog('マイクが戻った')); at.addEventListener('ended',()=>rlog('マイクが切れた')); }
     const mime=recMime(); const mr=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);
     const type=mr.mimeType||mime||'audio/mp4', seg=++REC.seg, myRid=rid; let i=0;
     mr.ondataavailable=e=>{ if(e.data&&e.data.size){ const p=recPut({rid:myRid,seg:seg,i:i++,type:type,blob:e.data,at:Date.now()}); REC.pend.push(p); } };
-    mr.onstop=()=>{ try{ stream.getTracks().forEach(t=>t.stop()); }catch(e){} };
-    mr.start(10000); REC.stream=stream; REC.mr=mr; if(!REC.started) REC.started=Date.now(); REC.warn=''; REC.err='';
+    mr.onstop=()=>{ rlog(seg+'個目の終わり'); try{ stream.getTracks().forEach(t=>t.stop()); }catch(e){} };
+    mr.onerror=e=>rlog('録音エラー：'+((e&&e.error&&e.error.name)||''));
+    mr.start(10000); rlog(seg+'個目の始まり'+(given?'（カメラと一緒）':'')+(at&&at.muted?'（黙った状態）':'')); REC.stream=stream; REC.mr=mr; if(!REC.started) REC.started=Date.now(); REC.warn=''; REC.err='';
   } finally { REC.starting=false; }
 }
 function recWatchOn(){
   if(!REC.tick) REC.tick=setInterval(()=>{ const el=document.getElementById('rectime'); if(el) el.textContent=recTimeText(); },1000);
   if(!REC.watch) REC.watch=setInterval(async()=>{
     if(!REC.want||document.visibilityState!=='visible'||REC.starting) return;
-    if(recLive()){ const tr=REC.stream.getAudioTracks()[0]; REC.mutedN=tr.muted?(REC.mutedN||0)+1:0; if(REC.mutedN<2) return; REC.mutedN=0; }
+    if(recLive()){ const tr=REC.stream.getAudioTracks()[0]; REC.mutedN=tr.muted?(REC.mutedN||0)+1:0; if(REC.mutedN<2) return; REC.mutedN=0; rlog('黙ったままなので、つなぎ直し'); }
+    else rlog('止まっていたので、つなぎ直し');
     try{ if(REC.mr&&REC.mr.state!=='inactive') REC.mr.stop(); }catch(e){}
     try{ await recStartSeg(); }catch(e){ REC.warn='録音が止まっています。上の帯を確認してください'; }
     if(st==='review'&&staff) rerenderKeep();
   },3000);
 }
 async function recAppStart(){
-  REC.err='';
+  REC.err=''; REC.log=[]; rlog('録音を始める');
   if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder)){ REC.err='このiPadでは、アプリでの録音が使えません。下の「ボイスメモで録音」を使ってください。'; render(false); return; }
   try{ await recStartSeg(); }catch(e){ REC.err='録音を始められませんでした（マイクの許可を確認してください）。もう一度押すか、下の「ボイスメモで録音」を使ってください。'; render(false); return; }
   if(!REC.started) REC.started=Date.now();
@@ -686,7 +693,7 @@ async function recFiles(){
 }
 function recHardStop(){ REC.want=false; try{ if(REC.mr&&REC.mr.state!=='inactive') REC.mr.stop(); }catch(e){} try{ REC.stream&&REC.stream.getTracks().forEach(t=>t.stop()); }catch(e){} REC.mr=null; REC.stream=null; REC.started=0; REC.seg=0; }
 async function recAppStop(){
-  REC.want=false;
+  REC.want=false; rlog('録音を終える');
   const mr=REC.mr;
   if(mr&&mr.state!=='inactive'){ await new Promise(r=>{ mr.addEventListener('stop',()=>setTimeout(r,50),{once:true}); try{ mr.stop(); }catch(e){ r(); } }); }
   try{ REC.stream&&REC.stream.getTracks().forEach(t=>t.stop()); }catch(e){}
@@ -712,6 +719,7 @@ function recSaveHTML(chk){
     if(recState==='on') h+='<div class="alert pre">録音が続いています（<span class="nw">お客様が退店されたら止めます）。</span></div>';
     h+='<div class="trbtns"><button type="button" class="btn primary" data-act="recappgo">① 録音を終えて、文字起こしする</button>'+(REC.needTap?'<button type="button" class="btn primary" data-act="recappshare" data-n="-1">① もう一度：文字起こしに送る</button>':'')+'<button type="button" class="btn primary" data-act="transpaste">② 文字起こしを貼り付ける</button></div>'+
        ((REC.ready&&REC.ready.length>1)?'<details class="recalt"><summary>録音が'+REC.ready.length+'個に分かれています（1個ずつ送る場合）</summary><div class="trbtns">'+REC.ready.map((f,n)=>'<button type="button" class="btn'+(n<(REC.si||0)?' done':'')+'" data-act="recappshare" data-n="'+n+'">'+(n+1)+'個目を送る（'+Math.max(1,Math.round(f.size/1024))+'KB）'+(n<(REC.si||0)?'（済）':'')+'</button>').join('')+'</div><p class="small"><span class="nw">まとめて送って一部しか文字にならないときは、</span><span class="nw">1個ずつ送って②を押します</span><span class="nw">（②の文字は後ろに足されます）。</span></p></details>':'')+'<p class="small"><span class="nw">①で出てくる一覧から</span><span class="nw">「セキネ文字起こし」を選びます。</span><span class="nw">文字起こしが終わるまで少し待ち、</span><span class="nw">この画面で②を押します</span><span class="nw">（②を押さずに「MacBookへまとめて送る」を押しても、</span><span class="nw">文字起こしは自動で入ります）。</span><br><span class="nw">（iPadの「ショートカット」に</span><span class="nw">「セキネ文字起こし」がある場合）</span></p>';
+    { let lg=REC.log; if(!(lg&&lg.length)){ try{ lg=JSON.parse(localStorage.getItem('sekine_reclog')||'[]'); }catch(e){ lg=[]; } } if(lg.length) h+='<details class="recalt"><summary>録音の記録（確認用）</summary><pre class="small" style="white-space:pre-wrap">'+esc(lg.join('\n'))+'</pre></details>'; }
     if(recState==='ended'&&!(REC.ready&&REC.ready.length)) h+='<p class="small"><button type="button" class="btn sm" data-act="recappreload">録音を読み込み直す</button></p>';
     h+='<div class="chips">'+chk('recfile',!!consent.sent,'文字起こしを、下の欄に貼った')+'</div>';
   } else {
@@ -736,10 +744,16 @@ function hookSub(f){
   // 姿勢チェックのカメラを、この画面（問診票）から開く。iPadは別の画面がカメラを使うと録音のマイクを止めるため、同じ画面で開けば録音が途切れない
   try{
     const md=f.contentWindow&&f.contentWindow.navigator&&f.contentWindow.navigator.mediaDevices;
-    if(md&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){ const own=c=>navigator.mediaDevices.getUserMedia(c).then(s=>{
-      if(c&&c.video&&!c.audio&&REC.want){ setTimeout(recKick,1200);
-        s.getVideoTracks().forEach(t=>{ const st=t.stop.bind(t); t.stop=()=>{ st(); setTimeout(recKick,1200); }; }); }
-      return s; }); try{ Object.defineProperty(md,'getUserMedia',{value:own,configurable:true,writable:true}); }catch(e){ md.getUserMedia=own; } }
+    if(md&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){ const own=async c=>{
+      if(!(c&&c.video&&!c.audio&&REC.want)) return navigator.mediaDevices.getUserMedia(c);
+      rlog('カメラを開く');
+      let s=null, vs;
+      // カメラとマイクを1回で開く（iPadで別々に開くとマイクが黙るため）
+      try{ s=await navigator.mediaDevices.getUserMedia(Object.assign({},c,{audio:REC_AUDIO})); }catch(e){ rlog('カメラとマイクを一緒に開けない：'+(e&&e.name)); }
+      if(s&&s.getAudioTracks().length){ vs=new MediaStream(s.getVideoTracks()); recKick(new MediaStream(s.getAudioTracks()),'カメラ'); }
+      else { vs=s||await navigator.mediaDevices.getUserMedia(c); setTimeout(()=>recKick(null,'カメラ'),1200); }
+      vs.getVideoTracks().forEach(t=>{ const st=t.stop.bind(t); t.stop=()=>{ st(); rlog('カメラを閉じる'); setTimeout(()=>recKick(null,'カメラ後'),1200); }; });
+      return vs; }; try{ Object.defineProperty(md,'getUserMedia',{value:own,configurable:true,writable:true}); }catch(e){ md.getUserMedia=own; } }
   }catch(e){}
   try{
     const d=f.contentDocument; if(!d) return;
@@ -843,7 +857,7 @@ function startHTML(){
   '<div class="posejump"><a class="btn sm" href="../">スタッフ用：姿勢チェックへ</a><span class="small"><span class="nw">2回目以降の来院など、</span><span class="nw">問診票を使わずに測るとき</span></span></div>'+
   '<div class="updbox"><button type="button" class="btn sm" data-act="reloadapp">最新版に更新する</button><div class="small">更新があったときは、このボタンを押すと最新の状態になります。<br><span style="white-space:nowrap">（この版の更新日時：'+APP_VER+'）</span></div></div></main>';
 }
-const APP_VER='2026年12月4日 09:42';
+const APP_VER='2026年12月4日 09:49';
 function draftHTML(){
   const d=new Date(draft.savedAt), hm=d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
   return '<div class="alert pre draftb"><b>前回の続きがあります（'+hm+'に保存）。</b><br>画面が読み込み直されたときの、自動保存です。</div><button type="button" class="btn primary wide" data-act="resume">続きから始める</button><button type="button" class="btn wide" data-act="newstart">新しく始める（前回の内容は消えます）</button>';
