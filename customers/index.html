@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月4日 15:20';
+const APP_VER='2026年12月4日 15:30';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -231,17 +231,23 @@ function updateSumBanner(){
     el.className="sumstat"+(mine&&S.st?" show":"")+(S.st==="done"?" done":"");
     if(!mine||!S.st){el.innerHTML="";return}
     const sec=Math.round((Date.now()-S.t0)/1000);
-    el.innerHTML=S.st==="running"?`<span class="spin"></span>要約しています…(ショートカットを実行中。${sec}秒)`:
+    el.innerHTML=S.st==="running"?`<span class="spin"></span>要約しています…(ショートカットを実行中。${sec}秒)<br><span style="font-weight:400">終わると、このアプリに戻ります。戻っても表示が変わらないときは、「要約を貼る」を押してください。</span>`:
       S.st==="back"?`アプリに戻りました。要約が終わっていれば、「要約を貼る」を押してください。(実行から${sec}秒)`:
       S.st==="ready"?`✓ 要約ができています。「要約を貼る」を押してください。`:
       `✓ 要約が完了しました(${esc(S.at)})。内容を確認して、「会話の記録を保存」を押してください。`;
   });
-  document.querySelectorAll("[data-pastesum]").forEach(b=>b.classList.toggle("hl",window._sum.key===b.dataset.pastesum&&["back","ready"].includes(window._sum.st)));
+  document.querySelectorAll("[data-pastesum]").forEach(b=>b.classList.toggle("hl",window._sum.key===b.dataset.pastesum&&["running","back","ready"].includes(window._sum.st)));
 }
-setInterval(()=>{if(window._sum.st==="running"||window._sum.st==="back")updateSumBanner()},1000);
+window._blurred=false;
+window.addEventListener("blur",()=>{if(window._sum.st==="running")window._blurred=true});
+setInterval(()=>{
+  if(window._sum.st==="running"&&window._blurred&&document.hasFocus())sumBackFromShortcut();
+  if(window._sum.st==="running"||window._sum.st==="back")updateSumBanner();
+},1000);
+document.addEventListener("pointerdown",()=>{if(window._sum.st==="running"&&window._blurred)sumBackFromShortcut()},true);
 async function sumBackFromShortcut(){
   const S=window._sum;if(S.st!=="running")return;
-  S.st="back";updateSumBanner();
+  window._blurred=false;S.st="back";updateSumBanner();
   try{
     const t=(await navigator.clipboard.readText()).trim();
     if(t&&t!==(window._sumSent||"").trim()&&!t.startsWith("次の整体の施術中の会話を")){
@@ -346,7 +352,7 @@ async function renderDetail(){
   box.querySelectorAll("[data-runsum]").forEach(b=>b.onclick=async()=>{
     const t=trOf(b.dataset.runsum);if(!t)return alert("先に、文字起こしを入力してください");
     try{await navigator.clipboard.writeText(sumPrompt(t))}catch{return alert("クリップボードに入れられませんでした。「依頼文だけコピー」を使ってください。")}
-    window._sumKey=b.dataset.runsum;window._sumSent=sumPrompt(t);window._sum={key:b.dataset.runsum,st:"running",t0:Date.now(),at:""};updateSumBanner();
+    window._sumKey=b.dataset.runsum;window._sumSent=sumPrompt(t);window._sum={key:b.dataset.runsum,st:"running",t0:Date.now(),at:""};window._blurred=false;updateSumBanner();
     location.href="shortcuts://run-shortcut?name="+encodeURIComponent("セキネ要約");
   });
   box.querySelectorAll("[data-pastesum]").forEach(b=>b.onclick=async()=>{
