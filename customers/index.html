@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月4日 19:35';
+const APP_VER='2026年12月4日 19:40';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -319,7 +319,7 @@ function convHtml(r){
     <p class="muted small" style="margin-top:0">「要約する」→ ショートカット「セキネ要約」が、Macの中だけで要約します → このページに戻って「要約を貼る」→「会話の記録を保存」。外部には送りません。</p>
     <div class="muted">要約(施術の記録として保管)</div>
     <textarea rows="6" data-cv="${esc(r.key)}" data-f="summary" placeholder="要約を貼り付けるか、直接入力してください">${esc(cv.summary||"")}</textarea>
-    <label class="opt" style="margin-top:8px"><input type="checkbox" data-cv="${esc(r.key)}" data-f="recordingDeleted" ${cv.recordingDeleted?"checked":""}> iPadとMacの録音ファイルを削除しました</label>
+    <label class="opt" style="margin-top:8px"><input type="checkbox" data-cv="${esc(r.key)}" data-f="recordingDeleted" ${cv.recordingDeleted?"checked":""}> iPadで「回答を消して終了」を押した(録音も一緒に消えます)</label>
     <p><button data-savecv="${esc(r.key)}">会話の記録を保存</button> <button class="danger" data-delfull="${esc(r.key)}">文字起こしの全文を消す</button>${cv.at?` <span class="muted small">保存:${esc(new Date(cv.at).toLocaleString("ja-JP"))}</span>`:""}</p></div>`;
 }
 function lookupBlock(id,L){
