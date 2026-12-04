@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月4日 17:10';
+const APP_VER='2026年12月4日 17:20';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -356,7 +356,7 @@ async function renderDetail(){
     if(r.staff?.counseling)delete r.staff.counseling.trans;
     await put("records",r);await renderList();renderDetail();
   });
-  const sumPrompt=t=>"以下は、整体院での施術中の会話の文字起こしです。会話全体の要点を掻い摘んで、5行以内の短い要約にしてください。文字起こしをそのまま書き写したり、整えて並べ直したりはしないでください。会話にないことは書かないでください。\n\n--- 文字起こし ここから ---\n"+t+"\n--- 文字起こし ここまで ---\n\n上の会話の要約(5行以内)だけを書いてください。";
+  const sumPrompt=t=>"以下は、整体院での施術中の会話の文字起こしです。会話全体の要点を掻い摘んで、要約してください。長さは会話の長さに合わせ、大事な話が抜けない程度に(元の文章のおよそ5分の1が目安)。文字起こしをそのまま書き写したり、整えて並べ直したりはしないでください。会話にないことは書かないでください。\n\n--- 文字起こし ここから ---\n"+t+"\n--- 文字起こし ここまで ---\n\n上の会話の要約だけを書いてください。";
   const trOf=k=>box.querySelector(`textarea[data-cv="${k}"][data-f="transcript"]`).value.trim();
   const sumTa=k=>box.querySelector(`textarea[data-cv="${k}"][data-f="summary"]`);
   box.querySelectorAll("[data-copyprompt]").forEach(b=>b.onclick=async()=>{
