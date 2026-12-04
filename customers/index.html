@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月4日 19:40';
+const APP_VER='2026年12月4日 19:50';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -250,23 +250,25 @@ const hwItems=r=>{const o=[];
   return o};
 const LOOKMAP={job:["job"],hosp:["hospDept","hospRes_other"],ill:["ill_other"],alg:["algText"],sur:["surText"],cur:["curText"],med:["medText"],exe:["exeText"],hob:["hob"],how:["howSns","how_other","howRef"]};
 const safeUrl=u=>/^https:\/\//.test(u||"")?u:"";
-window._sum={key:"",st:"",t0:0,at:""};
+window._sum={key:"",st:"",t0:0,at:"",f:"summary"};
+const SUMF=()=>window._sum.f||"summary";
+const SUMW=()=>SUMF()==="lineText"?{run:"お客様向けの文面を作っています",paste:"文面を貼る",name:"文面",save:"文面を保存"}:{run:"要約しています",paste:"要約を貼る",name:"要約",save:"会話の記録を保存"};
 function updateSumBanner(){
   const S=window._sum;
   document.querySelectorAll("[data-sumstat]").forEach(el=>{
-    const mine=el.dataset.sumstat===S.key;
+    const mine=el.dataset.sumstat===S.key&&(el.dataset.sumf||"summary")===SUMF();const W=SUMW();
     el.className="sumstat"+(mine&&S.st?" show":"")+(S.st==="done"?" done":"");
     if(!mine||!S.st){el.innerHTML="";return}
     const sec=Math.round((Date.now()-S.t0)/1000);
     const KEY='<b style="font-size:1.15em;background:#fff;color:#1d6b80;padding:1px 8px;border-radius:6px;border:1px solid #1d6b80">⌘ V</b>';
-    el.innerHTML=S.st==="running"?`<span class="spin"></span>要約しています…(${sec}秒)<br><span style="font-weight:400">ショートカットが終わると、このアプリに戻ります。戻ったら、黄色い枠の「要約を貼る」を押してください(Safariの「ペースト」が出たら、それも押します)。キーボードなら ${KEY} でも入ります。</span>`:
-      S.st==="back"?`アプリに戻りました。黄色い枠の「要約を貼る」を押してください(「ペースト」が出たら、それも押します)。${KEY} でも入ります。(実行から${sec}秒)`:
-      S.st==="notyet"?`⚠ まだ要約が終わっていません(クリップボードは依頼文のままです)。少し待ってから、もう一度「要約を貼る」を押してください。`:
-      S.st==="empty"?`⚠ クリップボードが空でした。もう一度「要約する」を押してください。`:
-      `✓ 要約が完了しました(${esc(S.at)})。内容を確認して、「会話の記録を保存」を押してください。`;
+    el.innerHTML=S.st==="running"?`<span class="spin"></span>${W.run}…(${sec}秒)<br><span style="font-weight:400">ショートカットが終わると、このアプリに戻ります。戻ったら、黄色い枠の「${W.paste}」を押してください(Safariの「ペースト」が出たら、それも押します)。キーボードなら ${KEY} でも入ります。</span>`:
+      S.st==="back"?`アプリに戻りました。黄色い枠の「${W.paste}」を押してください(「ペースト」が出たら、それも押します)。${KEY} でも入ります。(実行から${sec}秒)`:
+      S.st==="notyet"?`⚠ まだ${W.name}ができていません(クリップボードは依頼文のままです)。少し待ってから、もう一度「${W.paste}」を押してください。`:
+      S.st==="empty"?`⚠ クリップボードが空でした。もう一度やり直してください。`:
+      `✓ ${W.name}ができました(${esc(S.at)})。内容を確認して、「${W.save}」を押してください。`;
     el.className="sumstat show"+(S.st==="done"?" done":"");
   });
-  document.querySelectorAll("[data-pastesum]").forEach(b=>b.classList.toggle("hl",window._sum.key===b.dataset.pastesum&&["running","back","notyet"].includes(window._sum.st)));
+  document.querySelectorAll("[data-pastesum]").forEach(b=>b.classList.toggle("hl",window._sum.key===b.dataset.pastesum&&(b.dataset.pf||"summary")===SUMF()&&["running","back","notyet"].includes(window._sum.st)));
 }
 window._blurred=false;
 window.addEventListener("blur",()=>{if(window._sum.st==="running")window._blurred=true});
@@ -279,8 +281,8 @@ async function sumBackFromShortcut(){
   const S=window._sum;if(S.st!=="running")return;
   window._blurred=false;S.st="back";updateSumBanner();focusSum(S.key);
 }
-function focusSum(key){const ta=document.querySelector(`#detail textarea[data-cv="${key}"][data-f="summary"]`);if(ta){ta.focus();ta.scrollIntoView({block:"center",behavior:"smooth"})}}
-const isPromptText=t=>t===(window._sumSent||"").trim()||t.startsWith("次の整体の施術中の会話を")||t.startsWith("以下は、整体院での施術中の会話の文字起こしです")||t.startsWith("以下は、整体院での施術中の会話を、音声から");
+function focusSum(key){const ta=document.querySelector(`#detail textarea[data-cv="${key}"][data-f="${SUMF()}"]`);if(ta){ta.focus();ta.scrollIntoView({block:"center",behavior:"smooth"})}}
+const isPromptText=t=>t===(window._sumSent||"").trim()||t.startsWith("次の整体の施術中の会話を")||t.startsWith("以下は、整体院での施術中の会話の文字起こしです")||t.startsWith("以下は、整体院での施術中の会話を、音声から")||t.startsWith("整体セキネのスタッフとして、今日来院されたお客様に");
 /* 要約を要約欄に入れる(⌘V・ボタン共通)。結果を必ず帯に出す */
 /* 要約の見た目を整える: 記号を「・」に、太字や見出しを外し、改行がなければ1文ずつ行に分ける */
 function tidySummary(t){
@@ -288,20 +290,28 @@ function tidySummary(t){
   if(!/\n/.test(t)&&t.length>60)t=t.split(/(?<=。)/).map(x=>x.trim()).filter(Boolean).map(x=>/^・/.test(x)?x:"・"+x).join("\n");
   return t.replace(/\n{3,}/g,"\n\n").trim();
 }
+/* お客様向け文面: 記号や見出しを外し、改行がなければ1文ずつ改行 */
+function tidyLine(t){
+  t=t.replace(/\r/g,"").replace(/\*\*(.+?)\*\*/g,"$1").replace(/^#+\s*/gm,"").replace(/^\s*(?:[-*•●・]|\d+[.)、])\s*/gm,"").replace(/^[「『](.*)[」』]$/s,"$1");
+  t=t.replace(/^\s*(本日のお話|件名)[::]?\s*\n/,"");
+  t=t.split("\n").map(l=>l.split(/(?<=。)/).map(x=>x.trim()).filter(Boolean).join("\n")).join("\n");
+  return t.replace(/\n{3,}/g,"\n\n").trim();
+}
 function applySummary(key,t){
   const S=window._sum;t=(t||"").trim();
   if(!t){S.key=key;S.st="empty";updateSumBanner();return false}
   if(isPromptText(t)){S.key=key;S.st="notyet";updateSumBanner();return false}
-  t=tidySummary(t);
-  const ta=document.querySelector(`#detail textarea[data-cv="${key}"][data-f="summary"]`);if(!ta)return false;
+  const f=SUMF();
+  t=f==="lineText"?tidyLine(t):tidySummary(t);
+  const ta=document.querySelector(`#detail textarea[data-cv="${key}"][data-f="${f}"]`);if(!ta)return false;
   ta.value=t;ta.dispatchEvent(new Event("input",{bubbles:true}));
-  window._sum={key,st:"done",t0:S.t0||Date.now(),at:new Date().toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"})};updateSumBanner();
+  window._sum={key,f,st:"done",t0:S.t0||Date.now(),at:new Date().toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"})};updateSumBanner();
   return true;
 }
 /* ⌘V(貼り付け)を受け取る。要約の待ち中は、どこで押しても要約欄に入れる */
 document.addEventListener("paste",e=>{
   const S=window._sum;if(!S.key||!["running","back","notyet","empty"].includes(S.st))return;
-  const el=e.target,isSum=el&&el.dataset&&el.dataset.cv===S.key&&el.dataset.f==="summary";
+  const el=e.target,isSum=el&&el.dataset&&el.dataset.cv===S.key&&el.dataset.f===SUMF();
   const isOtherField=el&&(el.tagName==="TEXTAREA"||el.tagName==="INPUT")&&!isSum;
   if(isOtherField)return;
   e.preventDefault();applySummary(S.key,e.clipboardData.getData("text"));
@@ -394,6 +404,7 @@ async function renderDetail(){
     if(r.staff?.counseling)delete r.staff.counseling.trans;
     await put("records",r);await renderList();renderDetail();
   });
+  const linePrompt=(t,isSum)=>"整体セキネのスタッフとして、今日来院されたお客様にLINEで送る「本日のお話」の文面を書いてください。下は"+(isSum?"施術中の会話の要約":"施術中の会話を音声から自動で文字にしたもの(聞き間違い・変換ミスがあるので、文脈から正しい言葉に直して読んでください)")+"です。\n\n【内容】今日お聞きしたお体の状態や、お話しした内容のふりかえり。会話にあれば、おすすめしたセルフケアや、次回に向けてのこと。\n【書き方】\n・お客様に語りかける、やさしく丁寧な言葉で(です・ます)\n・最初は「本日はご来院ありがとうございました。」\n・全体で4〜8文くらい。1文ごとに改行する\n・見出し、記号(・#*)、絵文字は使わない\n・病名を決めつけたり、効果を約束したりしない\n・料金、院内の事情、スタッフ向けのメモ、ご家族などの立ち入った話は入れない\n・会話にないことは書かない\n\n--- ここから ---\n"+t+"\n--- ここまで ---\n\n上をもとに、お客様に送る文面だけを書いてください。";
   const sumPrompt=t=>"以下は、整体院での施術中の会話を、音声から自動で文字にしたものです。会話全体の要点を掻い摘んで、要約してください。\n\n【誤変換を直す】自動の文字起こしなので、聞き間違い・変換ミスがたくさんあります(同じ音の別の言葉、カタカナ語や地名・人名の間違いなど)。前後の文脈から本当に言いたかった言葉を考えて、正しい言葉に直して要約してください。\n\n【書き方】\n・話題ごとに分け、1行に1つの要点を「・」で始めて書く\n・1行は短く、1文だけにする\n・話題が変わるところは1行空ける\n・見出し記号(#や*)や太字は使わない\n・長さは会話の長さに合わせ、大事な話が抜けない程度に(元の文章のおよそ5分の1が目安)\n・文字起こしをそのまま書き写したり、順に言い換えたりしない\n・会話にないことは書かない\n\n--- 文字起こし ここから ---\n"+t+"\n--- 文字起こし ここまで ---\n\n上の会話の要約だけを、上の書き方で書いてください。";
   const trOf=k=>box.querySelector(`textarea[data-cv="${k}"][data-f="transcript"]`).value.trim();
   const sumTa=k=>box.querySelector(`textarea[data-cv="${k}"][data-f="summary"]`);
@@ -413,17 +424,25 @@ async function renderDetail(){
     for(const a of links){a.click();await new Promise(r=>setTimeout(r,400))}
   });
   box.querySelectorAll("[data-runsum]").forEach(b=>b.onclick=async()=>{
-    const t=trOf(b.dataset.runsum);if(!t)return alert("先に、文字起こしを入力してください");
-    try{await navigator.clipboard.writeText(sumPrompt(t))}catch{return alert("クリップボードに入れられませんでした。「依頼文だけコピー」を使ってください。")}
-    window._sumKey=b.dataset.runsum;window._sumSent=sumPrompt(t);window._sum={key:b.dataset.runsum,st:"running",t0:Date.now(),at:""};window._blurred=false;updateSumBanner();focusSum(b.dataset.runsum);
+    const k=b.dataset.runsum,f=b.dataset.pf||"summary";let P;
+    if(f==="lineText"){
+      const sm=(sumTa(k)?.value||"").trim(),tr=(box.querySelector(`textarea[data-cv="${k}"][data-f="transcript"]`)?.value||"").trim();
+      if(!sm&&!tr)return alert("先に、会話の記録(文字起こしか要約)を入れてください");
+      const ta=box.querySelector(`textarea[data-cv="${k}"][data-f="lineText"]`);
+      if(ta&&ta.value.trim()&&ta.value.trim()!==sm&&!confirm("本日のお話に、すでに文面があります。作り直して置き換えますか?"))return;
+      P=linePrompt(sm||tr,!!sm);
+    }else{const t=trOf(k);if(!t)return alert("先に、文字起こしを入力してください");P=sumPrompt(t)}
+    try{await navigator.clipboard.writeText(P)}catch{return alert("クリップボードに入れられませんでした。")}
+    window._sumKey=k;window._sumSent=P;window._sum={key:k,f,st:"running",t0:Date.now(),at:""};window._blurred=false;updateSumBanner();focusSum(b.dataset.runsum);
     window._launching=true;setTimeout(()=>window._launching=false,3000);
     location.href="shortcuts://run-shortcut?name="+encodeURIComponent("セキネ要約");
   });
   box.querySelectorAll("[data-pastesum]").forEach(b=>b.onclick=async()=>{
     const k=b.dataset.pastesum;let t;
-    try{t=await navigator.clipboard.readText()}catch{window._sum={...window._sum,key:k,st:"back",t0:window._sum.t0||Date.now()};updateSumBanner();focusSum(k);return}
-    const ta=sumTa(k);
-    if(ta.value.trim()&&!isPromptText(t.trim())&&ta.value.trim()!==t.trim()&&!confirm("要約欄に、すでに入力があります。置き換えますか?"))return;
+    const f=b.dataset.pf||"summary";if(window._sum.f!==f)window._sum={...window._sum,f};
+    try{t=await navigator.clipboard.readText()}catch{window._sum={...window._sum,key:k,f,st:"back",t0:window._sum.t0||Date.now()};updateSumBanner();focusSum(k);return}
+    const ta=box.querySelector(`textarea[data-cv="${k}"][data-f="${f}"]`);
+    if(f==="summary"&&ta.value.trim()&&!isPromptText(t.trim())&&ta.value.trim()!==t.trim()&&!confirm("要約欄に、すでに入力があります。置き換えますか?"))return;
     applySummary(k,t);
   });
   box.querySelectorAll("[data-save]").forEach(b=>b.onclick=async()=>{await saveTranscripts(b.dataset.save);await renderList();renderDetail()});
@@ -490,7 +509,9 @@ async function lineHtml(v){
     :`<p class="muted small">まだありません。姿勢アプリの「顧客管理へ渡す(LINE画像つき)」で届きます。</p>`;
   if(intake){
     const txt=cv.lineText!==undefined?cv.lineText:(cv.summary||"");
-    h+=`<div class="muted" style="margin-top:10px">本日のお話(会話の要約から。お客様向けに直してください)</div>
+    h+=`<div class="muted" style="margin-top:10px">本日のお話(お客様向けの文面)</div>
+      <p style="margin:4px 0"><button data-runsum="${esc(intake.key)}" data-pf="lineText">お客様向けに作る(Mac内のショートカット)</button> <button class="ghost" data-pastesum="${esc(intake.key)}" data-pf="lineText">文面を貼る</button></p>
+      <div class="sumstat" data-sumstat="${esc(intake.key)}" data-sumf="lineText"></div>
       <textarea rows="6" data-cv="${esc(intake.key)}" data-f="lineText" placeholder="会話の要約を保存すると、ここに入ります">${esc(txt)}</textarea>
       <p><button class="ghost" data-savecv="${esc(intake.key)}">文面を保存</button> <button data-mkline="${esc(intake.key)}" data-name="${esc(intake.patient?.name||"")}" data-date="${esc(vdate(v))}">本日のお話の画像を作る</button></p>
       <div data-lineout="${esc(intake.key)}"></div>`;
