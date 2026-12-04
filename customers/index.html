@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月4日 22:30';
+const APP_VER='2026年12月4日 22:45';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -282,7 +282,7 @@ function updateSumBanner(){
       S.st==="back"?`アプリに戻りました。黄色い枠の「${W.paste}」を押してください(「ペースト」が出たら、それも押します)。${KEY} でも入ります。(実行から${sec}秒)`:
       S.st==="notyet"?`⚠ まだ${W.name}ができていません(クリップボードは依頼文のままです)。少し待ってから、もう一度「${W.paste}」を押してください。`:
       S.st==="empty"?`⚠ クリップボードが空でした。もう一度やり直してください。`:
-      S.saved?`✓ ${SUMF()==="summary"?"要約"+(S.img?"と本日のお話":""):"本日のお話"}ができて、保存しました(${esc(S.at)})。${S.img?"LINE用の画像も作りました。":""}直したいところがあれば直して、「${W.save}」${S.img?"と「本日のお話の画像を作る」":""}を押してください。`:
+      S.saved?`✓ ${SUMF()==="summary"?"要約"+(S.img?"と本日のお話":""):"本日のお話"}ができて、保存しました(${esc(S.at)})。直したいところがあれば直して、「${W.save}」を押してください。${SUMF()==="lineText"?"LINEには「文面をコピー」で貼れます。":""}`:
       `✓ ${W.name}ができました(${esc(S.at)})。内容を確認して、「${W.save}」を押してください。`;
     el.className="sumstat show"+(S.st==="done"?" done":"");
   });
@@ -320,7 +320,6 @@ async function autoFinish(key,noImg){
   try{await saveConv(key)}catch(e){return}
   document.querySelectorAll(`#detail [data-cv="${key}"]`).forEach(x=>x.dataset.orig=x.type==="checkbox"?String(x.checked):x.value);
   const lt=document.querySelector(`#detail textarea[data-cv="${key}"][data-f="lineText"]`);
-  if(!noImg&&lt&&lt.value.trim()){document.querySelector(`#detail [data-mkline="${key}"]`)?.click();window._sum.img=true}
   if(!noImg)window._sum.saved=true;updateSumBanner();
 }
 function applySummary(key,t){
@@ -454,6 +453,11 @@ async function renderDetail(){
     const t=trOf(b.dataset.copyprompt);if(!t)return alert("先に、文字起こしを入力してください");
     try{await navigator.clipboard.writeText(sumPrompt(t));alert("コピーしました。要約に使う場所に貼り付けてください。")}catch{alert("コピーできませんでした。文字起こしを選んで、手でコピーしてください。")}
   });
+  box.querySelectorAll("[data-copyline]").forEach(b=>b.onclick=async()=>{
+    const ta=box.querySelector(`textarea[data-cv="${b.dataset.copyline}"][data-f="lineText"]`);const t=(ta?.value||"").trim();
+    if(!t)return alert("本日のお話の文面がありません。先に「要約する」を押してください。");
+    try{await navigator.clipboard.writeText(t);const o=b.textContent;b.textContent="✓ コピーしました";setTimeout(()=>b.textContent=o,2500)}catch{ta.select();alert("コピーできませんでした。文面を選んで、右クリック→「コピー」してください。")}
+  });
   box.querySelectorAll("[data-mkline]").forEach(b=>b.onclick=async()=>{
     const ta=box.querySelector(`textarea[data-cv="${b.dataset.mkline}"][data-f="lineText"]`);const t=ta.value.trim();
     if(!t)return alert("先に、本日のお話の文面を入れてください");
@@ -462,7 +466,7 @@ async function renderDetail(){
   });
   box.querySelectorAll("[data-saveall]").forEach(b=>b.onclick=async()=>{
     const card=b.closest(".card");const links=[...card.querySelectorAll("a[download]")];
-    if(!links.length)return alert("保存できる画像がありません。先に「本日のお話の画像を作る」を押してください。");
+    if(!links.length)return alert("保存できる画像がありません。姿勢アプリのLINE用画像が届いているか確認してください。");
     // お名前つきの1つのまとめ(zip)にする。Safariが自動でフォルダに開きます
     const files=[];const seen=new Set();
     for(const a of links){let n=a.getAttribute("download")||"image.jpg";if(seen.has(n))continue;seen.add(n);files.push({name:n,data:new Uint8Array(await (await fetch(a.href)).arrayBuffer())})}
@@ -562,10 +566,10 @@ async function lineHtml(v){
       <p style="margin:4px 0"><button data-runsum="${esc(intake.key)}" data-pf="lineText">お客様向けに作る</button> <button class="ghost" data-pastesum="${esc(intake.key)}" data-pf="lineText">文面を貼る</button></p>
       <div class="sumstat" data-sumstat="${esc(intake.key)}" data-sumf="lineText"></div>
       <textarea rows="6" data-cv="${esc(intake.key)}" data-f="lineText" placeholder="会話の要約を保存すると、ここに入ります">${esc(txt)}</textarea>
-      <p><button class="ghost" data-savecv="${esc(intake.key)}">文面を保存</button> <button data-mkline="${esc(intake.key)}" data-name="${esc(intake.patient?.name||"")}" data-date="${esc(vdate(v))}">本日のお話の画像を作る</button></p>
+      <p><button class="ghost" data-savecv="${esc(intake.key)}">文面を保存</button> <button data-copyline="${esc(intake.key)}">文面をコピー</button> <span class="muted small">LINEの入力欄で右クリック→「ペースト」→送信</span></p>
       <div data-lineout="${esc(intake.key)}"></div>`;
   }
-  h+=`<p><button data-saveall="${esc(v.id)}" data-name="${esc(v.items.find(i=>i.patient?.name)?.patient?.name||"")}" data-date="${esc(vdate(v))}">画像をまとめて保存</button> <span class="muted small">「ダウンロード」に「LINE資料_お名前様_日付」のフォルダで入ります。LINEのトークに、まとめてドラッグして送れます。</span></p></div>`;
+  h+=`<p><button data-saveall="${esc(v.id)}" data-name="${esc(v.items.find(i=>i.patient?.name)?.patient?.name||"")}" data-date="${esc(vdate(v))}">画像をまとめて保存</button> <span class="muted small">「ダウンロード」に「LINE資料_お名前様_日付」で入ります(ダブルクリックでフォルダに)。画像をLINEのトークに、まとめてドラッグして送れます。</span></p></div>`;
   return h;
 }
 function makeLineImage(name,date,text){
