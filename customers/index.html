@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月4日 18:30';
+const APP_VER='2026年12月4日 18:40';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -515,8 +515,9 @@ async function visitHtml(v){
   let h=`<div class="card"><h3>${esc(vdate(v))} の来院</h3>`;
   for(const r of v.items.sort((a,b)=>a.kind.localeCompare(b.kind))){
     if(r.kind==="intake"){
-      h+=`<h4>問診票</h4>`;
-      if(needsTranscript(r)){
+      const rep=r.visitType==="repeat";
+      h+=rep?`<h4>2回目以降の来院(問診票なし)</h4>`:`<h4>問診票</h4>`;
+      if(rep){}else if(needsTranscript(r)){
         const tr=r.transcript||{};const shown=new Set();
         h+=hwItems(r).map(i=>{const t=tr[i.tk];let rd="";return `<div class="two" style="margin-bottom:12px"><div><div class="muted">${esc(i.label)}(手書き)</div><img class="ink" src="${esc(i.img)}" alt="手書き"></div>
           <div><div class="muted">正字(文字に直した内容) ${t?'<span class="badge ok">済</span>':'<span class="badge">正字待ち</span>'}</div>
@@ -526,7 +527,7 @@ async function visitHtml(v){
         if(rest.length)h+=`<details open><summary>口頭問診で調べた内容</summary>${rest.map(k=>lookupBlock(k,r.staff.lookup[k])).join("")}</details>`;
       }else if(r.a?.main){h+=`<p><b>いちばんお困りのこと</b>:${esc(r.a.main)}</p>`}
       const a={...(r.a||{})};delete a.main;delete a.mainInk;
-      h+=`<details><summary>回答の一覧</summary>${rows(a)}</details>`;
+      if(!rep||Object.keys(a).length)h+=`<details><summary>回答の一覧</summary>${rows(a)}</details>`;
       h+=convHtml(r);
       if(r.staff){
         h+=`<details open><summary>口頭問診・カウンセリング</summary>`;
