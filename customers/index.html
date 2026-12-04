@@ -77,8 +77,8 @@ label.opt{display:block;padding:8px;border:1px solid var(--line);border-radius:8
 </header>
 <main>
   <div id="side">
-    <div id="drop"><span class="dragtxt">ここにファイルをドラッグ<br></span>(.json / .jpg / .m4a)<br><button id="bPick" style="margin-top:6px">ファイルを選ぶ</button>
-      <input type="file" id="fPick" multiple accept=".json,.jpg,.jpeg,.png,.m4a" hidden></div>
+    <div id="drop"><span class="dragtxt">ここにファイルをドラッグ<br></span>(.zip / .json / .jpg)<br><button id="bPick" style="margin-top:6px">ファイルを選ぶ</button>
+      <input type="file" id="fPick" multiple accept=".zip,.json,.jpg,.jpeg,.png,.m4a" hidden></div>
     <input type="search" id="q" placeholder="お名前・フリガナ・番号で探す">
     <div id="rows"></div>
     <div id="list"></div>
@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月4日 17:40';
+const APP_VER='2026年12月4日 18:10';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -120,8 +120,33 @@ async function nextCustomerId(){
 }
 
 /* ---------- 取り込み ---------- */
+// zip(1人分まとめ)を中身のファイルに展開する。外部の部品は使わず、ブラウザ内だけで処理
+async function unzipFile(f){
+  const b=new Uint8Array(await f.arrayBuffer()),dv=new DataView(b.buffer),out=[];
+  let e=b.length-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;
+  if(e<0)throw new Error("zipではありません");
+  const cnt=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);
+  for(let i=0;i<cnt;i++){
+    if(dv.getUint32(p,true)!==0x02014b50)break;
+    const meth=dv.getUint16(p+10,true),csz=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true);
+    const name=new TextDecoder().decode(b.subarray(p+46,p+46+nl));p+=46+nl+xl+cl;
+    if(name.endsWith("/")||/(^|\/)(__MACOSX|\._)/.test(name))continue;
+    const st=lo+30+dv.getUint16(lo+26,true)+dv.getUint16(lo+28,true),raw=b.subarray(st,st+csz);
+    let data;
+    if(meth===0)data=raw;
+    else if(meth===8)data=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
+    else continue;
+    out.push(new File([data],name.split("/").pop()));
+  }
+  return out;
+}
 async function importFiles(files){
-  files=[...files];const jsons=[],photos=[],audios=[];
+  files=[...files];const zbad=[];
+  for(const f of [...files])if(f.name.toLowerCase().endsWith(".zip")){
+    files.splice(files.indexOf(f),1);
+    try{files.push(...await unzipFile(f))}catch{zbad.push(f.name)}
+  }
+  const jsons=[],photos=[],audios=[];
   for(const f of files){
     const n=f.name.toLowerCase();
     if(n.endsWith(".json"))jsons.push(f);
@@ -129,7 +154,7 @@ async function importFiles(files){
     else if(n.endsWith(".m4a"))audios.push(f);
   }
   for(const f of photos){await put("photos",{key:f.name,data:await readURL(f)})}
-  let ok=0,skip=[];
+  let ok=0,skip=zbad.map(n=>n+"(zipを開けません)");
   for(const f of jsons){
     let d;try{d=JSON.parse(await readText(f))}catch{skip.push(f.name+"(読めません)");continue}
     if(d.app!=="seitai-sekine"||!["intake","posture"].includes(d.kind)){skip.push(f.name+"(対象外)");continue}
