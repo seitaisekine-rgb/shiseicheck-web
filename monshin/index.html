@@ -869,12 +869,12 @@ const DRAFT_KEY='sekine_intake_draft_v1', DRAFT_MAX_MS=12*60*60*1000;
 let draft=readDraft(), draftTimer=null;
 function readDraft(){ try{ const s=localStorage.getItem(DRAFT_KEY); if(!s) return null; const d=JSON.parse(s); if(!d||!d.savedAt||Date.now()-d.savedAt>DRAFT_MAX_MS){ localStorage.removeItem(DRAFT_KEY); return null; } return d; }catch(e){ return null; } }
 function hasData(){ return consent.signed || consent.rec || Object.keys(a).some(k=>{const v=a[k]; return Array.isArray(v)?v.length:!!v;}) || marks.length>0 || gnote.trim() || Object.keys(staffNotes).some(k=>(staffNotes[k]||'').trim()) || Object.keys(counsel).some(k=>(counsel[k]||'').trim()) || Object.keys(staffInk).some(k=>Array.isArray(staffInk[k])&&staffInk[k].length); }
-function saveDraftNow(){ try{ if(!hasData()){ if(st!=='start') localStorage.removeItem(DRAFT_KEY); return; } localStorage.setItem(DRAFT_KEY,JSON.stringify({savedAt:Date.now(),st:st==='start'?'q':st,idx:idx,consent:consent,recState:recState,recMode:recMode,a:a,marks:marks,createdAt:createdAt,rid:rid,staff:staff,staffTab:staffTab,staffNotes:staffNotes,gnote:gnote,counsel:counsel,staffInk:staffInk,staffLookup:staffLookup,hwRead:hwRead,repeatVisit:repeatVisit,cmpMode:cmpMode})); }catch(e){} }
+function saveDraftNow(){ try{ if(!hasData()){ if(st!=='start') localStorage.removeItem(DRAFT_KEY); return; } localStorage.setItem(DRAFT_KEY,JSON.stringify({savedAt:Date.now(),st:st==='start'?'q':st,idx:idx,consent:consent,recState:recState,recMode:recMode,a:a,marks:marks,createdAt:createdAt,rid:rid,staff:staff,staffTab:staffTab,staffNotes:staffNotes,gnote:gnote,counsel:counsel,staffInk:staffInk,staffLookup:staffLookup,hwRead:hwRead,repeatVisit:repeatVisit,cmpMode:cmpMode,repRec:repRec})); }catch(e){} }
 function saveDraftSoon(){ clearTimeout(draftTimer); draftTimer=setTimeout(saveDraftNow,400); }
 function clearDraft(){ clearTimeout(draftTimer); try{ localStorage.removeItem(DRAFT_KEY); }catch(e){} draft=null; }
 function restoreDraft(){
   const d=draft; if(!d) return;
-  repeatVisit=!!d.repeatVisit; cmpMode=d.cmpMode||''; a=d.a||{}; marks=d.marks||[]; createdAt=d.createdAt||createdAt; rid=d.rid||rid; staff=!!d.staff; staffTab=d.staffTab||'ans'; staffNotes=d.staffNotes||{}; gnote=d.gnote||''; counsel=Object.assign({proposal:'',talk:'',next:''},d.counsel||{}); staffInk=d.staffInk||{}; hwRead=d.hwRead||{}; staffLookup=d.staffLookup||{}; Object.values(staffLookup).forEach(L=>{ if(L){ L.busy=false; if(L.reading){ L.reading=false; L.sig=''; } } });
+  repeatVisit=!!d.repeatVisit; cmpMode=d.cmpMode||''; repRec=!!d.repRec; a=d.a||{}; marks=d.marks||[]; createdAt=d.createdAt||createdAt; rid=d.rid||rid; staff=!!d.staff; staffTab=d.staffTab||'ans'; staffNotes=d.staffNotes||{}; gnote=d.gnote||''; counsel=Object.assign({proposal:'',talk:'',next:''},d.counsel||{}); staffInk=d.staffInk||{}; hwRead=d.hwRead||{}; staffLookup=d.staffLookup||{}; Object.values(staffLookup).forEach(L=>{ if(L){ L.busy=false; if(L.reading){ L.reading=false; L.sig=''; } } });
   consent=Object.assign({signed:false,rec:false,strokes:[],png:'',gstrokes:[],gpng:'',signedAt:''},d.consent||{}); recState=d.recState||'none'; recMode=d.recMode||'vm'; if(recMode==='app'&&recState==='on'){ REC.want=true; recWatchOn(); } recAsk=false;
   st=(d.st==='review')?'review':(d.st==='consent'?'consent':'q'); idx=Math.max(0,Math.min(d.idx||0,PG().length-1)); draft=null;
 }
@@ -885,9 +885,9 @@ function record(){return {app:'seitai-sekine',kind:'intake',v:1,id:rid,visitId:r
   patient:{name:(a.name||'').trim(),kana:(a.kana||'').trim(),birth:birthISO(),tel:(a.tel||'').trim()},
   a:JSON.parse(JSON.stringify(a)),marks:JSON.parse(JSON.stringify(marks)),
   handwritingRead:hwReadClean(),
-  staff:{notes:cleanNotes(),general:gnote,counseling:JSON.parse(JSON.stringify(counsel)),ink:JSON.parse(JSON.stringify(staffInk)),handwriting:staffHw(),lookup:lkClean()},
+  staff:{repeatNotes:repeatNotesRec(),notes:cleanNotes(),general:gnote,counseling:JSON.parse(JSON.stringify(counsel)),ink:JSON.parse(JSON.stringify(staffInk)),handwriting:staffHw(),lookup:lkClean()},
   consent:consent.signed?{version:CONSENT_VER,signed:true,signedAt:consent.signedAt,recordingAgreed:!!consent.rec,recordingAgreedLaterAt:consent.recLaterAt||'',signature:consent.png,guardianSignature:consent.gpng||''}:null,
-  recording:{agreed:!!consent.rec,agreedLaterAt:consent.recLaterAt||'',state:recState,by:recMode==='app'?'app':'voicememo'},
+  recording:{agreed:!!consent.rec||(repeatVisit&&repRec),agreedBy:repeatVisit?'初回の同意書（来院時にスタッフが確認）':'',agreedLaterAt:consent.recLaterAt||'',state:recState,by:recMode==='app'?'app':'voicememo'},
   handwriting:Object.assign({main:inkPng(a.mainInk,900)},...Object.keys(PARTS).filter(k=>Array.isArray(a[k+'__oInk'])&&a[k+'__oInk'].length).map(k=>({[k+'_other']:inkPng(a[k+'__oInk'],900)})),...Object.keys(PARTS).filter(k=>k!=='main'&&Array.isArray(a[k+'Ink'])&&a[k+'Ink'].length).map(k=>({[k]:inkPng(a[k+'Ink'],900)})))};}
 function cleanNotes(){const o={}; Object.keys(staffNotes).forEach(k=>{if((staffNotes[k]||'').trim()) o[k]=staffNotes[k];}); return o;}
 
@@ -902,7 +902,7 @@ function startHTML(){
   '<div class="posejump" style="margin-top:8px;border-top:0;padding-top:0"><a class="btn sm" href="../">姿勢チェックだけ開く</a></div>'+
   '<div class="updbox"><button type="button" class="btn sm" data-act="reloadapp">最新版に更新する</button><div class="small">更新があったときは、このボタンを押すと最新の状態になります。<br><span style="white-space:nowrap">（この版の更新日時：'+APP_VER+'）</span></div></div></main>';
 }
-const APP_VER='2026年12月4日 17:56';
+const APP_VER='2026年12月4日 18:07';
 /* ---------- 2回目以降の来院（スタッフ用）：問診票を飛ばして、録音・姿勢チェック・まとめて送る ---------- */
 function repeatHTML(){
   return '<main class="wrap start"><div class="clinic">スタッフ用</div><h1 class="big">2回目以降の来院</h1>'+
@@ -929,7 +929,8 @@ function repStart(){
   if(!nm){ alert('お名前を入れてください。'); return; }
   a.name=nm; a.kana=kn; if(/^\d{4}-\d{2}-\d{2}$/.test(bd)){ const p=bd.split('-'); a.by=String(+p[0]); a.bm=String(+p[1]); a.bd=String(+p[2]); }
   createdAt=new Date().toISOString(); repeatVisit=true; cmpMode='';
-  recState=repRec?'todo':'none'; recAsk=repRec; st='review'; staff=true; staffTab='cn'; saveDraftNow(); render(true);
+  recState=repRec?'todo':'none'; recAsk=false; st='review'; staff=true; staffTab='ans'; saveDraftNow(); render(true);
+  if(repRec) recAppStart().then(()=>{ if(recState!=='on'){ recAsk=true; render(false); } });   // 押した流れのまま録音を始める
 }
 function draftHTML(){
   const d=new Date(draft.savedAt), hm=d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
@@ -1087,10 +1088,16 @@ function ptHTML(){
   if(!nm&&ag===''&&!bd) return '';
   return '<div class="ptb"><div class="ptn">'+(kn?'<small>'+esc(kn)+'</small>':'')+'<b>'+(nm?esc(nm)+' 様':'お名前の記入なし')+'</b></div>'+(ag!==''?'<div class="pta"><b>'+ag+'</b>歳</div>':'')+(bd?'<div class="ptd">'+esc(bd)+'生まれ</div>':'')+'</div>';
 }
+const RV_NOTES=[['rv_change','前回からの変化','施術のあと、どうだったか。よくなったこと、変わらないこと。'],['rv_today','今日の状態','今日のお悩み、痛みや張りの場所と強さ。'],['rv_concern','気になるところ・ご希望','今日、特にみてほしいところ。ご不安やご質問。'],['rv_life','体調・生活の変化','睡眠、仕事、運動、ストレス、お薬など。'],['rv_other','その他メモ','']];
+function repeatNotesRec(){ if(!repeatVisit) return null; const hr=hwReadClean(); return RV_NOTES.map(([k,t])=>({key:k,label:t,text:hr['s:'+k]||'',hasImage:!!(Array.isArray(staffInk['S_'+k])&&staffInk['S_'+k].length)})).filter(x=>x.hasImage||x.text); }
 function staffHTML(){
-  const tabs=[['ans','回答とメモ'],['cn','カウンセリング'],['sv','保存']].map(x=>'<button type="button" class="tab'+(staffTab===x[0]?' on':'')+'" data-act="tab" data-t="'+x[0]+'">'+x[1]+'</button>').join('');
+  const tabs=[['ans',repeatVisit?'今日のお話':'回答とメモ'],['cn','カウンセリング'],['sv','保存']].map(x=>'<button type="button" class="tab'+(staffTab===x[0]?' on':'')+'" data-act="tab" data-t="'+x[0]+'">'+x[1]+'</button>').join('');
   let h=topHTML('スタッフ用',false)+'<div class="tabs">'+recBarHTML()+'<div class="tabsin">'+tabs+'</div></div>'+(recAsk?recOverlayHTML():(recLater?recLaterHTML():''))+'<main class="wrap multi stf">'+ptHTML();
-  if(staffTab==='ans'){
+  if(staffTab==='ans'&&repeatVisit){
+    h+='<section class="qb"><h2>今日のお話</h2><p class="hint">お話をうかがいながら、Apple Pencilで書き込みます。書いた字は自動で文字にして、MacBookの顧客管理で直せます。</p></section>';
+    RV_NOTES.forEach(([k,t,hint])=>{ h+='<section class="qb"><h2>'+t+'</h2>'+(hint?'<p class="hint">'+hint+'</p>':'')+sInkBox(k,k==='rv_other'?'big3':'big3')+'</section>'; });
+    h+='<section class="qb"><div class="acts"><button type="button" class="btn primary" data-act="goposture">お話が終わったら：姿勢チェックへ</button></div><p class="small">戻るときは、姿勢チェックの「問診票へ」を押します。</p></section>';
+  } else if(staffTab==='ans'){
     h+='<section class="qb"><div class="acts"><button type="button" class="btn primary" data-act="goposture">口頭問診が終わったら：姿勢チェックへ</button></div><p class="small">このお客様のお名前などを引き継いで、姿勢の測定を始めます。戻るときは、姿勢チェックの「問診票へ」を押します。</p></section>';
     h+='<section class="qb"><h2>口頭問診の全体メモ</h2><p class="hint">回答の一覧を見ながら、聞き取った内容を、Apple Pencilで書き込めます。</p>'+(gnote.trim()?'<div class="memo-t">'+esc(gnote)+'</div>':'')+sInkBox('general','big3')+'</section>'+staffRows();
   } else if(staffTab==='cn'){
@@ -1315,7 +1322,7 @@ function bodyTap(k,ev,el){
 function updNext(){const b=document.getElementById('nextBtn'); if(b) b.textContent=nextLabel();}
 function next(){ if(idx>=PG().length-1){ pinOpen=false; pin=''; pinErr=false; if(!consent.signed){ st='consent'; staff=false; render(true); } else { st='review'; staff=false; render(true); buildReview(); } } else { idx++; render(true); } }
 function back(){ if(idx>0){ idx--; render(true); } }
-function resetAll(){ const _oldRid=rid; repeatVisit=false; cmpMode=''; recHardStop(); recClear(_oldRid).catch(()=>{}); recMode='vm'; REC.err=''; REC.warn=''; REC.ready=null; clearDraft(); staffTab='ans'; staffNotes={}; gnote=''; staffInk={}; staffLookup={}; hwRead={}; counsel={proposal:'',talk:'',next:'',trans:''}; staff=false; pinOpen=false; pin=''; pinErr=false; consent={signed:false,rec:false,strokes:[],png:'',gstrokes:[],gpng:'',signedAt:''}; recState='none'; recAsk=false; a={}; marks=[]; sheets=null; idx=0; st='start'; resetArmed=false; createdAt=new Date().toISOString(); rid=newId(); render(true); }
+function resetAll(){ const _oldRid=rid; repeatVisit=false; cmpMode=''; repRec=false; recHardStop(); recClear(_oldRid).catch(()=>{}); recMode='vm'; REC.err=''; REC.warn=''; REC.ready=null; clearDraft(); staffTab='ans'; staffNotes={}; gnote=''; staffInk={}; staffLookup={}; hwRead={}; counsel={proposal:'',talk:'',next:'',trans:''}; staff=false; pinOpen=false; pin=''; pinErr=false; consent={signed:false,rec:false,strokes:[],png:'',gstrokes:[],gpng:'',signedAt:''}; recState='none'; recAsk=false; a={}; marks=[]; sheets=null; idx=0; st='start'; resetArmed=false; createdAt=new Date().toISOString(); rid=newId(); render(true); }
 
 /* 手書きの枠：Apple Pencilの線だけを描く（ペンを一度でも使ったら、指・手のひらは無視） */
 let inkPenSeen=false, inkCur=null, inkPid=null;
