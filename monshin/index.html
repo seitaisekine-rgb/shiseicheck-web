@@ -691,9 +691,9 @@ async function recFiles(){
   const keys=Object.keys(segs).map(Number).sort((a,b)=>a-b);
   return keys.map((k,n)=>{ const L=segs[k], type=L[0].type||'audio/mp4', ext=/webm/.test(type)?'webm':'m4a'; return new File(L.map(c=>c.blob),base+(keys.length>1?'_'+(n+1):'')+'.'+ext,{type:type.split(';')[0]}); });
 }
-function recHardStop(){ REC.want=false; try{ if(REC.mr&&REC.mr.state!=='inactive') REC.mr.stop(); }catch(e){} try{ REC.stream&&REC.stream.getTracks().forEach(t=>t.stop()); }catch(e){} REC.mr=null; REC.stream=null; REC.started=0; REC.seg=0; }
+function recHardStop(){ REC.want=false; recCamOff(); try{ if(REC.mr&&REC.mr.state!=='inactive') REC.mr.stop(); }catch(e){} try{ REC.stream&&REC.stream.getTracks().forEach(t=>t.stop()); }catch(e){} REC.mr=null; REC.stream=null; REC.started=0; REC.seg=0; }
 async function recAppStop(){
-  REC.want=false; rlog('録音を終える');
+  REC.want=false; rlog('録音を終える'); recCamOff();
   const mr=REC.mr;
   if(mr&&mr.state!=='inactive'){ await new Promise(r=>{ mr.addEventListener('stop',()=>setTimeout(r,50),{once:true}); try{ mr.stop(); }catch(e){ r(); } }); }
   try{ REC.stream&&REC.stream.getTracks().forEach(t=>t.stop()); }catch(e){}
@@ -767,15 +767,23 @@ function openSub(url){
 }
 /* 姿勢チェック（枠の中）のカメラは、この画面から開く。iPadは別の画面がカメラを使うと録音のマイクを切るため */
 async function sekineCam(c){
-      if(!(c&&c.video&&!c.audio&&REC.want)) return navigator.mediaDevices.getUserMedia(c);
-      rlog('カメラを開く');
-      let s=null, vs;
-      // カメラとマイクを1回で開く（iPadで別々に開くとマイクが黙るため）
-      try{ s=await navigator.mediaDevices.getUserMedia(Object.assign({},c,{audio:REC_AUDIO})); }catch(e){ rlog('カメラとマイクを一緒に開けない：'+(e&&e.name)); }
-      if(s&&s.getAudioTracks().length){ vs=new MediaStream(s.getVideoTracks()); recKick(new MediaStream(s.getAudioTracks()),'カメラ'); }
-      else { vs=s||await navigator.mediaDevices.getUserMedia(c); setTimeout(()=>recKick(null,'カメラ'),1200); }
-      vs.getVideoTracks().forEach(t=>{ t.addEventListener('ended',()=>rlog('カメラが切れた')); const st=t.stop.bind(t); t.stop=()=>{ st(); rlog('カメラを閉じる'); setTimeout(()=>recKick(null,'カメラ後'),1200); }; });
-      return vs;}
+  if(!(c&&c.video&&!c.audio&&REC.want)) return navigator.mediaDevices.getUserMedia(c);
+  // iPadでは、カメラを一度止めると、その後のマイクが音を拾わなくなる（12/4実機の記録で判明）。
+  // そこで録音中は、カメラを止めずに「隠すだけ」にして、次に撮るときは同じカメラを使い回す。
+  const vt=REC.cam&&REC.cam.getVideoTracks()[0];
+  if(vt&&vt.readyState==='live'){ vt.enabled=true; rlog('カメラを開く（使い回し）'+(REC.stream&&REC.stream.getAudioTracks()[0]&&REC.stream.getAudioTracks()[0].readyState==='live'?'':'（マイク切れ）')); return new MediaStream([vt]); }
+  rlog('カメラを開く');
+  let s=null;
+  try{ s=await navigator.mediaDevices.getUserMedia(Object.assign({},c,{audio:REC_AUDIO})); }catch(e){ rlog('カメラとマイクを一緒に開けない：'+(e&&e.name)); }
+  if(s&&s.getAudioTracks().length){ recKick(new MediaStream(s.getAudioTracks()),'カメラ'); }
+  else { s=s||await navigator.mediaDevices.getUserMedia(c); setTimeout(()=>recKick(null,'カメラ'),1200); }
+  const t=s.getVideoTracks()[0];
+  if(t){ t.addEventListener('ended',()=>rlog('カメラが切れた')); const st=t.stop.bind(t); REC.camStop=st;
+    t.stop=()=>{ if(REC.want){ t.enabled=false; rlog('カメラを閉じる（止めずに隠す）'); } else st(); }; }
+  REC.cam=new MediaStream(s.getVideoTracks());
+  return new MediaStream(s.getVideoTracks());
+}
+function recCamOff(){ try{ if(REC.camStop) REC.camStop(); }catch(e){} REC.cam=null; REC.camStop=null; }
 window.sekineCam=sekineCam; window.sekineLog=m=>rlog(m);
 function hookSub(f){
   // 姿勢チェックのカメラを、この画面（問診票）から開く。iPadは別の画面がカメラを使うと録音のマイクを止めるため、同じ画面で開けば録音が途切れない
@@ -887,7 +895,7 @@ function startHTML(){
   '<div class="posejump"><a class="btn sm" href="../">スタッフ用：姿勢チェックへ</a><span class="small"><span class="nw">2回目以降の来院など、</span><span class="nw">問診票を使わずに測るとき</span></span></div>'+
   '<div class="updbox"><button type="button" class="btn sm" data-act="reloadapp">最新版に更新する</button><div class="small">更新があったときは、このボタンを押すと最新の状態になります。<br><span style="white-space:nowrap">（この版の更新日時：'+APP_VER+'）</span></div></div></main>';
 }
-const APP_VER='2026年12月4日 12:06';
+const APP_VER='2026年12月4日 12:22';
 function draftHTML(){
   const d=new Date(draft.savedAt), hm=d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
   return '<div class="alert pre draftb"><b>前回の続きがあります（'+hm+'に保存）。</b><br>画面が読み込み直されたときの、自動保存です。</div><button type="button" class="btn primary wide" data-act="resume">続きから始める</button><button type="button" class="btn wide" data-act="newstart">新しく始める（前回の内容は消えます）</button>';
