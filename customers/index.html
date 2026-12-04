@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月4日 15:50';
+const APP_VER='2026年12月4日 17:10';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -232,9 +232,9 @@ function updateSumBanner(){
     if(!mine||!S.st){el.innerHTML="";return}
     const sec=Math.round((Date.now()-S.t0)/1000);
     const KEY='<b style="font-size:1.15em;background:#fff;color:#1d6b80;padding:1px 8px;border-radius:6px;border:1px solid #1d6b80">⌘ V</b>';
-    el.innerHTML=S.st==="running"?`<span class="spin"></span>要約しています…(${sec}秒)<br><span style="font-weight:400">ショートカットが終わると、このアプリに戻ります。戻ったら ${KEY}(コマンドキーを押しながらV)を押すと、要約が入ります。</span>`:
-      S.st==="back"?`アプリに戻りました。${KEY} を押すと、要約が入ります。(実行から${sec}秒)`:
-      S.st==="notyet"?`⚠ まだ要約が終わっていません(クリップボードは依頼文のままです)。ショートカットの画面で終わったのを確かめてから、もう一度 ${KEY} を押してください。`:
+    el.innerHTML=S.st==="running"?`<span class="spin"></span>要約しています…(${sec}秒)<br><span style="font-weight:400">ショートカットが終わると、このアプリに戻ります。戻ったら、黄色い枠の「要約を貼る」を押してください(Safariの「ペースト」が出たら、それも押します)。キーボードなら ${KEY} でも入ります。</span>`:
+      S.st==="back"?`アプリに戻りました。黄色い枠の「要約を貼る」を押してください(「ペースト」が出たら、それも押します)。${KEY} でも入ります。(実行から${sec}秒)`:
+      S.st==="notyet"?`⚠ まだ要約が終わっていません(クリップボードは依頼文のままです)。少し待ってから、もう一度「要約を貼る」を押してください。`:
       S.st==="empty"?`⚠ クリップボードが空でした。もう一度「要約する」を押してください。`:
       `✓ 要約が完了しました(${esc(S.at)})。内容を確認して、「会話の記録を保存」を押してください。`;
     el.className="sumstat show"+(S.st==="done"?" done":"");
@@ -253,7 +253,7 @@ async function sumBackFromShortcut(){
   window._blurred=false;S.st="back";updateSumBanner();focusSum(S.key);
 }
 function focusSum(key){const ta=document.querySelector(`#detail textarea[data-cv="${key}"][data-f="summary"]`);if(ta){ta.focus();ta.scrollIntoView({block:"center",behavior:"smooth"})}}
-const isPromptText=t=>t===(window._sumSent||"").trim()||t.startsWith("次の整体の施術中の会話を");
+const isPromptText=t=>t===(window._sumSent||"").trim()||t.startsWith("次の整体の施術中の会話を")||t.startsWith("以下は、整体院での施術中の会話の文字起こしです");
 /* 要約を要約欄に入れる(⌘V・ボタン共通)。結果を必ず帯に出す */
 function applySummary(key,t){
   const S=window._sum;t=(t||"").trim();
@@ -356,7 +356,7 @@ async function renderDetail(){
     if(r.staff?.counseling)delete r.staff.counseling.trans;
     await put("records",r);await renderList();renderDetail();
   });
-  const sumPrompt=t=>"次の整体の施術中の会話を、日本語で要約してください。自由な会話なので、決まった項目や形式には当てはめず、実際に話された内容を、話された順に、簡潔にまとめてください。会話にないことは書かないでください。\n\n"+t;
+  const sumPrompt=t=>"以下は、整体院での施術中の会話の文字起こしです。会話全体の要点を掻い摘んで、5行以内の短い要約にしてください。文字起こしをそのまま書き写したり、整えて並べ直したりはしないでください。会話にないことは書かないでください。\n\n--- 文字起こし ここから ---\n"+t+"\n--- 文字起こし ここまで ---\n\n上の会話の要約(5行以内)だけを書いてください。";
   const trOf=k=>box.querySelector(`textarea[data-cv="${k}"][data-f="transcript"]`).value.trim();
   const sumTa=k=>box.querySelector(`textarea[data-cv="${k}"][data-f="summary"]`);
   box.querySelectorAll("[data-copyprompt]").forEach(b=>b.onclick=async()=>{
