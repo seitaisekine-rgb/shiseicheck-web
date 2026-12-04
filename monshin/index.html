@@ -859,9 +859,22 @@ function zipAuto(d){
   const cur=a.addr||'';
   if(!cur||cur===zipFill) a.addr=f; else if(zipFill&&cur.startsWith(zipFill)) a.addr=f+cur.slice(zipFill.length); else return;
   zipFill=f; const el=document.getElementById(FID('addr'));
-  if(el){ el.value=a.addr; try{ el.focus({preventScroll:true}); el.setSelectionRange(a.addr.length,a.addr.length); }catch(e){} }
+  if(el){ el.value=a.addr; addrPrev=a.addr; try{ el.focus({preventScroll:true}); el.setSelectionRange(a.addr.length,a.addr.length); }catch(e){} }
   saveDraftSoon();
 }
+/* 2026-12-05 院長：郵便番号で住所が入ったあと、ペンで書いた番地が住所の先頭に入ってしまう。
+   住所欄に入るときはカーソルを末尾へ。先頭に足された文字は末尾へ移す（都道府県から始まる住所の前に何かが入ったとき）。 */
+let addrPrev='';
+const PREF_RE=/^(北海道|東京都|京都府|大阪府|.{2,3}県)/;
+function addrEnd(el){ try{ const n=el.value.length; el.setSelectionRange(n,n); }catch(e){} }
+document.addEventListener('focusin',ev=>{ const el=ev.target; if(!el||el.id!==FID('addr')) return; addrPrev=el.value; if(el.value){ addrEnd(el); setTimeout(()=>{ if(document.activeElement===el&&el.selectionStart===el.selectionEnd&&el.selectionStart<el.value.length) addrEnd(el); },50); } },true);
+document.addEventListener('input',ev=>{ const el=ev.target; if(!el||el.id!==FID('addr')) return;
+  const v=el.value, p=addrPrev;
+  if(p&&PREF_RE.test(p)&&v.length>p.length&&v.endsWith(p)&&!PREF_RE.test(v.slice(0,v.length-p.length))){
+    const ins=v.slice(0,v.length-p.length); el.value=p+ins; addrEnd(el); rlogSafe('住所：先頭に入った「'+ins.length+'文字」を末尾へ移動');
+  }
+  addrPrev=el.value; },true);
+function rlogSafe(m){ try{ if(typeof rlog==='function') rlog(m); }catch(e){} }
 /* ---- 下書きの自動保存（この端末の中だけ。クラウドには送らない） ---- */
 const DRAFT_KEY='sekine_intake_draft_v1', DRAFT_MAX_MS=12*60*60*1000;
 let draft=readDraft(), draftTimer=null;
@@ -899,7 +912,7 @@ function startHTML(){
   '<div class="posejump" style="margin-top:8px;border-top:0;padding-top:0"><a class="btn sm" href="../">姿勢チェックだけ開く</a></div>'+
   '<div class="updbox"><button type="button" class="btn sm" data-act="reloadapp">最新版に更新する</button><div class="small">更新があったときは、このボタンを押すと最新の状態になります。<br><span style="white-space:nowrap">（この版の更新日時：'+APP_VER+'）</span></div></div></main>';
 }
-const APP_VER='2026年12月5日 08:35';
+const APP_VER='2026年12月5日 08:50';
 /* ---------- 2回目以降の来院（スタッフ用）：問診票を飛ばして、録音・姿勢チェック・まとめて送る ---------- */
 function repeatHTML(){
   return '<main class="wrap start"><div class="clinic">スタッフ用</div><h1 class="big">2回目以降の来院</h1>'+
