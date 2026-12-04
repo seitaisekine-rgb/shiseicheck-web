@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月4日 18:20';
+const APP_VER='2026年12月4日 18:30';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -172,6 +172,8 @@ async function importRecord(d){
     d.customerId=old.customerId;
     if(d.kind==="intake"&&old.transcript)d.transcript=old.transcript;
     if(d.kind==="intake"&&old.conv){d.conv=old.conv;if(old.conv.transcriptCleared&&d.staff?.counseling)delete d.staff.counseling.trans}
+    // 前回分の測定が次の来院で再送されたとき、前回の来院でついたLINE用資料画像を消さない
+    if(d.kind==="posture"&&old.data?.reportImages?.length&&!d.data?.reportImages?.length){d.data={...(d.data||{}),reportImages:old.data.reportImages}}
     d.__imported=old.__imported;
     await put("records",{key,...d});return;
   }
