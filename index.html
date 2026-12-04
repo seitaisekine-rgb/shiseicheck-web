@@ -899,7 +899,7 @@ async function makePlanImage(){
   }catch(e){ console.error(e); modal.replaceChildren(h('div',{class:'in'},h('b',null,'画像を作れませんでした'),h('div',{class:'small'},String(e&&e.message||e)),h('button',{class:'btn',onclick:()=>modal.remove()},'閉じる'))); }
 }
 
-const APP_VER='2026年12月3日 20:31';
+const APP_VER='2026年12月4日 17:09';
 // ===== 画面 =====
 const $ = id => document.getElementById(id);
 function h(tag, attrs, ...kids){
@@ -1401,7 +1401,7 @@ function startFromIntake(j){
   goto('measure');
 }
 // 顧客管理アプリへ渡すファイル（JSON＋写真）。ネイティブ版(Export.swift)と同じ形式（kind: "posture"）
-async function customerFiles(r){
+async function customerFiles(r,reportNames){
     const d0=new Date(r.date), p2=n=>String(n).padStart(2,'0');
     const vid=r.visitId||r.id, base='posture_'+vid+'_'+p2(d0.getHours())+p2(d0.getMinutes())+p2(d0.getSeconds());  // 同じ日の2回目もファイル名が重ならないよう時刻つき
     const vals=recordValues(r), sc=scoreOf(vals), metrics={}, levels={}, files=[], views={};
@@ -1416,15 +1416,48 @@ async function customerFiles(r){
     const data={measuredAt:dateTimeStr(r.date),facingRight:r.facingRight,metrics,levels,views,
       comment:planItems(vals).filter(Boolean).map(t=>'・'+t).join('\n')+'\n'+SAFETY};
     if(Object.keys(scores).length) data.scores=scores;
+    if(reportNames&&reportNames.length) data.reportImages=reportNames;   // LINE用の資料画像（同じ送信に入るjpgのファイル名）
     const top={app:'seitai-sekine',kind:'posture',v:1,id:String(r.id).toLowerCase(),visitId:vid,customerId:'',createdAt:new Date().toISOString(),
       patient:{name:r.customerName||'',kana:r.kana||'',birth:r.birth||'',tel:r.tel||''},data};
     const jf=new File([JSON.stringify(top,null,1)],base+'.json',{type:'application/json'});
     return [jf,...files];
 }
+// LINE用の資料画像（ビフォー→アフターのレポート）を、顧客管理へ渡すためのjpgファイルにする
+async function reportImageFiles(b,a,base){
+  const keep=S.cmp;
+  try{
+    const bb=await bitmapsFor(b), ab=await bitmapsFor(a);
+    S.cmp={b,a,bb,ab,view:(b.front.blob&&a.front.blob)?'front':'side',mode:'overlay'};
+    const host=$('pages'); host.replaceChildren(); const pages=buildPages(); pages.forEach(p=>host.append(p));
+    await new Promise(r=>setTimeout(r,120));
+    const out=[];
+    for(let i=0;i<pages.length;i++){
+      const cv=await html2canvas(pages[i],{scale:1,backgroundColor:'#ffffff',useCORS:true,logging:false,windowWidth:1180});
+      const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',0.88));
+      out.push(new File([blob],`${base}_report_${i+1}.jpg`,{type:'image/jpeg'}));
+    }
+    host.replaceChildren();
+    return out;
+  } finally { S.cmp=keep; }
+}
+// 渡すファイルをすべて作る：各測定のJSON＋写真、2回以上あれば最後のJSONに reportImages を入れ、LINE用の資料画像も足す
+async function customerFilesAll(rs){
+  rs=(Array.isArray(rs)?rs:[rs]).slice().sort((x,y)=>x.date-y.date);
+  let rep=[];
+  if(rs.length>=2){
+    const b=rs[0], a=rs[rs.length-1];
+    if(b.customerID===a.customerID && ['front','side'].some(v=>b[v].blob&&a[v].blob&&b[v].pts.length&&a[v].pts.length)){
+      try{ const d=new Date(a.date), p2=n=>String(n).padStart(2,'0');
+        rep=await reportImageFiles(b,a,'posture_'+(a.visitId||a.id)+'_'+p2(d.getHours())+p2(d.getMinutes())+p2(d.getSeconds())); }catch(e){ console.error('report images',e); rep=[]; }
+    }
+  }
+  let all=[]; for(let i=0;i<rs.length;i++) all=all.concat(await customerFiles(rs[i], i===rs.length-1?rep.map(f=>f.name):null));
+  return all.concat(rep);
+}
 async function exportForCustomerApp(rs){
   try{
     if(!Array.isArray(rs)) rs=[rs];
-    let all=[]; for(const r of rs.slice().sort((a,b)=>a.date-b.date)) all=all.concat(await customerFiles(r));
+    const all=await customerFilesAll(rs);
     if(navigator.canShare&&navigator.canShare({files:all})){ try{ await navigator.share({files:all}); return; }catch(e){ if(e&&e.name==='AbortError') return; } }
     for(const f of all){ const a=h('a',{href:URL.createObjectURL(f),download:f.name}); document.body.append(a); a.click(); a.remove(); await new Promise(r=>setTimeout(r,300)); }
   }catch(e){ alert('書き出せませんでした：'+(e&&e.message||e)); }
@@ -1480,7 +1513,6 @@ async function openLiveCamera(){
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) throw new Error('no getUserMedia');
     // 問診票の枠の中で開いているときは、問診票の画面からカメラを開く（録音のマイクが切れないように）
     let pcam=null; try{ if(window.parent!==window&&typeof window.parent.sekineCam==='function') pcam=window.parent.sekineCam; }catch(e){}
-    try{ if(window.parent!==window&&window.parent.sekineLog) window.parent.sekineLog('姿勢側：カメラ'+(pcam?'を問診票に頼む':'を自分で開く')); }catch(e){}
     const cc={video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false};
     stream=await (pcam?pcam(cc):navigator.mediaDevices.getUserMedia(cc));
   }catch(e){
