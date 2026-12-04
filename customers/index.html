@@ -99,7 +99,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月4日 13:30';
+const APP_VER='2026年12月4日 14:55';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -299,7 +299,7 @@ async function renderDetail(){
     if(r.staff?.counseling)delete r.staff.counseling.trans;
     await put("records",r);await renderList();renderDetail();
   });
-  const sumPrompt=t=>"次の整体の施術中の会話を、施術の記録として、日本語で簡潔に要約してください。症状・原因の見立て・提案した施術・セルフケア・次回に向けて、の順に箇条書きで。会話にないことは書かないでください。\n\n"+t;
+  const sumPrompt=t=>"次の整体の施術中の会話を、日本語で要約してください。自由な会話なので、決まった項目や形式には当てはめず、実際に話された内容を、話された順に、簡潔にまとめてください。会話にないことは書かないでください。\n\n"+t;
   const trOf=k=>box.querySelector(`textarea[data-cv="${k}"][data-f="transcript"]`).value.trim();
   const sumTa=k=>box.querySelector(`textarea[data-cv="${k}"][data-f="summary"]`);
   box.querySelectorAll("[data-copyprompt]").forEach(b=>b.onclick=async()=>{
