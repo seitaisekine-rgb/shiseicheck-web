@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月5日 13:46';
+const APP_VER='2026年12月5日 13:48';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -922,7 +922,7 @@ async function editDesk(c,visitId,dDef,tDef){
     d.querySelector("[data-f=x]").onclick=()=>{d.remove();tot()};
   });tot()};
   const hint=()=>{const s=$("dS").value,lm=$("dL").value;$("dLw").style.display=s==="late"?"":"none";
-    $("dHint").textContent=deskConsumes(s,lm)?"同意書の決まりで、回数券か会員分を1回分使います(「回数券・会員分から1回使う」を確認してください)。":s==="change"?"予約変更は回数券・会員分を使いません。":"";
+    $("dHint").textContent=deskConsumes(s,lm)?(useOpts.length>1?"同意書の決まりで、回数券か会員分を1回分使います(「回数券・会員分から1回使う」を確認してください)。":"この方は回数券・会員分をお持ちでないので、引く回数はありません。"):s==="change"?"予約変更は回数券・会員分を使いません。":"";
     if(s==="change")$("dU").value="";};
   // 来院しなかったとき(キャンセル・無断キャンセル・予約変更)は、最初に入れた施術の行を外す(新しく入れるときだけ)
   const defRows=$("dLines").innerHTML;
