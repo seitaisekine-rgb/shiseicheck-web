@@ -122,7 +122,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月5日 18:04';
+const APP_VER='2026年12月5日 18:09';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -1466,6 +1466,8 @@ async function editSrc(c){
     <p style="text-align:right"><button class="ghost" onclick="_done(null)">やめる</button> <button onclick="_done(s1.value)">決める</button></p>`);
   if(v===null)return;const cur=await get("customers",c.key);if(v)cur.src=v;else delete cur.src;await put("customers",cur);Object.assign(c,cur);if(!v)delete c.src;renderDetail();
 }
+// ご住所から「市区町村+町名」(番地より前)を取り出す。このMacの中だけで使う
+function areaOf(addr){const ad=String(addr||"").replace(/^.*?[都道府県]/,"");const m=ad.match(/^(.+?[市区町村])(.*?[^\d０-９\-ー－丁目番地号\s]+)?/);return m?m[1]+(m[2]?m[2].replace(/[\d０-９].*$/,""):""):""}
 /* ---------- 問診票の集計(選ぶ形の質問だけ) ---------- */
 let survP=null;
 async function renderSurvey(){
@@ -1486,7 +1488,7 @@ async function renderSurvey(){
   // 年代・お住まいの地域(お客様の生年月日・問診票のご住所。このMacの中だけで数える)
   const age={},area={};
   ins.forEach(({r,d})=>{const b=cm[r.customerId]?.birth||r.patient?.birth;if(b){const y=+d.slice(0,4)-+b.slice(0,4)-((d.slice(5)<b.slice(5,10))?1:0);const k=y<20?"10代以下":y>=70?"70代以上":Math.floor(y/10)*10+"代";age[k]=(age[k]||0)+1}
-    const ad=String(r.a.addr||"").replace(/^.*?[都道府県]/,"");const m=ad.match(/^(.+?[市区町村])(.*?[^\d０-９\-ー－丁目番地号\s]+)?/);if(m){const k=m[1]+(m[2]?m[2].replace(/[\d０-９].*$/,""):"");if(k)area[k]=(area[k]||0)+1}});
+    const k=areaOf(r.a.addr);if(k)area[k]=(area[k]||0)+1});
   const AGE=["10代以下","20代","30代","40代","50代","60代","70代以上"];
   const card=(title,rows)=>`<div class="card"><h3>${esc(title)}</h3>${rows.length?hbars(rows,k=>`${k}人`):`<p class="muted">回答なし</p>`}</div>`;
   const rowsOf=(arr)=>arr.map(([k,c])=>[k,c,`${k} ${c}人(${pc(c)}%)`]);
@@ -1550,6 +1552,15 @@ async function renderAds(){
   const withN=rows.filter(x=>x.newC.length).sort((p,q)=>q.newC.length-p.newC.length);
   h+=`<div class="two"><div class="card"><h3>CPAの比較 <small class="muted">短いほど安く集客できています</small></h3>${withCost.length?hbars(withCost.map(x=>[x.name,Math.round(x.cost/x.newC.length)])):`<p class="muted">広告費と新しいお客様の両方がある広告がまだありません。</p>`}</div>
     <div class="card"><h3>新しいお客様のきっかけ</h3>${withN.length?hbars(withN.map(x=>[x.name,x.newC.length]).concat(none.length?[["未設定",none.length]]:[]),n=>n+"人"):`<p class="muted">この期間の新しいお客様はまだいません。</p>`}</div></div>`;
+  // どこから来院しているか: 新しいお客様のお住まいの地域(問診票のご住所)と、その地域のきっかけ
+  const ikBy={};recs.forEach(r=>{if(r.kind==="intake"&&r.visitType!=="repeat"&&r.a?.addr&&!ikBy[r.customerId])ikBy[r.customerId]=r.a.addr});
+  const ar={};let noA=0;
+  for(const x of rows)for(const c of x.newC){const k=areaOf(ikBy[c.key]);if(!k){noA++;continue}const o=ar[k]??={n:0,ch:{}};o.n++;o.ch[x.name]=(o.ch[x.name]||0)+1}
+  for(const c of none){const k=areaOf(ikBy[c.key]);if(!k){noA++;continue}const o=ar[k]??={n:0,ch:{}};o.n++;o.ch["未設定"]=(o.ch["未設定"]||0)+1}
+  const arR=Object.entries(ar).sort((p,q)=>q[1].n-p[1].n).slice(0,20);
+  h+=`<div class="card"><h3>どこから来院しているか <small class="muted">この期間の新しいお客様のお住まい</small></h3>`+(arR.length?hbars(arR.map(([k,o])=>[k,o.n,`${k} ${o.n}人`]),n=>n+"人")+
+    `<table class="dt" style="margin-top:10px"><tr><th>地域</th><th>人数</th><th>きっかけ</th></tr>${arR.map(([k,o])=>`<tr><td>${esc(k)}</td><td>${o.n}人</td><td>${Object.entries(o.ch).sort((p,q)=>q[1]-p[1]).map(([n,c])=>esc(n)+" "+c+"人").join("、")}</td></tr>`).join("")}</table>`
+    :`<p class="muted">この期間の新しいお客様で、ご住所のわかる方はまだいません。</p>`)+(noA?`<p class="muted small" style="margin:6px 0 0">ご住所がわからない方 ${noA}人は除いています。</p>`:"")+`</div>`;
   if(none.length)h+=`<details class="card"><summary>きっかけが未設定の新しいお客様 ${none.length}人</summary>${none.map(c=>`<div class="lrow"><a href="#" data-open="${esc(c.key)}">${esc(c.name)}</a><span class="muted">はじめての来院 ${esc(D.firstT[c.key].replace(/-/g,"/"))}</span></div>`).join("")}</details>`;
   h+=`<p class="muted small">数字はこのMacの記録だけで計算しています(外には送りません)。</p></div>`;
   box.innerHTML=h;box.scrollTop=0;
