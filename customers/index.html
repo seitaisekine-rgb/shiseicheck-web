@@ -65,6 +65,24 @@ label.opt{display:block;padding:8px;border:1px solid var(--line);border-radius:8
 @media(pointer:coarse){.dragtxt{display:none}button,.btn{padding:10px 18px;min-height:44px}input[type=search],input[type=text],textarea{font-size:16px;padding:10px}.cust{padding:12px}}
 @media(max-width:1000px){main{grid-template-columns:240px 1fr}}
 @media(max-width:800px){main{grid-template-columns:1fr;height:auto}.two{grid-template-columns:1fr}}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:10px 0}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;border-left:4px solid #7ec0d0;word-break:keep-all;overflow-wrap:anywhere}
+.kpis.sm .kpi{border-left-width:3px}
+.kn{font-size:13px;color:var(--mute)}.kv{font-size:24px;font-weight:700;line-height:1.3;font-variant-numeric:tabular-nums}.kpis.sm .kv{font-size:20px}
+.ks{font-size:12.5px}.kh{font-size:11.5px;color:var(--mute);margin-top:4px}
+.dash{word-break:keep-all;overflow-wrap:anywhere}.dash .card h3 small{font-weight:400;font-size:12px}
+.hb{display:grid;gap:6px}.hbr{display:grid;grid-template-columns:minmax(6em,9.5em) 1fr auto;gap:8px;align-items:center;font-size:13.5px}
+.hbt{height:12px;position:relative}.hbt i{display:block;height:100%;background:var(--accent);border-radius:0 4px 4px 0}.hbt i.neg{background:var(--mute)}
+.hbv{font-variant-numeric:tabular-nums;text-align:right;min-width:5.5em}
+svg.vb{width:100%;height:auto;display:block}svg.vb .bar{fill:var(--accent)}svg.vb .gl{stroke:var(--line);stroke-width:1}
+svg.vb .ax{font-size:12px;fill:var(--mute)}svg.vb .vl{font-size:13px;fill:var(--fg);font-weight:600}
+table.hm{width:auto;border-collapse:separate;border-spacing:2px}table.hm th,table.hm td{width:auto;border:0;padding:2px 4px;text-align:center;font-size:12px;min-width:2.2em}
+table.hm td{background:rgba(126,192,208,.06);border-radius:3px;font-variant-numeric:tabular-nums}table.hm td.tt{background:none;font-weight:600}
+table.dt th{width:auto}.lrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:5px 0;border-bottom:1px solid var(--line);font-size:14px}
+.prog{position:relative;height:14px;border-radius:7px;background:rgba(126,192,208,.18);overflow:visible}.prog i{display:block;height:100%;border-radius:7px;background:var(--accent)}
+.prog s{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--gold)}
+@media(max-width:1100px){.dash .two{grid-template-columns:1fr}}
+#tip{position:fixed;display:none;z-index:20;background:var(--fg);color:var(--bg);font-size:12.5px;padding:4px 8px;border-radius:6px;pointer-events:none;max-width:280px}
 </style>
 </head>
 <body>
@@ -104,7 +122,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月5日 14:19';
+const APP_VER='2026年12月5日 17:44';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -1134,7 +1152,7 @@ async function renderHome(){
     .map(v=>({...v,desk:v.items.find(i=>i.kind==="desk"),ms:v.items.find(i=>i.kind==="desk")?dayMs(day)+(+(v.items.find(i=>i.kind==="desk").time||"0:0").split(":")[0]*36e5+(+(v.items.find(i=>i.kind==="desk").time||"0:0").split(":")[1]||0)*6e4):visitMs(v)}))
     .sort((a,b)=>a.ms-b.ms);
   const sum={};today.forEach(v=>(v.desk?.lines||[]).forEach(l=>sum[l.method]=(sum[l.method]||0)+(+l.amount||0)));
-  let h=`<h2>受付 <input type="date" id="hD" value="${day}" style="font-size:.7em"></h2>
+  let h=`<h2 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">受付 <input type="date" id="hD" value="${day}" style="font-size:.7em"><span style="flex:1"></span><button class="ghost" id="hDash" style="font-size:.6em">経営の数字</button></h2>
     <div class="two" style="grid-template-columns:2fr 1fr">
     <div class="card" style="border-top-color:#7ec0d0;margin-top:0"><h3>2回目以降の方</h3>
       <input type="search" id="hQ" placeholder="お名前かフリガナを入れて探す(1文字でも)">
@@ -1160,6 +1178,7 @@ async function renderHome(){
   h+=`</div><p class="muted small">この版の更新日時:${esc(APP_VER)}。更新があったときは、上の「最新版に更新」を押します。データは消えません。</p>`;
   box.innerHTML=h;
   $("hD").onchange=e=>{homeDay=e.target.value||ymd(Date.now());renderHome()};
+  $("hDash").onclick=()=>renderDash();
   box.querySelectorAll("[data-open]").forEach(a=>a.onclick=async e=>{e.preventDefault();selected=a.dataset.open;await renderList();renderDetail()});
   box.querySelectorAll("[data-hdesk]").forEach(b=>b.onclick=()=>editDesk(cm[b.dataset.hdesk],b.dataset.v,day,b.dataset.t));
   // 前回の来院日と、回数券・会員の残り(受付で迷わないように)
@@ -1189,6 +1208,203 @@ async function renderHome(){
     editDesk(c,"desk-"+now,day,day===ymd(now)?hm(now):"10:00");
   };
 }
+/* ---------- 経営の数字(トップの「経営の数字」から。このMacの記録だけで計算し、外には送らない) ---------- */
+let dashP=null;
+const SALES_GRP={first:"初回施術",firstfl:"初回施術",regular:"通常施術",mextra:"会員価格の施術",optHead:"オプション",optFoot:"オプション",join:"会員の入会金",mfee:"会員の月額",goods:"サプリ・物販",cancelfee:"キャンセル料",other:"その他"};
+const SALES_ORDER=["初回施術","通常施術","回数券の施術分","会員の月額","会員価格の施術","オプション","会員の入会金","サプリ・物販","キャンセル料","その他","返金"];
+const lastDayOf=m=>ymd(new Date(+m.slice(0,4),+m.slice(5,7),0).getTime());
+const asArr=x=>Array.isArray(x)?x:x?[x]:[];
+const WD=["日","月","火","水","木","金","土"];
+function bizData(custs,recs){
+  const vs={};recs.forEach(r=>{(vs[r.customerId+"|"+(r.visitId||r.id)]??={cid:r.customerId,id:r.visitId||r.id,items:[]}).items.push(r)});
+  const visits=[];
+  for(const v of Object.values(vs)){
+    const d=v.items.find(i=>i.kind==="desk");let date,time,status;
+    if(d){date=d.date;time=d.time||"";status=d.status||"ontime"}else{const ms=visitMs(v);if(!ms)continue;date=ymd(ms);time=hm(ms);status="ontime"}
+    visits.push({cid:v.cid,date,time,status,treated:status==="ontime"||status==="late",intake:v.items.find(i=>i.kind==="intake"&&i.visitType!=="repeat")});
+  }
+  visits.sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+  const firstT={},nT={};visits.forEach(v=>{if(v.treated){firstT[v.cid]??=v.date;nT[v.cid]=(nT[v.cid]||0)+1}});
+  const desks=recs.filter(r=>r.kind==="desk");
+  const deskBy={};desks.forEach(r=>(deskBy[r.customerId]??=[]).push(r));
+  return {custs,visits,firstT,nT,desks,deskBy,cm:Object.fromEntries(custs.map(c=>[c.key,c]))};
+}
+function bizStats(D,a,b){
+  const today=ymd(Date.now());if(b>today)b=today;
+  const z={sales:0,grp:{},pay:{},paid:0,treated:0,uniq:0,newC:0,resv:0,st:{},tkSold:0,tkSoldN:0,joins:0,list:[]};
+  if(a>b)return z;
+  const inP=x=>x>=a&&x<=b;
+  const vP=D.visits.filter(v=>inP(v.date));
+  z.list=vP.filter(v=>v.treated);z.treated=z.list.length;z.uniq=new Set(z.list.map(v=>v.cid)).size;
+  vP.forEach(v=>{if(v.status!=="none"){z.resv++;z.st[v.status]=(z.st[v.status]||0)+1}});
+  z.newC=Object.values(D.firstT).filter(inP).length;
+  const addG=(k,n)=>{if(n)z.grp[k]=(z.grp[k]||0)+n};
+  const ds=D.desks.filter(r=>inP(r.date));
+  for(const r of ds)for(const l of r.lines||[]){const n=+l.amount||0;if(!n)continue;
+    if(l.method!=="unpaid"){z.pay[l.method]=(z.pay[l.method]||0)+n;z.paid+=n}
+    if(l.item==="join")z.joins++;
+    if(ITEMS[l.item]?.tk){z.tkSold+=n;z.tkSoldN++;continue}
+    if(l.item==="tkrefund"||l.item==="arrears")continue;
+    addG(n<0?"返金":(SALES_GRP[l.item]||"その他"),n)}
+  // 回数券は使った回に、会員は毎月の月額で売上に数える(マネーフォワード用の仕訳と同じ考え方)
+  for(const row of mfRows(ds,D.desks,a,b,D.custs).slice(1)){
+    const memo=row[18],sg=row[10]==="売上高"?1:row[2]==="売上高"?-1:0;if(!sg)continue;
+    if(memo.includes("回数券"))addG("回数券の施術分",sg*row[8]);else if(memo.startsWith("会員月額"))addG("会員の月額",sg*row[8]);
+  }
+  z.sales=Object.values(z.grp).reduce((s,n)=>s+n,0);
+  return z;
+}
+function dashTiles(cur,prev,label){
+  const ch=(x,y,unit="")=>{if(!y)return `<span class="muted">${esc(label)}は<wbr>記録なし</span>`;const d=x-y,p=Math.round(d/y*100);
+    return d===0?`${esc(label)}と同じ`:`${esc(label)}より <b>${d>0?"▲":"▼"}${unit==="円"?yen(Math.abs(d)):Math.abs(d)+unit}</b>(${d>0?"+":""}${p}%)`};
+  const per=cur.treated?Math.round(cur.sales/cur.treated):0,pper=prev.treated?Math.round(prev.sales/prev.treated):0;
+  const t=(name,val,sub,hint)=>`<div class="kpi"><div class="kn">${name}</div><div class="kv">${val}</div><div class="ks">${sub}</div>${hint?`<div class="kh">${hint}</div>`:""}</div>`;
+  return `<div class="kpis">`+
+    t("売上",yen(cur.sales),ch(cur.sales,prev.sales,"円"),"回数券は<wbr>使った回、<wbr>会員は<wbr>毎月の月額で<wbr>数えます")+
+    t("施術した人数(延べ)",cur.treated+"人",ch(cur.treated,prev.treated,"人"),`実人数 ${cur.uniq}人`)+
+    t("客単価",yen(per),ch(per,pper,"円"),"売上 ÷ <wbr>施術した人数")+
+    t("新しいお客様",cur.newC+"人",ch(cur.newC,prev.newC,"人"),"はじめて施術した方")+
+    t("お会計で受け取った額",yen(cur.paid),ch(cur.paid,prev.paid,"円"),"回数券の販売を<wbr>含みます。<wbr>未収と<wbr>会員の月額<wbr>(自動引き落とし)は<wbr>含みません")+
+  `</div>`;
+}
+function hbars(rows,fmt=yen){
+  const max=Math.max(...rows.map(r=>Math.abs(r[1])),1);
+  return `<div class="hb">`+rows.map(([k,n,tip])=>`<div class="hbr" data-tip="${esc(tip||k+" "+fmt(n))}"><span class="hbk">${esc(k)}</span><span class="hbt"><i style="width:${Math.max(Math.abs(n)/max*100,n?1.5:0)}%"${n<0?' class="neg"':""}></i></span><span class="hbv">${fmt(n)}</span></div>`).join("")+`</div>`;
+}
+function vbars(data,fmt,h=150){
+  // data=[{label,value,tip}] 1系列の縦棒。目盛りは控えめ、値は一番高い棒と最後の棒にだけ書く
+  const W=460,P={l:40,r:24,t:20,b:22},iw=W-P.l-P.r,ih=h-P.t-P.b,n=data.length,bw=iw/n,gap=Math.max(4,bw*.28);
+  const mx=Math.max(...data.map(d=>d.value),0)||1;const step=niceStep(mx);const top=Math.ceil(mx/step)*step;
+  const y=v=>P.t+ih-(v/top)*ih;
+  let s=`<svg viewBox="0 0 ${W} ${h}" class="vb" role="img">`;
+  for(let v=0;v<=top;v+=step)s+=`<line x1="${P.l}" x2="${W-P.r}" y1="${y(v)}" y2="${y(v)}" class="gl"/><text x="${P.l-6}" y="${y(v)+4}" text-anchor="end" class="ax">${fmt(v,true)}</text>`;
+  const imax=data.reduce((m,d,i)=>d.value>data[m].value?i:m,0);
+  data.forEach((d,i)=>{const x=P.l+i*bw+gap/2,w=bw-gap,yy=y(Math.max(d.value,0)),hh=P.t+ih-yy,r=Math.min(4,w/2,hh);
+    if(hh>0)s+=`<path d="M${x},${P.t+ih}V${yy+r}Q${x},${yy} ${x+r},${yy}H${x+w-r}Q${x+w},${yy} ${x+w},${yy+r}V${P.t+ih}Z" class="bar"/>`;
+    s+=`<rect x="${P.l+i*bw}" y="${P.t}" width="${bw}" height="${ih}" fill="transparent" data-tip="${esc(d.tip)}"/>`;
+    s+=`<text x="${x+w/2}" y="${h-6}" text-anchor="middle" class="ax">${esc(d.label)}</text>`;
+    if((i===imax||i===n-1)&&d.value>0)s+=`<text x="${x+w/2}" y="${yy-5}" text-anchor="middle" class="vl">${fmt(d.value)}</text>`;
+  });
+  return s+`</svg>`;
+}
+function niceStep(mx){const r=mx/4,p=10**Math.floor(Math.log10(r)),f=r/p;return (f<=1?1:f<=2?2:f<=5?5:10)*p}
+const yenS=(n,ax)=>ax?(n>=10000?(n/10000)+"万":String(n)):yen(n);
+async function renderDash(){
+  const box=$("detail");selected=null;
+  const now=ymd(Date.now());dashP??={mode:"m",v:now.slice(0,7)};
+  const custs=await getAll("customers"),recs=await getAll("records");
+  const D=bizData(custs,recs);
+  const goalM=(await get("meta","goal"))?.value||0;
+  const P=dashP,isM=P.mode==="m";
+  const a=isM?P.v+"-01":P.v+"-01-01",b=isM?lastDayOf(P.v):P.v+"-12-31";
+  const pv=isM?addM(P.v,-1):String(+P.v-1);
+  const part=now>=a&&now<b,pa=isM?pv+"-01":pv+"-01-01",pb0=isM?lastDayOf(pv):pv+"-12-31";
+  const pb=part?(isM?pv+"-"+p2(Math.min(+now.slice(8,10),+pb0.slice(8,10))):pv+now.slice(4)):pb0;
+  const cur=bizStats(D,a,b),prev=bizStats(D,pa,pb);
+  const title=isM?ymj(P.v):P.v+"年";
+  const firstDesk=D.desks.map(r=>r.date).sort()[0];
+  let h=`<div class="dash"><p><button class="ghost" id="dBack">← 受付に戻る</button></p>
+    <h2 style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0">経営の数字
+      <span style="flex:1"></span>
+      <button class="ghost" id="dPrev" style="font-size:.6em">◀ 前</button><b style="min-width:7em;text-align:center">${esc(title)}</b><button class="ghost" id="dNext" style="font-size:.6em">次 ▶</button>
+      <button class="chip${isM?" on":""}" id="dM">月ごと</button><button class="chip${isM?"":" on"}" id="dY">年ごと</button></h2>`;
+  if(!firstDesk)h+=`<p class="muted">まだ受付・お会計の記録がありません。金額の数字は、受付・お会計を入れると出ます。</p>`;
+  else h+=`<p class="muted small">金額は、受付・お会計を入れた日(${esc(firstDesk.replace(/-/g,"/"))}〜)の分だけです。人数は問診票・姿勢チェックの来院も数えます。</p>`;
+  h+=dashTiles(cur,prev,part?(isM?`先月の${+now.slice(8,10)}日まで`:"去年の同じ日まで"):isM?"前の月":"前の年");
+  // 目標と月末の見込み
+  if(isM){
+    const elapsed=P.v===now.slice(0,7)?+now.slice(8,10):0,days=+lastDayOf(P.v).slice(8,10);
+    const mem=cur.grp["会員の月額"]||0,fc=elapsed?Math.round((cur.sales-mem)/elapsed*days+mem):0;
+    const goal=goalM,pc=goal?Math.round(cur.sales/goal*100):0;
+    h+=`<div class="card"><h3>今月の目標 <button class="ghost" id="dGoal" style="float:right;font-size:.8em">目標を${goal?"変える":"決める"}</button></h3>`;
+    if(goal)h+=`<div class="prog" data-tip="目標 ${yen(goal)} のうち ${yen(cur.sales)}"><i style="width:${Math.min(pc,100)}%"></i>${fc?`<s style="left:${Math.min(fc/goal*100,100)}%"></s>`:""}</div>
+      <p style="margin:6px 0 0">目標 ${yen(goal)} の <b>${pc}%</b>${pc<100?`(あと ${yen(goal-cur.sales)})`:"(達成!)"}</p>`;
+    else h+=`<p class="muted" style="margin:0">月の売上目標を決めると、達成の具合が棒で出ます。</p>`;
+    if(fc)h+=`<p style="margin:6px 0 0">このペースだと、月末の売上は <b>${yen(fc)}</b> くらいの見込みです<span class="muted small">(${elapsed}日間の売上から計算。<wbr>棒の金色の線)</span>${goal?(fc>=goal?"。目標に届くペースです。":`。目標まで ${yen(goal-fc)} 足りないペースです。`):"。"}</p>`;
+    h+=`</div>`;
+  }
+  // 推移(12か月)
+  const months=isM?Array.from({length:12},(_,i)=>addM(P.v,i-11)):Array.from({length:12},(_,i)=>P.v+"-"+p2(i+1));
+  const ms=months.map(m=>({m,s:bizStats(D,m+"-01",lastDayOf(m))}));
+  const lab=m=>+m.slice(5)+"月";
+  h+=`<div class="two"><div class="card"><h3>売上の推移</h3>${vbars(ms.map(x=>({label:lab(x.m),value:x.s.sales,tip:`${ymj(x.m)} 売上 ${yen(x.s.sales)}`})),yenS)}</div>
+    <div class="card"><h3>施術した人数の推移</h3>${vbars(ms.map(x=>({label:lab(x.m),value:x.s.treated,tip:`${ymj(x.m)} ${x.s.treated}人(うち新しいお客様 ${x.s.newC}人)`})),(n,ax)=>ax?String(n):n+"人")}</div></div>
+    <details class="card"><summary>推移を表で見る</summary><table class="dt"><tr><th>月</th><th>売上</th><th>施術した人数</th><th>新しいお客様</th><th>客単価</th></tr>${ms.map(x=>`<tr><td>${ymj(x.m)}</td><td>${yen(x.s.sales)}</td><td>${x.s.treated}人</td><td>${x.s.newC}人</td><td>${x.s.treated?yen(Math.round(x.s.sales/x.s.treated)):"-"}</td></tr>`).join("")}</table></details>`;
+  // 内訳
+  const gr=SALES_ORDER.filter(k=>cur.grp[k]).map(k=>[k,cur.grp[k],`${k} ${yen(cur.grp[k])}(売上の${cur.sales?Math.round(cur.grp[k]/cur.sales*100):0}%)`]);
+  const pr=Object.keys(PAY).filter(k=>cur.pay[k]).map(k=>[PAY[k],cur.pay[k]]);
+  h+=`<div class="two"><div class="card"><h3>売上の内訳</h3>${gr.length?hbars(gr):`<p class="muted">この期間の売上はまだありません。</p>`}</div>
+    <div class="card"><h3>お支払い方法</h3>${pr.length?hbars(pr):`<p class="muted">この期間のお会計はまだありません。</p>`}
+    ${cur.tkSoldN?`<p class="small" style="margin:8px 0 0">回数券の販売 ${cur.tkSoldN}枚 ${yen(cur.tkSold)}<span class="muted">(売上には、使った回に入ります)</span></p>`:""}
+    ${cur.joins?`<p class="small" style="margin:4px 0 0">会員の入会 ${cur.joins}人</p>`:""}</div></div>`;
+  // 予約の守られ方
+  const rs=cur.resv,pct=n=>rs?Math.round(n/rs*100)+"%":"-";
+  const stRow=[["当日キャンセル","cancel"],["無断キャンセル","noshow"],["当日の予約変更","change"],["遅刻","late"]];
+  h+=`<div class="card"><h3>予約の守られ方</h3><p class="muted small" style="margin:0 0 6px">受付を入れた来院 ${rs}件のうち</p><div class="kpis sm">`+
+    stRow.map(([n,k])=>`<div class="kpi"><div class="kn">${n}</div><div class="kv">${pct(cur.st[k]||0)}</div><div class="ks">${cur.st[k]||0}件</div></div>`).join("")+`</div></div>`;
+  // 曜日・時間帯
+  const cnt={};let hmin=24,hmax=0;
+  cur.list.forEach(v=>{const hr=+(v.time||"").split(":")[0];if(!v.time||isNaN(hr))return;const wd=new Date(dayMs(v.date)).getDay();const k=wd+"|"+hr;cnt[k]=(cnt[k]||0)+1;hmin=Math.min(hmin,hr);hmax=Math.max(hmax,hr)});
+  if(hmin>hmax){hmin=9;hmax=20}hmin=Math.min(hmin,9);hmax=Math.max(hmax,19);
+  const cmax=Math.max(...Object.values(cnt),1),hrs=Array.from({length:hmax-hmin+1},(_,i)=>hmin+i);
+  h+=`<div class="card"><h3>混む曜日・時間帯 <small class="muted">施術した人数(濃いほど多い)</small></h3><div style="overflow-x:auto"><table class="hm"><tr><th></th>${hrs.map(x=>`<th>${x}時</th>`).join("")}<th>計</th></tr>`+
+    [1,2,3,4,5,6,0].map(w=>{let t=0;const tds=hrs.map(x=>{const n=cnt[w+"|"+x]||0;t+=n;return `<td data-tip="${WD[w]}曜 ${x}時台 ${n}人"${n?` style="background:rgba(126,192,208,${(.18+.82*n/cmax).toFixed(2)})"`:""}>${n||""}</td>`}).join("");return `<tr><th>${WD[w]}</th>${tds}<td class="tt">${t||""}</td></tr>`}).join("")+`</table></div></div>`;
+  // お客様: リピート・来院間隔・休眠
+  const day=dayMs(now),ago=n=>ymd(day-n*864e5);
+  const cohort=Object.entries(D.firstT).filter(([,d])=>d>=ago(365)&&d<=ago(30));
+  const rep2=cohort.filter(([c])=>D.nT[c]>=2).length,rep3=cohort.filter(([c])=>D.nT[c]>=3).length;
+  const byC={};D.visits.forEach(v=>{if(v.treated)(byC[v.cid]??=[]).push(v.date)});
+  const gaps=[];Object.values(byC).forEach(ds=>{for(let i=1;i<ds.length;i++)if(ds[i]>=ago(365))gaps.push((dayMs(ds[i])-dayMs(ds[i-1]))/864e5)});
+  const gap=gaps.length?Math.round(gaps.reduce((s,n)=>s+n,0)/gaps.length):0;
+  const Ls={};const L=c=>Ls[c.key]??=ledger(c,D.deskBy[c.key]||[]);
+  const sleep=custs.map(c=>({c,last:(byC[c.key]||[]).slice(-1)[0],n:(byC[c.key]||[]).length})).filter(x=>x.last&&x.last<=ago(60)&&x.last>=ago(365))
+    .map(x=>{const l=L(x.c);x.plan=l.tickets.filter(t=>t.active).map(t=>`${t.name} 残り${t.left}回`).concat(l.mem&&!l.mem.left?[`会員 残り${Math.max(l.mem.bal,0)}回`]:[]).join("・");return x})
+    .sort((p,q)=>(q.plan?1:0)-(p.plan?1:0)||q.last.localeCompare(p.last));
+  h+=`<div class="card"><h3>お客様の続き具合</h3><div class="kpis sm">
+    <div class="kpi"><div class="kn">2回目に来た方</div><div class="kv">${cohort.length?Math.round(rep2/cohort.length*100)+"%":"-"}</div><div class="ks">${cohort.length}人中 ${rep2}人</div></div>
+    <div class="kpi"><div class="kn">3回以上来た方</div><div class="kv">${cohort.length?Math.round(rep3/cohort.length*100)+"%":"-"}</div><div class="ks">${cohort.length}人中 ${rep3}人</div></div>
+    <div class="kpi"><div class="kn">来院の間隔(平均)</div><div class="kv">${gap?gap+"日":"-"}</div><div class="ks">直近1年</div></div>
+    <div class="kpi"><div class="kn">しばらく来ていない方</div><div class="kv">${sleep.length}人</div><div class="ks">前回から60日以上</div></div></div>
+    <p class="muted small" style="margin:6px 0 0">続き具合は、直近1年(この1か月を除く)に初めて施術した方で数えます。</p>`;
+  if(sleep.length)h+=`<details><summary>しばらく来ていない方(回数券・会員分が残っている方が上)</summary>${sleep.slice(0,30).map(x=>`<div class="lrow"><a href="#" data-open="${esc(x.c.key)}">${esc(x.c.name)}</a><span class="muted">前回 ${esc(x.last.replace(/-/g,"/"))}・${x.n}回来院</span>${x.plan?`<span class="badge ok">${esc(x.plan)}</span>`:""}</div>`).join("")}${sleep.length>30?`<p class="muted small">ほか${sleep.length-30}人</p>`:""}</details>`;
+  h+=`</div>`;
+  // 回数券・会員・未収(今日の時点)
+  let pre=0,soon=[];const mc={act:0,pause:0,left:0,bal:0};let unpaid=[];
+  for(const c of custs){const l=L(c);
+    l.tickets.forEach(t=>{if(t.paid>0&&!t.refunded&&!t.expired&&t.left>0){pre+=t.paid-t.unit*t.uses.length;if(t.expiry&&t.expiry<=ymd(day+30*864e5))soon.push({c,t})}});
+    if(l.mem){if(l.mem.left)mc.left++;else if(l.mem.paused)mc.pause++;else{mc.act++;mc.bal+=Math.max(l.mem.bal,0)}}
+    unpaidFees(D.deskBy[c.key]||[]).forEach(u=>unpaid.push({c,u}));
+  }
+  const ut=unpaid.reduce((s,x)=>s+x.u.amount,0);
+  h+=`<div class="card"><h3>回数券・会員・未収 <small class="muted">今日の時点</small></h3><div class="kpis sm">
+    <div class="kpi"><div class="kn">会員(続けている方)</div><div class="kv">${mc.act}人</div><div class="ks">毎月 ${yen(mc.act*8800)}${mc.pause?`・休会 ${mc.pause}人`:""}${mc.left?`・退会 ${mc.left}人`:""}</div></div>
+    <div class="kpi"><div class="kn">回数券の前受け分</div><div class="kv">${yen(pre)}</div><div class="ks">まだ施術していない回数券の金額</div></div>
+    <div class="kpi"><div class="kn">未収(次回いただく)</div><div class="kv">${yen(ut)}</div><div class="ks">${unpaid.length}件</div></div>
+    <div class="kpi"><div class="kn">期限が近い回数券</div><div class="kv">${soon.length}枚</div><div class="ks">30日以内に期限</div></div></div>`;
+  if(soon.length)h+=`<details open><summary>期限が近い回数券</summary>${soon.sort((p,q)=>p.t.expiry.localeCompare(q.t.expiry)).map(x=>`<div class="lrow"><a href="#" data-open="${esc(x.c.key)}">${esc(x.c.name)}</a><span>${esc(x.t.name)} 残り${x.t.left}回</span><span class="muted">期限 ${esc(x.t.expiry.replace(/-/g,"/"))}</span></div>`).join("")}</details>`;
+  if(unpaid.length)h+=`<details><summary>未収の方</summary>${unpaid.map(x=>`<div class="lrow"><a href="#" data-open="${esc(x.c.key)}">${esc(x.c.name)}</a><span>${esc(feeText(x.u))}</span></div>`).join("")}</details>`;
+  h+=`</div>`;
+  // 集客(問診票の「当院を知ったきっかけ」「お悩みの部位」)
+  const how={},conc={};let nI=0;
+  D.visits.forEach(v=>{if(!v.intake||v.date<a||v.date>b)return;nI++;asArr(v.intake.a?.how).forEach(x=>how[x]=(how[x]||0)+1);asArr(v.intake.a?.conc).forEach(x=>conc[x]=(conc[x]||0)+1)});
+  const top=o=>Object.entries(o).sort((p,q)=>q[1]-p[1]).slice(0,10).map(([k,n])=>[k,n,`${k} ${n}人(${Math.round(n/nI*100)}%)`]);
+  h+=`<div class="two"><div class="card"><h3>当院を知ったきっかけ</h3>${nI?hbars(top(how),n=>n+"人")+`<p class="muted small" style="margin:6px 0 0">この期間の問診票 ${nI}人分(複数選んだ方は重ねて数えます)</p>`:`<p class="muted">この期間の問診票はありません。</p>`}</div>
+    <div class="card"><h3>お悩みの部位</h3>${Object.keys(conc).length?hbars(top(conc),n=>n+"人"):`<p class="muted">この期間の問診票はありません。</p>`}</div></div>`;
+  h+=`<p class="muted small">数字はこのMacの記録だけで計算しています(外には送りません)。</p></div>`;
+  box.innerHTML=h;box.scrollTop=0;
+  $("dBack").onclick=()=>renderHome();
+  const mv=n=>{dashP.v=isM?addM(P.v,n):String(+P.v+n);renderDash()};
+  $("dPrev").onclick=()=>mv(-1);$("dNext").onclick=()=>mv(1);
+  $("dM").onclick=()=>{dashP={mode:"m",v:isM?P.v:(P.v===now.slice(0,4)?now.slice(0,7):P.v+"-12")};renderDash()};
+  $("dY").onclick=()=>{dashP={mode:"y",v:P.v.slice(0,4)};renderDash()};
+  if($("dGoal"))$("dGoal").onclick=async()=>{const v=await ask(`<h3>月の売上目標</h3><p><input type="text" inputmode="numeric" id="g1" value="${goalM||""}" placeholder="例 600000"> 円</p><p class="muted small">0か空にすると目標を消します。</p><p style="text-align:right"><button class="ghost" onclick="_done(null)">やめる</button> <button onclick="_done(g1.value)">決める</button></p>`);
+    if(v===null)return;await put("meta",{key:"goal",value:+String(v).replace(/[^\d]/g,"")||0});renderDash()};
+  box.querySelectorAll("[data-open]").forEach(el=>el.onclick=async e=>{e.preventDefault();selected=el.dataset.open;await renderList();renderDetail()});
+}
+// 数字の上に指を置く(マウスを乗せる)と、くわしい数字を出す
+(()=>{const tip=document.createElement("div");tip.id="tip";document.body.append(tip);
+  document.addEventListener("mousemove",e=>{const t=e.target.closest?.("[data-tip]");if(!t||!t.closest(".dash")){tip.style.display="none";return}
+    tip.textContent=t.dataset.tip;tip.style.display="block";const x=Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8);tip.style.left=x+"px";tip.style.top=(e.clientY+16)+"px"})})();
 /* ---------- 手書きをClaudeで読む(鍵はこのMacだけに保存) ---------- */
 function aiKey(){try{return localStorage.getItem("sekine_ai_key")||""}catch{return ""}}
 $("bAiKey").onclick=()=>{
