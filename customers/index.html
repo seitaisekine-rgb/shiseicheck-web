@@ -78,7 +78,7 @@ svg.vb{width:100%;height:auto;display:block}svg.vb .bar{fill:var(--accent)}svg.v
 svg.vb .ax{font-size:12px;fill:var(--mute)}svg.vb .vl{font-size:13px;fill:var(--fg);font-weight:600}
 table.hm{width:auto;border-collapse:separate;border-spacing:2px}table.hm th,table.hm td{width:auto;border:0;padding:2px 4px;text-align:center;font-size:12px;min-width:2.2em}
 table.hm td{background:rgba(126,192,208,.06);border-radius:3px;font-variant-numeric:tabular-nums}table.hm td.tt{background:none;font-weight:600}
-table.dt th{width:auto}.lrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:5px 0;border-bottom:1px solid var(--line);font-size:14px}
+table.dt th{width:auto}table.adt td,table.adt th{white-space:nowrap}table.adt td.grp{font-weight:700;background:rgba(126,192,208,.15)}table.adt tr.tot td{font-weight:700}.lrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:5px 0;border-bottom:1px solid var(--line);font-size:14px}
 .prog{position:relative;height:14px;border-radius:7px;background:rgba(126,192,208,.18);overflow:visible}.prog i{display:block;height:100%;border-radius:7px;background:var(--accent)}
 .prog s{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--gold)}
 @media(max-width:1100px){.dash .two{grid-template-columns:1fr}}
@@ -122,7 +122,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月5日 17:44';
+const APP_VER='2026年12月5日 18:04';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -476,6 +476,7 @@ async function renderDetail(){
     <p class="muted">顧客管理番号 ${esc(c.key)} ／ 生年月日 ${esc(c.birth||"未入力")} ／ 電話 ${esc(c.tel||"未入力")}
     <button class="ghost" id="bEdit" style="margin-left:8px">お客様情報を直す</button>
     <button class="danger" id="bDel">このお客様を削除</button></p>`;
+  h+=await custSummaryHtml(c);
   h+=await customerDeskHtml(c);
   if(list.length>1)h+=`<p class="muted small">来院 ${list.length}回(新しい順):${list.map((v,i)=>`<a href="#" data-jump="v${i}">${esc(vdate(v))}${i===0?"(最新)":""}</a>`).join(" ／ ")}</p>`;
   for(let i=0;i<list.length;i++)h+=`<div id="v${i}">`+(await visitHtml(list[i]))+`</div>`;
@@ -486,6 +487,7 @@ async function renderDetail(){
   box.querySelectorAll("[data-desk]").forEach(b=>b.onclick=async()=>{if(await confirmLeave())editDesk(c,b.dataset.desk,b.dataset.dd,b.dataset.dtm)});
   $("bDeskNew").onclick=async()=>{if(await confirmLeave())editDesk(c,"desk-"+Date.now(),ymd(Date.now()),hm(Date.now()))};
   $("bMember").onclick=async()=>{if(await confirmLeave())editMember(c)};
+  $("bSrc").onclick=async e=>{e.preventDefault();if(await confirmLeave())editSrc(c)};
   box.querySelectorAll("[data-tkext]").forEach(b=>b.onclick=async()=>{if(await confirmLeave())extendTicket(c,b.dataset.tkext)});
   box.querySelectorAll("[data-tkref]").forEach(b=>b.onclick=async()=>{if(await confirmLeave())refundTicket(c,b.dataset.tkref)});
   $("bDel").onclick=async()=>{if(!await confirmLeave())return;if(confirm(`${c.name}さんの記録をすべて削除します。元に戻せません。よろしいですか?`)){
@@ -1152,7 +1154,7 @@ async function renderHome(){
     .map(v=>({...v,desk:v.items.find(i=>i.kind==="desk"),ms:v.items.find(i=>i.kind==="desk")?dayMs(day)+(+(v.items.find(i=>i.kind==="desk").time||"0:0").split(":")[0]*36e5+(+(v.items.find(i=>i.kind==="desk").time||"0:0").split(":")[1]||0)*6e4):visitMs(v)}))
     .sort((a,b)=>a.ms-b.ms);
   const sum={};today.forEach(v=>(v.desk?.lines||[]).forEach(l=>sum[l.method]=(sum[l.method]||0)+(+l.amount||0)));
-  let h=`<h2 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">受付 <input type="date" id="hD" value="${day}" style="font-size:.7em"><span style="flex:1"></span><button class="ghost" id="hDash" style="font-size:.6em">経営の数字</button></h2>
+  let h=`<h2 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">受付 <input type="date" id="hD" value="${day}" style="font-size:.7em"><span style="flex:1"></span><button class="ghost" id="hDash" style="font-size:.6em">経営の数字</button><button class="ghost" id="hSurv" style="font-size:.6em">問診票の集計</button><button class="ghost" id="hAds" style="font-size:.6em">広告の効果</button></h2>
     <div class="two" style="grid-template-columns:2fr 1fr">
     <div class="card" style="border-top-color:#7ec0d0;margin-top:0"><h3>2回目以降の方</h3>
       <input type="search" id="hQ" placeholder="お名前かフリガナを入れて探す(1文字でも)">
@@ -1178,7 +1180,7 @@ async function renderHome(){
   h+=`</div><p class="muted small">この版の更新日時:${esc(APP_VER)}。更新があったときは、上の「最新版に更新」を押します。データは消えません。</p>`;
   box.innerHTML=h;
   $("hD").onchange=e=>{homeDay=e.target.value||ymd(Date.now());renderHome()};
-  $("hDash").onclick=()=>renderDash();
+  $("hDash").onclick=()=>renderDash();$("hSurv").onclick=()=>renderSurvey();$("hAds").onclick=()=>renderAds();
   box.querySelectorAll("[data-open]").forEach(a=>a.onclick=async e=>{e.preventDefault();selected=a.dataset.open;await renderList();renderDetail()});
   box.querySelectorAll("[data-hdesk]").forEach(b=>b.onclick=()=>editDesk(cm[b.dataset.hdesk],b.dataset.v,day,b.dataset.t));
   // 前回の来院日と、回数券・会員の残り(受付で迷わないように)
@@ -1352,7 +1354,7 @@ async function renderDash(){
   // お客様: リピート・来院間隔・休眠
   const day=dayMs(now),ago=n=>ymd(day-n*864e5);
   const cohort=Object.entries(D.firstT).filter(([,d])=>d>=ago(365)&&d<=ago(30));
-  const rep2=cohort.filter(([c])=>D.nT[c]>=2).length,rep3=cohort.filter(([c])=>D.nT[c]>=3).length;
+  const repN=k=>cohort.filter(([c])=>D.nT[c]>=k).length;
   const byC={};D.visits.forEach(v=>{if(v.treated)(byC[v.cid]??=[]).push(v.date)});
   const gaps=[];Object.values(byC).forEach(ds=>{for(let i=1;i<ds.length;i++)if(ds[i]>=ago(365))gaps.push((dayMs(ds[i])-dayMs(ds[i-1]))/864e5)});
   const gap=gaps.length?Math.round(gaps.reduce((s,n)=>s+n,0)/gaps.length):0;
@@ -1360,12 +1362,20 @@ async function renderDash(){
   const sleep=custs.map(c=>({c,last:(byC[c.key]||[]).slice(-1)[0],n:(byC[c.key]||[]).length})).filter(x=>x.last&&x.last<=ago(60)&&x.last>=ago(365))
     .map(x=>{const l=L(x.c);x.plan=l.tickets.filter(t=>t.active).map(t=>`${t.name} 残り${t.left}回`).concat(l.mem&&!l.mem.left?[`会員 残り${Math.max(l.mem.bal,0)}回`]:[]).join("・");return x})
     .sort((p,q)=>(q.plan?1:0)-(p.plan?1:0)||q.last.localeCompare(p.last));
+  // LTV: お会計の記録が始まってから初めていらした方の、これまでの売上の平均(実績)と、客単価×平均来院回数(見込み)
+  const fd=D.desks.map(r=>r.date).sort()[0]||"9999";
+  const ltvC=custs.filter(c=>D.firstT[c.key]&&D.firstT[c.key]>=fd).map(c=>custLtv(c,D.deskBy[c.key]||[]));
+  const ltvA=ltvC.length?Math.round(ltvC.reduce((s,n)=>s+n,0)/ltvC.length):0;
+  const y1=bizStats(D,ago(364),now),avgN=cohort.length?cohort.reduce((s,[c])=>s+D.nT[c],0)/cohort.length:0;
+  const ltvE=y1.treated?Math.round(y1.sales/y1.treated*avgN):0;
   h+=`<div class="card"><h3>お客様の続き具合</h3><div class="kpis sm">
-    <div class="kpi"><div class="kn">2回目に来た方</div><div class="kv">${cohort.length?Math.round(rep2/cohort.length*100)+"%":"-"}</div><div class="ks">${cohort.length}人中 ${rep2}人</div></div>
-    <div class="kpi"><div class="kn">3回以上来た方</div><div class="kv">${cohort.length?Math.round(rep3/cohort.length*100)+"%":"-"}</div><div class="ks">${cohort.length}人中 ${rep3}人</div></div>
+    <div class="kpi"><div class="kn">LTV(実績)</div><div class="kv">${ltvC.length?yen(ltvA):"-"}</div><div class="ks">お1人の<wbr>これまでの売上の平均<wbr>(${ltvC.length}人)</div></div>
+    <div class="kpi"><div class="kn">LTV(見込み)</div><div class="kv">${ltvE?yen(ltvE):"-"}</div><div class="ks">客単価 ${y1.treated?yen(Math.round(y1.sales/y1.treated)):"-"} × <wbr>平均来院 ${avgN?avgN.toFixed(1):"-"}回</div></div>
     <div class="kpi"><div class="kn">来院の間隔(平均)</div><div class="kv">${gap?gap+"日":"-"}</div><div class="ks">直近1年</div></div>
     <div class="kpi"><div class="kn">しばらく来ていない方</div><div class="kv">${sleep.length}人</div><div class="ks">前回から60日以上</div></div></div>
-    <p class="muted small" style="margin:6px 0 0">続き具合は、直近1年(この1か月を除く)に初めて施術した方で数えます。</p>`;
+    <h4 style="margin:10px 0 6px">リピート率(何回目まで来たか)</h4>
+    ${cohort.length?hbars([1,2,3,4,5].map(k=>[k+"回目",repN(k)/cohort.length*100,`${k}回目まで来た方 ${repN(k)}人(${Math.round(repN(k)/cohort.length*100)}%)`]),n=>Math.round(n)+"%"):`<p class="muted">まだ数えられる方がいません。</p>`}
+    <p class="muted small" style="margin:6px 0 0">リピート率と平均来院は、<wbr>直近1年<wbr>(この1か月を除く)<wbr>に初めて施術した方 ${cohort.length}人で<wbr>数えます。LTV(実績)は、<wbr>お会計の記録を<wbr>始めてから<wbr>初めていらした方で<wbr>数えます。</p>`;
   if(sleep.length)h+=`<details><summary>しばらく来ていない方(回数券・会員分が残っている方が上)</summary>${sleep.slice(0,30).map(x=>`<div class="lrow"><a href="#" data-open="${esc(x.c.key)}">${esc(x.c.name)}</a><span class="muted">前回 ${esc(x.last.replace(/-/g,"/"))}・${x.n}回来院</span>${x.plan?`<span class="badge ok">${esc(x.plan)}</span>`:""}</div>`).join("")}${sleep.length>30?`<p class="muted small">ほか${sleep.length-30}人</p>`:""}</details>`;
   h+=`</div>`;
   // 回数券・会員・未収(今日の時点)
@@ -1405,6 +1415,196 @@ async function renderDash(){
 (()=>{const tip=document.createElement("div");tip.id="tip";document.body.append(tip);
   document.addEventListener("mousemove",e=>{const t=e.target.closest?.("[data-tip]");if(!t||!t.closest(".dash")){tip.style.display="none";return}
     tip.textContent=t.dataset.tip;tip.style.display="block";const x=Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8);tip.style.left=x+"px";tip.style.top=(e.clientY+16)+"px"})})();
+const CHOICE_Q=[["warn","M","受診を優先したい症状",["突然の激しい痛み（これまでで一番の頭痛など）","これまでと違う痛み（始まり方・強さ・痛み方）","手足のしびれ、力が入らない、ろれつが回らない","発熱をともなう痛み","頭・首・腰を強く打ったあとや、事故・転倒のあとの痛み","安静にしていても強い痛み、夜に目が覚めるほどの痛み","排尿や排便がうまくできない","どれも当てはまらない"]],["conc","M","お悩みの部位",["頭痛","首・肩のこわばり","腰の痛み","腕・脚・関節の痛み","それ以外の不調"]],["onset","S","頭痛のはじまり",["1年未満","1〜5年","5〜10年","10年以上","子どもの頃から"]],["freq","S","頭痛の頻度",["月1回未満","月1〜3回","週1〜2回","週3回以上","ほぼ毎日"]],["dur","S","1回続く時間",["数時間","半日〜1日","2〜3日","それ以上"]],["kind","M","痛み方",["締め付けられる","重い・どんより","ズキズキ脈打つ","刺すような"]],["with","M","一緒に起こること",["吐き気","光や音がつらい","においがつらい","首や肩のこわばり","めまい","目の疲れ"]],["trig","M","頭痛が起こりやすいとき",["天気の変化","生理の前後","寝不足・寝すぎ","おなかがすいたとき","疲れがたまったとき","長時間のデスクワーク","休日"]],["bOnset","S","つらさのはじまり",["1か月未満","1〜6か月","半年〜1年","1〜5年","5年以上"]],["bKind","M","つらさの感じ方",["重い・だるい","張る・こわばる","締め付けられる","ズキズキする","鋭く痛む","しびれる","動かすと痛い"]],["bWorse","M","つらくなるとき",["朝起きたとき","夕方・夜","長く座っているとき","動いたとき","じっとしているとき","天気の変化","疲れがたまったとき"]],["pill","S","痛み止め",["飲まない","月に数日","月10日以上"]],["hosp","S","病院の受診",["受診していない","受診した"]],["hospTest","M","受けた検査",["MRI","CT","検査はしていない"]],["hospRes","S","受診の結果",["異常なし"]],["ill","M","これまでの病気",["高血圧","心臓の病気","脳の病気（脳卒中など）","糖尿病","肝臓の病気","腎臓の病気","骨粗しょう症","特にない"]],["pace","S","ペースメーカー",["使っている","使っていない"]],["inj","M","これまでのケガ",["骨折","むち打ち・首のケガ","背中・腰のケガ","ねんざ","交通事故","特にない"]],["now","M","今の状態",["体内に金属がある","妊娠中・その可能性がある","特にない"]],["alg","S","アレルギー",["ない","ある"]],["sur","S","手術歴",["ない","ある"]],["cur","S","通院中の病気",["ない","ある"]],["med","S","飲んでいるお薬",["飲んでいない","飲んでいる"]],["birthx","S","出産のご経験",["なし","あり","答えない"]],["birthT","M","出産の方法",["自然分娩","帝王切開"]],["post","M","仕事・家事の姿勢",["座っていることが多い","立っていることが多い","中腰が多い","重いものを持つ","同じ作業のくり返し","運転が多い"]],["scr","S","画面を見る時間",["3時間未満","3〜6時間","6〜9時間","9時間以上"]],["slp","S","睡眠時間",["5時間未満","5〜6時間","6〜7時間","7時間以上"]],["mor","M","朝起きたとき",["すっきりしている","だるい","体が重い","動き出しに、痛みやこわばりがある","特に変わらない"]],["exe","S","運動",["ほとんどしない","週1回くらい","週2回以上"]],["alc","S","飲酒",["飲まない","週1〜3日","週4〜6日","毎日"]],["smk","S","喫煙",["吸わない","吸う"]],["bre","S","朝ごはん",["毎日食べる","ときどき抜く","ほとんど食べない"]],["hun","S","空腹のとき",["ある","ない","分からない"]],["snk","S","間食・甘い飲み物",["毎日","ときどき","ほとんどとらない"]],["spd","S","食べる速さ",["速い","ふつう","ゆっくり"]],["wat","S","水分（お茶以外）",["1L未満","1〜1.5L","1.5L以上","分からない"]],["aim","M","ご来院の目的",["つらさの回数や重さを減らしたい","自分の症状の傾向を知りたい","痛みやこわばりを楽にしたい","姿勢を整えたい","食事や生活習慣を見直したい"]],["exp","S","整体のご経験",["はじめて","ある"]],["jnt","S","関節矯正のご希望",["希望する","首以外なら希望する","希望しない","説明を聞いてから決めたい"]],["how","M","当院を知ったきっかけ",["ご紹介","Google検索","Yahoo!検索","Googleマップ","Instagram","その他のSNS","チラシ","電柱広告","通りがかり"]]];
+/* ---------- LTV(お客様ひとりの、これまでの売上。帳簿と同じ数え方) ---------- */
+function custLtv(c,desks,today=ymd(Date.now())){
+  if(!desks.length)return 0;let s=0;
+  for(const r of mfRows(desks,desks,"2000-01-01",today,[c]).slice(1))s+=r[10]==="売上高"?r[8]:r[2]==="売上高"?-r[8]:0;
+  return s;
+}
+// お客様のページ用: これまでの来院回数・前回からの日数・LTV
+async function custSummaryHtml(c){
+  const recs=(await getAll("records")).filter(r=>r.customerId===c.key);
+  const D=bizData([c],recs),ts=D.visits.filter(v=>v.treated&&v.date<=ymd(Date.now()));
+  const last=ts.slice(-1)[0]?.date,days=last?Math.round((dayMs(ymd(Date.now()))-dayMs(last))/864e5):null;
+  const ltv=custLtv(c,D.desks);
+  const src=await adSrcOf(c,recs);
+  return `<div class="kpis sm" style="margin:8px 0">
+    <div class="kpi"><div class="kn">前回の来院から</div><div class="kv">${days===null?"-":days===0?"今日":days+"日"}</div><div class="ks">${last?"前回 "+esc(last.replace(/-/g,"/")):"来院の記録なし"}</div></div>
+    <div class="kpi"><div class="kn">来院回数</div><div class="kv">${ts.length}回</div><div class="ks">施術した回数</div></div>
+    <div class="kpi"><div class="kn">LTV(これまでの売上)</div><div class="kv">${yen(ltv)}</div><div class="ks">お会計を入れた分だけ</div></div>
+    <div class="kpi"><div class="kn">きっかけ(広告)</div><div class="kv" style="font-size:16px">${esc(src.name||"未設定")}</div><div class="ks">${src.guess?"問診票から推定・":""}<a href="#" id="bSrc">変える</a></div></div></div>`;
+}
+/* ---------- 広告の種類と、お客様のきっかけ ---------- */
+const AD_DEF=[
+  ["g_ads","Google広告","web"],["y_ads","Yahoo!広告","web"],["gmap","Googleマップ(自然)","web"],["meo","MEO広告","web"],
+  ["ig","Instagram(アカウント)","web"],["ig_ads","Instagram広告","web"],["th","Threads(アカウント)","web"],["th_ads","Threads広告","web"],
+  ["g_seo","Google検索(自然)","web"],["y_seo","Yahoo!検索(自然)","web"],
+  ["flyer","チラシ","off"],["pole","電柱広告","off"],
+  ["ref","ご紹介","etc"],["walk","通りがかり","etc"],["other","その他","etc"]];
+const AD_TYPE={web:"WEB",off:"オフライン(QR)",etc:"そのほか"};
+const HOW2AD={"ご紹介":"ref","Google検索":"g_seo","Yahoo!検索":"y_seo","Googleマップ":"gmap","Instagram":"ig","チラシ":"flyer","電柱広告":"pole","通りがかり":"walk","その他のSNS":"other"};
+async function adCfg(){
+  const m=(await get("meta","ads"))?.value||{};
+  m.ch??=AD_DEF.map(([id,name,type])=>({id,name,type,utm:id}));m.cost??={};m.flow??={};m.home??="";
+  return m;
+}
+const saveAdCfg=m=>put("meta",{key:"ads",value:m});
+// きっかけ: お客様に設定したもの → なければ問診票の「当院を知ったきっかけ」から推定
+async function adSrcOf(c,recs,cfg){
+  cfg??=await adCfg();const by=id=>cfg.ch.find(x=>x.id===id);
+  if(c.src&&by(c.src))return {id:c.src,name:by(c.src).name,guess:false};
+  const ik=(recs||[]).filter(r=>r.customerId===c.key&&r.kind==="intake"&&r.visitType!=="repeat").sort((a,b)=>toMs(a.createdAt)-toMs(b.createdAt))[0];
+  for(const h of asArr(ik?.a?.how)){const id=HOW2AD[h];if(id&&by(id))return {id,name:by(id).name,guess:true}}
+  return {id:"",name:"",guess:false};
+}
+async function editSrc(c){
+  const cfg=await adCfg();
+  const opt=Object.keys(AD_TYPE).map(t=>`<optgroup label="${AD_TYPE[t]}">${cfg.ch.filter(x=>x.type===t).map(x=>`<option value="${esc(x.id)}"${c.src===x.id?" selected":""}>${esc(x.name)}</option>`).join("")}</optgroup>`).join("");
+  const v=await ask(`<h3>${esc(c.name)}さんのきっかけ</h3><p class="muted small">ご予約やご来院のきっかけになった広告を選びます。広告ごとの費用対効果の計算に使います。</p>
+    <p><select id="s1" style="font:inherit;width:100%"><option value="">未設定(問診票から推定)</option>${opt}</select></p>
+    <p style="text-align:right"><button class="ghost" onclick="_done(null)">やめる</button> <button onclick="_done(s1.value)">決める</button></p>`);
+  if(v===null)return;const cur=await get("customers",c.key);if(v)cur.src=v;else delete cur.src;await put("customers",cur);Object.assign(c,cur);if(!v)delete c.src;renderDetail();
+}
+/* ---------- 問診票の集計(選ぶ形の質問だけ) ---------- */
+let survP=null;
+async function renderSurvey(){
+  const box=$("detail");selected=null;const now=ymd(Date.now());
+  survP??={a:ymd(dayMs(now)-364*864e5),b:now,q:"",o:""};const P=survP;
+  const recs=await getAll("records"),custs=await getAll("customers"),cm=Object.fromEntries(custs.map(c=>[c.key,c]));
+  let ins=recs.filter(r=>r.kind==="intake"&&r.visitType!=="repeat"&&r.a).map(r=>({r,d:ymd(toMs(r.createdAt)||0)})).filter(x=>x.d>=P.a&&x.d<=P.b);
+  const all=ins.length;
+  const has=(a,q,o)=>asArr(a[q]).includes(o);
+  if(P.q&&P.o)ins=ins.filter(x=>has(x.r.a,P.q,P.o));
+  const n=ins.length,pc=k=>n?Math.round(k/n*100):0;
+  const fq=CHOICE_Q.find(x=>x[0]===P.q);
+  let h=`<div class="dash"><p><button class="ghost" id="dBack">← 受付に戻る</button></p><h2 style="margin:6px 0">問診票の集計</h2>
+    <p style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">期間 <input type="date" id="sA" value="${P.a}"> 〜 <input type="date" id="sB" value="${P.b}">
+      <span style="flex:1"></span>絞り込み <select id="sQ" style="font:inherit"><option value="">なし(全員)</option>${CHOICE_Q.map(q=>`<option value="${q[0]}"${q[0]===P.q?" selected":""}>${esc(q[2])}</option>`).join("")}</select>
+      ${fq?`<select id="sO" style="font:inherit">${fq[3].map(o=>`<option${o===P.o?" selected":""}>${esc(o)}</option>`).join("")}</select>`:""}</p>
+    <p class="muted small">はじめての方の問診票 ${all}人分${P.q&&P.o?`のうち、「${esc(fq[2])}」で「${esc(P.o)}」を選んだ ${n}人`:""}。複数選べる質問は、重ねて数えます。割合は、その人数を100%とした値です。</p>`;
+  // 年代・お住まいの地域(お客様の生年月日・問診票のご住所。このMacの中だけで数える)
+  const age={},area={};
+  ins.forEach(({r,d})=>{const b=cm[r.customerId]?.birth||r.patient?.birth;if(b){const y=+d.slice(0,4)-+b.slice(0,4)-((d.slice(5)<b.slice(5,10))?1:0);const k=y<20?"10代以下":y>=70?"70代以上":Math.floor(y/10)*10+"代";age[k]=(age[k]||0)+1}
+    const ad=String(r.a.addr||"").replace(/^.*?[都道府県]/,"");const m=ad.match(/^(.+?[市区町村])(.*?[^\d０-９\-ー－丁目番地号\s]+)?/);if(m){const k=m[1]+(m[2]?m[2].replace(/[\d０-９].*$/,""):"");if(k)area[k]=(area[k]||0)+1}});
+  const AGE=["10代以下","20代","30代","40代","50代","60代","70代以上"];
+  const card=(title,rows)=>`<div class="card"><h3>${esc(title)}</h3>${rows.length?hbars(rows,k=>`${k}人`):`<p class="muted">回答なし</p>`}</div>`;
+  const rowsOf=(arr)=>arr.map(([k,c])=>[k,c,`${k} ${c}人(${pc(c)}%)`]);
+  h+=`<div class="two">${card("年代",rowsOf(AGE.filter(k=>age[k]).map(k=>[k,age[k]])))}${card("お住まいの地域(多い順)",rowsOf(Object.entries(area).sort((p,q)=>q[1]-p[1]).slice(0,15)))}</div><div class="two">`;
+  const noAns=[];
+  for(const [id,,label,opts] of CHOICE_Q){
+    const c={};ins.forEach(({r})=>asArr(r.a[id]).forEach(v=>c[v]=(c[v]||0)+1));
+    const extra=Object.keys(c).filter(k=>!opts.includes(k));
+    const rows=opts.filter(o=>c[o]).concat(extra).map(o=>[o,c[o]]);
+    const ans=ins.filter(({r})=>asArr(r.a[id]).length).length;
+    if(!ans){noAns.push(label);continue}
+    h+=`<div class="card"><h3>${esc(label)} <small class="muted">回答 ${ans}人</small></h3>${rows.length?hbars(rows.map(([k,v])=>[k,v,`${k} ${v}人(${ans?Math.round(v/ans*100):0}%)`]),k=>`${k}人`):`<p class="muted">回答なし</p>`}</div>`;
+  }
+  h+=`</div>${noAns.length?`<p class="muted small">この期間に回答がなかった質問: ${noAns.map(esc).join("、")}</p>`:""}<p class="muted small">数字はこのMacの記録だけで計算しています(外には送りません)。</p></div>`;
+  box.innerHTML=h;box.scrollTop=0;
+  $("dBack").onclick=()=>renderHome();
+  $("sA").onchange=e=>{P.a=e.target.value||P.a;renderSurvey()};$("sB").onchange=e=>{P.b=e.target.value||P.b;renderSurvey()};
+  $("sQ").onchange=e=>{P.q=e.target.value;P.o=CHOICE_Q.find(x=>x[0]===P.q)?.[3][0]||"";renderSurvey()};
+  if($("sO"))$("sO").onchange=e=>{P.o=e.target.value;renderSurvey()};
+}
+/* ---------- 広告の費用対効果 ---------- */
+let adsP=null;
+async function renderAds(){
+  const box=$("detail");selected=null;const now=ymd(Date.now());
+  adsP??={mode:"m",v:now.slice(0,7)};const P=adsP,isM=P.mode==="m";
+  const a=isM?P.v+"-01":P.v+"-01-01",b=isM?lastDayOf(P.v):P.v+"-12-31";
+  const months=isM?[P.v]:Array.from({length:12},(_,i)=>P.v+"-"+p2(i+1));
+  const cfg=await adCfg();
+  const custs=await getAll("customers"),recs=await getAll("records");
+  const D=bizData(custs,recs);
+  const rows=cfg.ch.map(x=>({...x,cost:0,flow:0,flowIn:false,newC:[],sales:0,rep:0}));const by=Object.fromEntries(rows.map(x=>[x.id,x]));
+  months.forEach(m=>{for(const [id,n] of Object.entries(cfg.cost[m]||{}))if(by[id])by[id].cost+=+n||0;for(const [id,n] of Object.entries(cfg.flow[m]||{}))if(by[id]&&n!==""){by[id].flow+=+n||0;by[id].flowIn=true}});
+  const none=[];
+  for(const c of custs){const f=D.firstT[c.key];if(!f||f<a||f>b)continue;
+    const s=await adSrcOf(c,recs,cfg);if(!s.id||!by[s.id]){none.push(c);continue}
+    const x=by[s.id];x.newC.push(c);x.sales+=custLtv(c,D.deskBy[c.key]||[]);if(D.nT[c.key]>=2)x.rep++}
+  const T={cost:0,flow:0,n:0,sales:0};rows.forEach(x=>{T.cost+=x.cost;T.flow+=x.flow;T.n+=x.newC.length;T.sales+=x.sales});T.n+=none.length;
+  const cpa=x=>x.newC.length&&x.cost?yen(Math.round(x.cost/x.newC.length)):x.cost?"(新規0人)":"-";
+  const title=isM?ymj(P.v):P.v+"年";
+  let h=`<div class="dash"><p><button class="ghost" id="dBack">← 受付に戻る</button></p>
+    <h2 style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0">広告の効果<span style="flex:1"></span>
+      <button class="ghost" id="dPrev" style="font-size:.6em">◀ 前</button><b style="min-width:7em;text-align:center">${esc(title)}</b><button class="ghost" id="dNext" style="font-size:.6em">次 ▶</button>
+      <button class="chip${isM?" on":""}" id="dM">月ごと</button><button class="chip${isM?"":" on"}" id="dY">年ごと</button></h2>
+    <p style="display:flex;gap:8px;flex-wrap:wrap"><button id="aCost">${isM?esc(ymj(P.v))+"の":""}広告費・流入数を入れる</button><button class="ghost" id="aCh">広告の種類とQRのURL</button></p>
+    <div class="kpis">
+      <div class="kpi"><div class="kn">広告費</div><div class="kv">${yen(T.cost)}</div></div>
+      <div class="kpi"><div class="kn">新しいお客様</div><div class="kv">${T.n}人</div><div class="ks">${none.length?`うち、きっかけ未設定 ${none.length}人`:""}</div></div>
+      <div class="kpi"><div class="kn">CPA(1人を集める費用)</div><div class="kv">${T.n&&T.cost?yen(Math.round(T.cost/(T.n-none.length||1))):"-"}</div><div class="kh">広告費 ÷ <wbr>きっかけがわかる<wbr>新しいお客様</div></div>
+      <div class="kpi"><div class="kn">費用対効果(ROAS)</div><div class="kv">${T.cost?Math.round(T.sales/T.cost*100)+"%":"-"}</div><div class="kh">新しいお客様の<wbr>これまでの売上 ÷ <wbr>広告費。<wbr>100%を超えれば<wbr>元が取れています</div></div></div>`;
+  h+=`<div class="card"><h3>広告ごとの数字</h3><div style="overflow-x:auto"><table class="dt adt"><tr><th>広告</th><th>広告費</th><th>流入数</th><th>新しいお客様</th><th>CPA</th><th>流入→来院</th><th>2回目に来た方</th><th>新しいお客様の売上</th><th>費用対効果</th></tr>`;
+  for(const t of Object.keys(AD_TYPE)){
+    const rs=rows.filter(x=>x.type===t);if(!rs.length)continue;
+    h+=`<tr><td colspan="9" class="grp">${AD_TYPE[t]}</td></tr>`+rs.map(x=>`<tr${!x.cost&&!x.newC.length&&!x.flow?' class="muted"':""}><td>${esc(x.name)}</td><td>${x.cost?yen(x.cost):"-"}</td><td>${x.flowIn?x.flow+"件":"-"}</td>
+      <td>${x.newC.length?`<a href="#" data-who="${esc(x.id)}">${x.newC.length}人</a>`:"0人"}</td><td>${cpa(x)}</td><td>${x.flow&&x.newC.length?(Math.round(x.newC.length/x.flow*1000)/10)+"%":"-"}</td>
+      <td>${x.newC.length?Math.round(x.rep/x.newC.length*100)+"%":"-"}</td><td>${x.sales?yen(x.sales):"-"}</td><td>${x.cost?Math.round(x.sales/x.cost*100)+"%":"-"}</td></tr>`).join("");
+  }
+  h+=`<tr class="tot"><td>合計</td><td>${yen(T.cost)}</td><td>${T.flow}件</td><td>${T.n}人</td><td></td><td></td><td></td><td>${yen(T.sales)}</td><td>${T.cost?Math.round(T.sales/T.cost*100)+"%":"-"}</td></tr></table></div>
+    <p class="muted small" style="margin:6px 0 0">新しいお客様=この期間にはじめて施術した方。きっかけはお客様ページで選んだもの、なければ問診票の「当院を知ったきっかけ」から推定します(「Google検索」は自然検索として数えるので、広告からの方はお客様ページで「Google広告」に変えてください)。流入数は、ホームページの解析や各広告の管理画面の数字を入れます。</p>
+    <div id="aWho"></div></div>`;
+  const withCost=rows.filter(x=>x.cost&&x.newC.length).sort((p,q)=>p.cost/p.newC.length-q.cost/q.newC.length);
+  const withN=rows.filter(x=>x.newC.length).sort((p,q)=>q.newC.length-p.newC.length);
+  h+=`<div class="two"><div class="card"><h3>CPAの比較 <small class="muted">短いほど安く集客できています</small></h3>${withCost.length?hbars(withCost.map(x=>[x.name,Math.round(x.cost/x.newC.length)])):`<p class="muted">広告費と新しいお客様の両方がある広告がまだありません。</p>`}</div>
+    <div class="card"><h3>新しいお客様のきっかけ</h3>${withN.length?hbars(withN.map(x=>[x.name,x.newC.length]).concat(none.length?[["未設定",none.length]]:[]),n=>n+"人"):`<p class="muted">この期間の新しいお客様はまだいません。</p>`}</div></div>`;
+  if(none.length)h+=`<details class="card"><summary>きっかけが未設定の新しいお客様 ${none.length}人</summary>${none.map(c=>`<div class="lrow"><a href="#" data-open="${esc(c.key)}">${esc(c.name)}</a><span class="muted">はじめての来院 ${esc(D.firstT[c.key].replace(/-/g,"/"))}</span></div>`).join("")}</details>`;
+  h+=`<p class="muted small">数字はこのMacの記録だけで計算しています(外には送りません)。</p></div>`;
+  box.innerHTML=h;box.scrollTop=0;
+  $("dBack").onclick=()=>renderHome();
+  const mv=n=>{adsP.v=isM?addM(P.v,n):String(+P.v+n);renderAds()};
+  $("dPrev").onclick=()=>mv(-1);$("dNext").onclick=()=>mv(1);
+  $("dM").onclick=()=>{adsP={mode:"m",v:isM?P.v:(P.v===now.slice(0,4)?now.slice(0,7):P.v+"-12")};renderAds()};
+  $("dY").onclick=()=>{adsP={mode:"y",v:P.v.slice(0,4)};renderAds()};
+  const openC=el=>el.onclick=async e=>{e.preventDefault();selected=el.dataset.open;await renderList();renderDetail()};
+  box.querySelectorAll("[data-open]").forEach(openC);
+  box.querySelectorAll("[data-who]").forEach(el=>el.onclick=e=>{e.preventDefault();const x=by[el.dataset.who];
+    $("aWho").innerHTML=`<p style="margin:8px 0 0"><b>${esc(x.name)}</b>からの新しいお客様</p>`+x.newC.map(c=>`<div class="lrow"><a href="#" data-open="${esc(c.key)}">${esc(c.name)}</a><span class="muted">はじめての来院 ${esc(D.firstT[c.key].replace(/-/g,"/"))}・${D.nT[c.key]}回来院</span></div>`).join("");
+    $("aWho").querySelectorAll("[data-open]").forEach(openC)});
+  $("aCost").onclick=async()=>{
+    const m=isM?P.v:now.slice(0,7);
+    const v=await ask(`<h3>広告費・流入数を入れる</h3><p>月 <input type="month" id="cM" value="${m}"></p>
+      <p class="muted small">広告費はその月に使った金額(円)。流入数はホームページへ来た数やクリック数で、わかる分だけで大丈夫です。</p>
+      <table class="dt" id="cT"></table>
+      <p style="text-align:right"><button class="ghost" onclick="_done(null)">やめる</button> <button onclick="_done(cM.value)">保存</button></p>`);
+    if(v===null){return}
+    const mm=v||m;cfg.cost[mm]={};cfg.flow[mm]={};
+    document.querySelectorAll("#cT input").forEach(i=>{const val=i.value.replace(/[^\d]/g,"");if(val==="")return;(i.dataset.k==="c"?cfg.cost:cfg.flow)[mm][i.dataset.id]=+val});
+    await saveAdCfg(cfg);if(isM)adsP.v=mm;renderAds();
+  };
+  // ask() は中身を作ってから表示するので、表は開いたあとに入れる
+  const fillCost=()=>{const t=$("cT");if(!t)return;const mm=$("cM").value;
+    t.innerHTML=`<tr><th>広告</th><th>広告費(円)</th><th>流入数</th></tr>`+cfg.ch.filter(x=>x.type!=="etc").map(x=>`<tr><td>${esc(x.name)}</td><td><input type="text" inputmode="numeric" data-k="c" data-id="${esc(x.id)}" value="${cfg.cost[mm]?.[x.id]??""}" style="width:8em"></td><td><input type="text" inputmode="numeric" data-k="f" data-id="${esc(x.id)}" value="${cfg.flow[mm]?.[x.id]??""}" style="width:6em"></td></tr>`).join("");
+    $("cM").onchange=fillCost};
+  const oc=$("aCost").onclick;$("aCost").onclick=()=>{const p=oc();fillCost();return p};
+  $("aCh").onclick=()=>editAdChannels(cfg);
+}
+function adUrl(cfg,x){
+  if(!cfg.home)return "";
+  const u=cfg.home+(cfg.home.includes("?")?"&":"?")+`utm_source=${encodeURIComponent(x.utm||x.id)}&utm_medium=${x.type==="off"?"offline_qr":"web"}&utm_campaign=${encodeURIComponent(x.utm||x.id)}`;
+  return u;
+}
+async function editAdChannels(cfg){
+  const draw=()=>`<h3>広告の種類とQRのURL</h3>
+    <p>ホームページのURL <input type="text" id="hU" value="${esc(cfg.home)}" placeholder="https://..."></p>
+    <p class="muted small">オフラインの広告(チラシ・電柱など)は、広告ごとに別のQRにします。下の「QR用のURL」をQRコードにして印刷すると、ホームページの解析で、どの広告から来たかが分かります。チラシを配る場所や版ごとに分けたいときは「広告を足す」で増やします。</p>
+    <table class="dt">${cfg.ch.map((x,i)=>`<tr><td><input type="text" data-n="${i}" value="${esc(x.name)}" style="width:12em"></td><td><select data-t="${i}" style="font:inherit">${Object.entries(AD_TYPE).map(([k,v])=>`<option value="${k}"${k===x.type?" selected":""}>${v}</option>`).join("")}</select></td>
+      <td>${x.type==="etc"?"":`<input type="text" data-u="${i}" value="${esc(x.utm||x.id)}" style="width:8em" title="QRの印(英数字)">`}</td>
+      <td style="font-size:12px;word-break:break-all">${x.type==="off"&&adUrl(cfg,x)?`${esc(adUrl(cfg,x))} <button class="ghost" data-cp="${i}" style="font-size:.8em;padding:2px 8px">コピー</button>`:""}</td></tr>`).join("")}</table>
+    <p><button class="ghost" id="adAdd">広告を足す</button></p>
+    <p style="text-align:right"><button class="ghost" onclick="_done(null)">閉じる(保存しない)</button> <button onclick="_done(1)">保存</button></p>`;
+  const read=()=>{cfg.home=($("hU")?.value||"").trim();document.querySelectorAll("[data-n]").forEach(i=>cfg.ch[+i.dataset.n].name=i.value.trim()||cfg.ch[+i.dataset.n].name);
+    document.querySelectorAll("[data-t]").forEach(i=>cfg.ch[+i.dataset.t].type=i.value);document.querySelectorAll("[data-u]").forEach(i=>cfg.ch[+i.dataset.u].utm=i.value.trim().replace(/[^\w-]/g,"")||cfg.ch[+i.dataset.u].id)};
+  const bind=()=>{$("adAdd").onclick=()=>{read();const id="ad"+Date.now().toString(36);cfg.ch.push({id,name:"新しい広告",type:"off",utm:id});$("mbox").innerHTML=draw();bind()};
+    document.querySelectorAll("[data-cp]").forEach(b=>b.onclick=async()=>{read();try{await navigator.clipboard.writeText(adUrl(cfg,cfg.ch[+b.dataset.cp]));b.textContent="コピーしました"}catch{}});
+    ["hU"].forEach(id=>$(id).onchange=()=>{read();$("mbox").innerHTML=draw();bind()});
+    document.querySelectorAll("[data-t],[data-u]").forEach(el=>el.onchange=()=>{read();$("mbox").innerHTML=draw();bind()})};
+  const p=ask(draw());bind();
+  if(!await p)return renderAds();
+  read();await saveAdCfg(cfg);renderAds();
+}
 /* ---------- 手書きをClaudeで読む(鍵はこのMacだけに保存) ---------- */
 function aiKey(){try{return localStorage.getItem("sekine_ai_key")||""}catch{return ""}}
 $("bAiKey").onclick=()=>{
