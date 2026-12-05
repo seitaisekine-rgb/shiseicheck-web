@@ -71,7 +71,7 @@ label.opt{display:block;padding:8px;border:1px solid var(--line);border-radius:8
 <header>
   <h1>顧客管理(整体セキネ) <small id="hver" style="font-weight:400;font-size:11px;opacity:.85"></small></h1>
   <button class="ghost" id="bUpdate">最新版に更新</button>
-  <button class="ghost" id="bAiKey">AI読み取りの鍵</button> <button class="ghost" id="bBackup">データを書き出す</button>
+  <button class="ghost" id="bAiKey">AI読み取りの鍵</button> <button class="ghost" id="bSales">売上を書き出す</button> <button class="ghost" id="bBackup">データを書き出す</button>
   <button class="ghost" id="bRestore">データを読み込む</button>
   <input type="file" id="fRestore" accept=".json,application/json" hidden>
 </header>
@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月5日 12:16';
+const APP_VER='2026年12月5日 12:35';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -431,12 +431,16 @@ async function renderDetail(){
     <p class="muted">顧客管理番号 ${esc(c.key)} ／ 生年月日 ${esc(c.birth||"未入力")} ／ 電話 ${esc(c.tel||"未入力")}
     <button class="ghost" id="bEdit" style="margin-left:8px">お客様情報を直す</button>
     <button class="danger" id="bDel">このお客様を削除</button></p>`;
+  h+=await customerDeskHtml(c);
   if(list.length>1)h+=`<p class="muted small">来院 ${list.length}回(新しい順):${list.map((v,i)=>`<a href="#" data-jump="v${i}">${esc(vdate(v))}${i===0?"(最新)":""}</a>`).join(" ／ ")}</p>`;
   for(let i=0;i<list.length;i++)h+=`<div id="v${i}">`+(await visitHtml(list[i]))+`</div>`;
   if(list.length>1&&list.filter(v=>v.items.some(i=>i.kind==="posture")).length>1)h+=await compareHtml(list);
   box.innerHTML=h||"";
   box.querySelectorAll("[data-jump]").forEach(x=>x.onclick=e=>{e.preventDefault();$(x.dataset.jump)?.scrollIntoView({behavior:"smooth",block:"start"})});
   $("bEdit").onclick=async()=>{if(await confirmLeave())editCustomer(c)};
+  box.querySelectorAll("[data-desk]").forEach(b=>b.onclick=async()=>{if(await confirmLeave())editDesk(c,b.dataset.desk,b.dataset.dd,b.dataset.dtm)});
+  $("bDeskNew").onclick=async()=>{if(await confirmLeave())editDesk(c,"desk-"+Date.now(),ymd(Date.now()),hm(Date.now()))};
+  $("bMember").onclick=async()=>{if(await confirmLeave())editMember(c)};
   $("bDel").onclick=async()=>{if(!await confirmLeave())return;if(confirm(`${c.name}さんの記録をすべて削除します。元に戻せません。よろしいですか?`)){
     for(const r of recs)await del("records",r.key);await del("customers",c.key);selected=null;box.innerHTML="";renderList();}};
   box.querySelectorAll("[data-delvisit]").forEach(b=>b.onclick=async()=>{
@@ -629,7 +633,7 @@ const toMs=x=>{if(x==null||x==="")return 0;if(typeof x==="number")return x;const
 // 顧客管理アプリに取り込んだ時刻(__imported)は、ほかに何もないときだけ使う。
 const itemMs=i=>toMs(i.createdAt)||toMs(i.data?.date)||toMs(i.data?.measuredAt)||toMs(i.data?.createdAt);
 const visitMs=v=>{const pick=a=>{const t=a.map(itemMs).filter(x=>x>0);return t.length?Math.min(...t):0};
-  return pick(v.items.filter(i=>i.kind==="intake"))||pick(v.items)||Math.min(...v.items.map(i=>toMs(i.__imported)||Infinity).concat([0]).filter(x=>x>0&&x<Infinity),0)||0};
+  return pick(v.items.filter(i=>i.kind==="intake"))||pick(v.items.filter(i=>i.kind!=="desk"))||pick(v.items)||Math.min(...v.items.map(i=>toMs(i.__imported)||Infinity).concat([0]).filter(x=>x>0&&x<Infinity),0)||0};
 function vdate(v){const m=visitMs(v);if(!m)return "";const d=new Date(m),p=n=>String(n).padStart(2,"0");return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`}
 /* LINEで送る資料(姿勢アプリのLINE用画像 + 本日のお話の画像)。送るのは人がLINEアプリで行う */
 async function lineHtml(v){
@@ -674,6 +678,7 @@ function makeLineImage(name,date,text){
 }
 async function visitHtml(v){
   let h=`<div class="card"><h3>${esc(vdate(v))} の来院 <button class="danger" data-delvisit="${esc(v.id)}" style="float:right;font-size:.8em">この来院を削除</button></h3>`;
+  h+=deskHtml(v);
   for(const r of v.items.sort((a,b)=>a.kind.localeCompare(b.kind))){
     if(r.kind==="intake"){
       const rep=r.visitType==="repeat";
@@ -736,6 +741,211 @@ async function editCustomer(c){
   if(v){Object.assign(c,{name:v[0],kana:v[1],birth:v[2],tel:v[3]});await put("customers",c);renderList();renderDetail()}
 }
 
+/* ---------- 受付・お会計(このMacの中だけに保存。外部には送らない) ---------- */
+const DESK_ST={ontime:"予定どおり来院",late:"遅刻",change:"当日の予約変更",cancel:"当日キャンセル",noshow:"無断キャンセル"};
+const ITEMS={
+  first:{n:"初回施術(70分)",p:4900},
+  firstfl:{n:"初回限定 肩こり整体(チラシ限定・70分)",p:2900},
+  regular:{n:"通常施術",p:11000},
+  option:{n:"オプション",p:5500},
+  t3:{n:"肩こり3回券を購入",p:16500,tk:{c:3,m:2}},
+  t12:{n:"頭痛ケア12回券を購入",p:92400,tk:{c:12,m:4}},
+  join:{n:"定期メンテナンス会員の入会金",p:4000},
+  mextra:{n:"会員価格の施術(都度払い)",p:8800},
+  mfee:{n:"会員の月額(院で受け取った分)",p:8800},
+  goods:{n:"サプリ・物販",p:0},
+  other:{n:"その他",p:0},
+  refund:{n:"返金(マイナスで入れる)",p:0}};
+const PAY={cash:"現金",card:"カード",other:"その他(振込など)"};
+const p2=n=>String(n).padStart(2,"0");
+const ymd=ms=>{const d=new Date(ms);return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`};
+const hm=ms=>{const d=new Date(ms);return `${p2(d.getHours())}:${p2(d.getMinutes())}`};
+const ym=s=>String(s||"").slice(0,7);
+const addM=(s,n)=>{const [y,m]=s.split("-").map(Number);const d=new Date(y,m-1+n,1);return `${d.getFullYear()}-${p2(d.getMonth()+1)}`};
+const dayMs=s=>{const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d).getTime()};
+const yen=n=>(+n||0).toLocaleString("ja-JP")+"円";
+const mdj=s=>s?`${+s.slice(5,7)}/${+s.slice(8,10)}`:"";
+const ymj=s=>s?`${s.slice(0,4)}年${+s.slice(5,7)}月`:"";
+// 10分以上の遅刻・当日キャンセル・無断キャンセルは、回数券か会員分を1回分使う(同意書の決まり)
+const deskConsumes=(st,late)=>st==="cancel"||st==="noshow"||(st==="late"&&+late>=10);
+// 回数券の期限: 初回のご利用日から○か月(前日まで)。購入から2週間たっても使っていなければ、購入の2週間後から数える
+const expiryOf=(start,months)=>{const [y,m,d]=start.split("-").map(Number);return ymd(new Date(y,m-1+months,d-1).getTime())};
+function ledger(c,desks,today=ymd(Date.now())){
+  const ds=desks.slice().sort((a,b)=>((a.date||"")+(a.time||"")).localeCompare((b.date||"")+(b.time||"")));
+  const tickets=[];
+  ds.forEach(r=>(r.lines||[]).forEach((l,i)=>{const t=ITEMS[l.item]?.tk;if(t)tickets.push({id:r.key+"#"+i,name:ITEMS[l.item].n.replace("を購入",""),count:t.c,months:t.m,bought:r.date,uses:[]})}));
+  ds.forEach(r=>{if(String(r.use||"").startsWith("ticket:")){const t=tickets.find(x=>x.id===r.use.slice(7));if(t)t.uses.push(r)}});
+  tickets.forEach(t=>{
+    t.startBy=ymd(dayMs(t.bought)+14*864e5);
+    const first=t.uses[0]?.date;
+    t.start=first&&first<=t.startBy?first:((first||today>t.startBy)?t.startBy:"");
+    t.expiry=t.start?expiryOf(t.start,t.months):"";
+    t.left=t.count-t.uses.length;
+    t.expired=!!t.expiry&&today>t.expiry;
+    t.active=t.left>0&&!t.expired;
+  });
+  // 会員: 入会月は入会金だけ(会員分なし)。翌月から毎月1回分。使わなかった分は最大2回分まで繰り越し。
+  // 休会の月は増えない。退会後は残り(最大2回分)を退会の6か月後まで通常料金の代わりに使える
+  const m=c.member||{};
+  const joinR=ds.find(r=>(r.lines||[]).some(l=>l.item==="join"));
+  const start=m.start||(joinR?ym(joinR.date):"");
+  let mem=null;
+  if(start){
+    const pause=new Set(m.pause||[]),end=m.end||"",curM=ym(today);
+    const uses=ds.filter(r=>r.use==="member");
+    let bal=0,ui=0;
+    const last=end&&end<curM?end:curM;
+    for(let mo=addM(start,1);mo<=last;mo=addM(mo,1)){
+      while(ui<uses.length&&ym(uses[ui].date)<mo){bal--;ui++}
+      if(!pause.has(mo))bal=Math.min(bal,2)+1;
+    }
+    let capped=false;
+    for(;ui<uses.length;ui++){if(end&&ym(uses[ui].date)>end&&!capped){bal=Math.min(bal,2);capped=true}bal--}
+    if(end&&curM>end&&!capped)bal=Math.min(bal,2);
+    const until=end?addM(end,6):"";
+    mem={start,end,pause:[...pause],bal,joinMonth:curM===start,paused:pause.has(curM),
+      left:!!end&&curM>end,until,usable:bal>0&&(!end||curM<=until),used:uses.length};
+  }
+  return {tickets,mem};
+}
+function memText(mem){
+  if(!mem)return "";
+  let s=`定期メンテナンス会員(${ymj(mem.start)}入会)`;
+  if(mem.left)s+=` 退会済み(${ymj(mem.end)}まで)・残り${Math.max(mem.bal,0)}回分は${ymj(mem.until)}まで使えます`;
+  else if(mem.joinMonth)s+=" 入会月のため会員分はまだありません(施術は会員価格8,800円の都度払い)";
+  else s+=`${mem.paused?" 休会中":""} 使える会員分 ${mem.bal}回`;
+  if(mem.bal<0)s+=" ※会員分の使いすぎ。受付の記録を見直してください";
+  return s;
+}
+function ticketText(t){
+  return `${t.name} 残り${t.left}/${t.count}回 `+(t.expiry?`期限 ${t.expiry.replace(/-/g,"/")}${t.expired?"(期限切れ)":""}`:`まだ使い始めていません(${mdj(t.startBy)}までに開始)`);
+}
+// 受付で「使う分」の初期値: 会員分→期限の近い回数券
+function defaultUse(L){
+  if(L.mem?.usable)return "member";
+  const t=L.tickets.filter(x=>x.active).sort((a,b)=>(a.expiry||"9").localeCompare(b.expiry||"9"))[0];
+  return t?"ticket:"+t.id:"";
+}
+async function customerDeskHtml(c){
+  const desks=(await getAll("records")).filter(r=>r.customerId===c.key&&r.kind==="desk");
+  const L=ledger(c,desks);
+  const ts=L.tickets.filter(t=>t.left>0||!t.expired);
+  let h=`<div class="card" style="border-top-color:#7ec0d0"><b>回数券・会員</b> `;
+  h+=`<button class="ghost" id="bDeskNew" style="float:right;font-size:.85em">受付を追加(問診票のない来院・キャンセル)</button>`;
+  if(!ts.length&&!L.mem)h+=`<p class="muted" style="margin:6px 0 0">使える回数券・会員はありません。</p>`;
+  if(ts.length)h+=`<ul style="margin:6px 0">${ts.map(t=>`<li>${esc(ticketText(t))}</li>`).join("")}</ul>`;
+  if(L.mem)h+=`<p style="margin:6px 0">${esc(memText(L.mem))}</p>`;
+  h+=`<p style="margin:4px 0 0"><button class="ghost" id="bMember" style="font-size:.85em">会員の入会月・休会・退会を直す</button></p></div>`;
+  return h;
+}
+function deskHtml(v){
+  const r=v.items.find(i=>i.kind==="desk");
+  const dt=visitMs(v)||Date.now();
+  const btn=t=>`<button class="ghost" data-desk="${esc(v.id)}" data-dd="${ymd(dt)}" data-dtm="${hm(dt)}" style="font-size:.85em">${t}</button>`;
+  if(!r)return `<div class="desk" style="margin:4px 0 10px">${btn("受付・お会計を入れる")}</div>`;
+  const tot=(r.lines||[]).reduce((s,l)=>s+(+l.amount||0),0);
+  const st=DESK_ST[r.status]+(r.status==="late"?` ${r.lateMin||0}分`:"");
+  const use=r.use==="member"?"会員分を1回使用":String(r.use||"").startsWith("ticket:")?`${esc(r.useName||"回数券")}を1回使用`:"";
+  return `<div class="desk" style="margin:4px 0 12px;padding:8px 12px;border-left:6px solid #7ec0d0;background:rgba(126,192,208,.14);border-radius:6px">
+    <b>受付</b> ${esc(st)}${use?` ／ ${use}`:""}${r.note?`<div class="muted small">${esc(r.note)}</div>`:""}
+    ${(r.lines||[]).length?`<div><b>お会計</b> ${(r.lines||[]).map(l=>`${esc(ITEMS[l.item]?.n||l.item)} ${yen(l.amount)}(${esc(PAY[l.method]||"")})`).join("、")} <b>合計 ${yen(tot)}</b></div>`:`<div class="muted">お会計なし</div>`}
+    <div style="margin-top:4px">${btn("受付・お会計を直す")}</div></div>`;
+}
+async function editDesk(c,visitId,dDef,tDef){
+  const all=(await getAll("records")).filter(r=>r.customerId===c.key&&r.kind==="desk");
+  const cur=all.find(r=>r.visitId===visitId)||null;
+  const L=ledger(c,all.filter(r=>!cur||r.key!==cur.key));
+  const vrecs=(await getAll("records")).filter(r=>r.customerId===c.key&&(r.visitId||r.id)===visitId);
+  const firstVisit=!all.some(r=>r.visitId!==visitId&&(r.lines||[]).length)&&vrecs.some(r=>r.kind==="intake"&&r.visitType!=="repeat");
+  const st=cur?.status||"ontime";
+  let use=cur?cur.use||"":defaultUse(L);
+  let lines=cur?.lines?.length?cur.lines.map(l=>({...l})):(use?[]:[{item:firstVisit?"first":(L.mem&&!L.mem.left?"mextra":"regular"),method:"card"}]);
+  lines.forEach(l=>{if(l.amount==null)l.amount=ITEMS[l.item]?.p||0});
+  const useOpts=[["","使わない"]];
+  if(L.mem)useOpts.push(["member",`会員分(残り${L.mem.bal}回${L.mem.usable?"":"・使えません"})`]);
+  L.tickets.filter(t=>t.left>0||cur?.use==="ticket:"+t.id).forEach(t=>useOpts.push(["ticket:"+t.id,ticketText(t)]));
+  if(use&&!useOpts.some(o=>o[0]===use))useOpts.push([use,cur?.useName||"(前に選んだ回数券)"]);
+  const opt=(o,v)=>Object.entries(o).map(([k,t])=>`<option value="${k}" ${k===v?"selected":""}>${esc(t)}</option>`).join("");
+  const lineRow=l=>`<div class="dl" style="display:flex;gap:6px;margin:4px 0;align-items:center">
+    <select data-f="item" style="flex:2">${opt(Object.fromEntries(Object.entries(ITEMS).map(([k,x])=>[k,x.n])),l.item)}</select>
+    <input type="number" data-f="amount" value="${+l.amount||0}" step="100" style="width:96px">
+    <select data-f="method">${opt(PAY,l.method||"card")}</select>
+    <button class="danger" data-f="x" style="padding:2px 8px">×</button></div>`;
+  const p=ask(`<h3>受付・お会計(${esc(c.name)}さん)</h3>
+    <p>日付 <input type="date" id="dD" value="${esc(cur?.date||dDef)}"> 時刻 <input type="time" id="dT" value="${esc(cur?.time||tDef)}"></p>
+    <p>受付 <select id="dS">${opt(DESK_ST,st)}</select> <span id="dLw">遅刻 <input type="number" id="dL" value="${+(cur?.lateMin||0)}" min="0" style="width:64px">分</span></p>
+    <p id="dHint" class="muted small" style="margin:-6px 0 6px"></p>
+    <p>使う分 <select id="dU" style="max-width:100%">${useOpts.map(([k,t])=>`<option value="${esc(k)}" ${k===use?"selected":""}>${esc(t)}</option>`).join("")}</select></p>
+    <div><b>お会計</b><div id="dLines">${lines.map(lineRow).join("")}</div>
+      <button class="ghost" id="dAdd" style="font-size:.85em">＋ 行を足す</button> <b id="dTot" style="float:right"></b></div>
+    <p>メモ<input type="text" id="dN" value="${esc(cur?.note||"")}" placeholder="例 電話で連絡あり・次回の予約 など(任意)"></p>
+    <p style="text-align:right">${cur?`<button class="danger" onclick="_done('del')" style="float:left">この受付を消す</button>`:""}<button class="ghost" onclick="_done(null)">やめる</button> <button id="dOk">保存</button></p>`);
+  const B=$("mbox");
+  const tot=()=>{$("dTot").textContent="合計 "+yen([...B.querySelectorAll(".dl [data-f=amount]")].reduce((s,x)=>s+(+x.value||0),0))};
+  const wire=()=>{B.querySelectorAll(".dl").forEach(d=>{
+    d.querySelector("[data-f=item]").onchange=e=>{d.querySelector("[data-f=amount]").value=ITEMS[e.target.value]?.p||0;tot()};
+    d.querySelector("[data-f=amount]").oninput=tot;
+    d.querySelector("[data-f=x]").onclick=()=>{d.remove();tot()};
+  });tot()};
+  const hint=()=>{const s=$("dS").value,lm=$("dL").value;$("dLw").style.display=s==="late"?"":"none";
+    $("dHint").textContent=deskConsumes(s,lm)?"同意書の決まりで、回数券か会員分を1回分使います(「使う分」を確認してください)。":s==="change"?"予約変更は回数券・会員分を使いません。":"";
+    if(s==="change")$("dU").value="";};
+  $("dS").onchange=hint;$("dL").oninput=hint;hint();wire();
+  $("dAdd").onclick=()=>{$("dLines").insertAdjacentHTML("beforeend",lineRow({item:"regular",amount:11000,method:"card"}));wire()};
+  $("dOk").onclick=()=>_done("save");
+  const read=()=>({date:$("dD").value,time:$("dT").value,status:$("dS").value,lateMin:+$("dL").value||0,use:$("dU").value,
+    useName:$("dU").selectedOptions[0]?.textContent.replace(/ 残り.*$/,"")||"",note:$("dN").value.trim(),
+    lines:[...B.querySelectorAll(".dl")].map(d=>({item:d.querySelector("[data-f=item]").value,amount:+d.querySelector("[data-f=amount]").value||0,method:d.querySelector("[data-f=method]").value}))});
+  let val=null;$("dOk").onclick=()=>{val=read();_done("save")};
+  const res=await p;
+  if(res==="del"){if(confirm("この受付・お会計の記録を消します。よろしいですか?"))await del("records",cur.key);return renderDetail()}
+  if(res!=="save"||!val)return;
+  if(!val.date)return alert("日付を入れてください");
+  const [y,mo,d]=val.date.split("-").map(Number),[hh,mm]=(val.time||"00:00").split(":").map(Number);
+  const rec={...(cur||{}),...val,key:cur?.key||"desk:"+visitId,kind:"desk",customerId:c.key,visitId,
+    createdAt:cur?.createdAt||new Date(y,mo-1,d,hh||0,mm||0).toISOString(),updatedAt:new Date().toISOString()};
+  if(!val.use)delete rec.useName;
+  await put("records",rec);
+  renderDetail();
+}
+async function editMember(c){
+  const m=c.member||{};
+  const v=await ask(`<h3>会員の入会月・休会・退会</h3>
+    <p class="muted small">入会金の行をお会計に入れると、その月が入会月になります。ここは直したいときだけ入れてください。</p>
+    <p>入会月<input type="month" id="m1" value="${esc(m.start||"")}"></p>
+    <p>休会した月(例 2027-03,2027-04)<input type="text" id="m2" value="${esc((m.pause||[]).join(","))}"></p>
+    <p>退会した月(最後に会員分がある月)<input type="month" id="m3" value="${esc(m.end||"")}"></p>
+    <p style="text-align:right"><button class="ghost" onclick="_done(null)">やめる</button> <button onclick="_done([m1.value,m2.value,m3.value])">保存</button></p>`);
+  if(!v)return;
+  const pause=v[1].normalize("NFKC").split(/[,、\s]+/).map(s=>{const x=s.match(/(\d{4})\D+(\d{1,2})/);return x?`${x[1]}-${p2(+x[2])}`:""}).filter(Boolean);
+  c.member={start:v[0]||"",pause,end:v[2]||""};
+  if(!c.member.start&&!pause.length&&!c.member.end)delete c.member;
+  await put("customers",c);renderDetail();
+}
+// マネーフォワードへ取り込むための売上ファイル(お客様の名前は入れず、顧客番号だけ)
+async function exportSales(){
+  const now=new Date();
+  const v=await ask(`<h3>売上を書き出す</h3>
+    <p>期間 <input type="date" id="x1" value="${ymd(new Date(now.getFullYear(),now.getMonth(),1).getTime())}"> 〜 <input type="date" id="x2" value="${ymd(now.getTime())}"></p>
+    <p class="muted small">受付・お会計の記録を、表計算ファイル(CSV)にします。お名前は入れず、顧客番号だけです。</p>
+    <p style="text-align:right"><button class="ghost" onclick="_done(null)">やめる</button> <button onclick="_done([x1.value,x2.value])">書き出す</button></p>`);
+  if(!v)return;
+  const [a,b]=v;
+  const ds=(await getAll("records")).filter(r=>r.kind==="desk"&&r.date>=a&&r.date<=b).sort((x,y)=>(x.date+x.time).localeCompare(y.date+y.time));
+  if(!ds.length)return alert("この期間の受付・お会計の記録はありません。");
+  const q=s=>{s=String(s??"");return /[",\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s};
+  const rowsC=[["日付","時刻","顧客番号","受付","遅刻(分)","使った分","内容","金額","支払い方法","メモ"]];
+  const sum={};
+  for(const r of ds){
+    const use=r.use==="member"?"会員分":String(r.use||"").startsWith("ticket:")?(r.useName||"回数券"):"";
+    const base=[r.date.replace(/-/g,"/"),r.time||"",r.customerId,DESK_ST[r.status]||"",r.status==="late"?r.lateMin:"",use];
+    if(!(r.lines||[]).length)rowsC.push([...base,"","0","",r.note||""]);
+    for(const l of r.lines||[]){rowsC.push([...base,ITEMS[l.item]?.n||l.item,l.amount,PAY[l.method]||"",r.note||""]);sum[l.method]=(sum[l.method]||0)+(+l.amount||0)}
+  }
+  const csv="﻿"+rowsC.map(r=>r.map(q).join(",")).join("\r\n")+"\r\n";
+  const el=document.createElement("a");el.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));el.download=`売上_${a}_${b}.csv`;document.body.append(el);el.click();el.remove();
+  alert(`書き出しました(${ds.length}件)。\n`+Object.entries(sum).map(([k,n])=>`${PAY[k]||k} ${yen(n)}`).join("\n")+`\n合計 ${yen(Object.values(sum).reduce((s,n)=>s+n,0))}`);
+}
 /* ---------- 手書きをClaudeで読む(鍵はこのMacだけに保存) ---------- */
 function aiKey(){try{return localStorage.getItem("sekine_ai_key")||""}catch{return ""}}
 $("bAiKey").onclick=()=>{
@@ -771,6 +981,7 @@ async function claudeRead(src,label){
   return (d.content||[]).filter(c=>c.type==="text").map(c=>c.text).join("").trim();
 }
 /* ---------- バックアップ(ファイルで書き出す。保存先はこのMac) ---------- */
+$("bSales").onclick=()=>exportSales();
 $("bBackup").onclick=async()=>{
   const dump={app:"seitai-sekine-backup",v:1,at:new Date().toISOString()};
   for(const s of STORES)dump[s]=(await getAll(s)).filter(o=>!(s==="meta"&&String(o.key).startsWith("d:")));
