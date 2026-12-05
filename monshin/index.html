@@ -64,6 +64,7 @@ button{font-family:inherit}
 .foot{font-size:12px;color:#5b5e66}
 .rn{margin-top:2px;color:#7d6226;font-size:12px}
 .memo-t{white-space:pre-wrap;font-size:12.5px;line-height:1.7}
+.hwr{margin-top:6px}.hwr .small{display:block;color:#5b5e66}.hwr .hwt{width:100%;box-sizing:border-box;min-height:40px;font-size:15px;line-height:1.6;border-left:3px solid #7ec0d0;resize:vertical}
 /* ---- tablet screens ---- */
 .wrap{max-width:780px;margin:0 auto;padding:24px 20px 150px}
 .wrap.start{padding-top:56px;display:flex;flex-direction:column;gap:18px}
@@ -636,6 +637,14 @@ function aiStatusHTML(){
   return has?'手書きはAIで読み取り済みです。MacBookの顧客管理で、画像と見比べて直せます。':'手書きの欄に書くと、この画面を開いたときにAIで文字にします。';
 }
 function aiStatusPaint(){ document.querySelectorAll('.aist').forEach(el=>{ el.textContent=aiStatusHTML(); }); }
+function hwHasInk(k){ return hwTargets().some(x=>x[0]===k); }
+function hwBoxHTML(k){
+  if(!hwHasInk(k)) return '';
+  const r=hwRead[k], t=(r&&r.text)||'';
+  return '<div class="hwr" data-hwbox="'+esc(k)+'"><span class="small">読み取り（直せます）</span><textarea class="inp hwt" rows="'+Math.min(6,Math.max(1,t.split('\n').length))+'" data-hwk="'+esc(k)+'" aria-label="手書きの読み取り結果" placeholder="'+(aiKey()?'読み取り待ち…':'AIの鍵が未設定のため、読み取りません')+'">'+esc(t)+'</textarea></div>';
+}
+function hwBoxPaint(k){ const el=document.querySelector('textarea[data-hwk="'+k+'"]'); if(!el||document.activeElement===el) return; const t=(hwRead[k]&&hwRead[k].text)||''; el.value=t; el.rows=Math.min(6,Math.max(1,t.split('\n').length)); }
+function hwQKeys(q){ return q.parts.flatMap(p=>p.id?[p.id,p.id+'_other']:[]).filter(hwHasInk); }
 function aiBarHTML(){ return '<section class="qb"><p class="small aist">'+esc(aiStatusHTML())+'</p><div class="acts"><button type="button" class="btn sm" data-act="airead">手書きをAIで読む</button></div></section>'; }
 async function hwReadAll(){
   if(hwReadRun||!aiKey()) return; hwReadRun=true; aiState.err='';
@@ -645,7 +654,7 @@ async function hwReadAll(){
     aiState.n=todo.length; aiState.done=0; aiStatusPaint();
     let stop=false;
     const work=async()=>{ while(todo.length&&!stop){ const [k,S]=todo.shift(); const sig=inkSigOf(S);
-      try{ const t=await hwReadAI(S,hwLabel(k)); if(t===null){ stop=true; break; } hwRead[k]={sig:sig,text:t}; hwApplyLookup(k); }
+      try{ const t=await hwReadAI(S,hwLabel(k)); if(t===null){ stop=true; break; } hwRead[k]={sig:sig,text:t}; hwApplyLookup(k); hwBoxPaint(k); }
       catch(e){ aiState.err=aiErrMsg(e); stop=true; break; }
       aiState.done++; aiStatusPaint(); } };
     await Promise.all([work(),work(),work()]);
@@ -879,7 +888,7 @@ function inkGet(k){ return k.slice(0,2)==='S_'?staffInk[k]:a[k+'Ink']; }
 function inkSet(k,v){ if(k.slice(0,2)==='S_') staffInk[k]=v; else a[k+'Ink']=v; }
 function lkClean(){ const o={}; Object.keys(staffLookup).forEach(k=>{ const L=staffLookup[k]; if(L&&(L.word||'').trim()) o[k]={word:L.word.trim(),read:L.ocr||'',results:(L.res||[]).map(r=>({word:r.word,title:r.title,extract:r.extract,url:r.url})),at:L.at||''}; }); return o; }
 function staffHw(){ const o={}; Object.keys(staffInk).forEach(k=>{ if(Array.isArray(staffInk[k])&&staffInk[k].length) o[k.slice(2)]=inkPng(staffInk[k],900); }); return o; }
-function sInkBox(k,cls,hint){ return '<div class="inkw"><canvas class="ink '+cls+'" data-ink="S_'+k+'" aria-label="手書きの枠"></canvas><div class="inkb"><span class="small">'+(hint||'Apple Pencilで書けます')+'</span><button type="button" class="btn sm" data-act="inkundo" data-k="S_'+k+'">1つ戻す</button><button type="button" class="btn sm" data-act="inkclear" data-k="S_'+k+'">すべて消す</button></div></div>'; }
+function sInkBox(k,cls,hint){ return '<div class="inkw"><canvas class="ink '+cls+'" data-ink="S_'+k+'" aria-label="手書きの枠"></canvas><div class="inkb"><span class="small">'+(hint||'Apple Pencilで書けます')+'</span><button type="button" class="btn sm" data-act="inkundo" data-k="S_'+k+'">1つ戻す</button><button type="button" class="btn sm" data-act="inkclear" data-k="S_'+k+'">すべて消す</button></div></div>'+hwBoxHTML('s:'+k); }
 /* ---- 同意書・録音（録音はiPadの「ボイスメモ」。このアプリは促しと確認だけ） ---- */
 const CONSENT_VER='2026-12-05b';
 let consent={signed:false,rec:false,strokes:[],png:'',gstrokes:[],gpng:'',signedAt:''}, recState='none', recAsk=false, recLater=false, recMode='vm';
@@ -966,7 +975,7 @@ function startHTML(){
   '<div class="posejump" style="margin-top:8px;border-top:0;padding-top:0"><a class="btn sm" href="../">姿勢チェックだけ開く</a></div>'+
   '<div class="updbox"><button type="button" class="btn sm" data-act="reloadapp">最新版に更新する</button><div class="small">更新があったときは、このボタンを押すと最新の状態になります。<br><span style="white-space:nowrap">（この版の更新日時：'+APP_VER+'）</span></div></div></main>';
 }
-const APP_VER='2026年12月5日 09:16';
+const APP_VER='2026年12月5日 10:39';
 /* ---------- 2回目以降の来院（スタッフ用）：問診票を飛ばして、録音・姿勢チェック・まとめて送る ---------- */
 function repeatHTML(){
   return '<main class="wrap start"><div class="clinic">スタッフ用</div><h1 class="big">2回目以降の来院</h1>'+
@@ -1144,7 +1153,7 @@ function staffRows(){
     if(q.sec!==sec){sec=q.sec; h+='<h3 class="ssec">'+esc(sec)+'</h3>';}
     const v=q.skipRow?mapCountText():qValue(q,a,now);
     const ink=q.skipRow?'':inkImgOf(q,a,440);
-    h+='<div class="srow"><div class="sl">'+esc(q.label)+'</div><div class="sv'+(v?'':' empty')+'">'+((ink&&isInkQ(q))?ink:((v?esc(v):'—')+ink))+(q.skipRow&&marks.length?mapFigHTML(96,128):'')+(LOOKUP_Q.has(q.id)&&ink?lkBoxHTML(q.id):'')+'</div><div class="smemo">'+((staffNotes[q.id]||'').trim()?'<div class="small">メモ：'+esc(staffNotes[q.id])+'</div>':'')+sInkBox('m_'+q.id,'sm memoink','メモ（Apple Pencil）')+'</div></div>';
+    h+='<div class="srow"><div class="sl">'+esc(q.label)+'</div><div class="sv'+(v?'':' empty')+'">'+((ink&&isInkQ(q))?ink:((v?esc(v):'—')+ink))+(q.skipRow&&marks.length?mapFigHTML(96,128):'')+hwQKeys(q).map(hwBoxHTML).join('')+(LOOKUP_Q.has(q.id)&&ink?lkBoxHTML(q.id):'')+'</div><div class="smemo">'+((staffNotes[q.id]||'').trim()?'<div class="small">メモ：'+esc(staffNotes[q.id])+'</div>':'')+sInkBox('m_'+q.id,'sm memoink','メモ（Apple Pencil）')+'</div></div>';
   });
   return h;
 }
@@ -1512,7 +1521,7 @@ function rerenderKeep(){ const y=window.scrollY; render(false); if(staffTab==='s
 function toKata(s){ return s.replace(/[\u3041-\u3096]/g,(ch)=>String.fromCharCode(ch.charCodeAt(0)+0x60)); }
 function kataFix(el){ const p=PARTS[el.dataset.bind]; if(!p||!p.kata) return; const pos=el.selectionStart, nv=toKata(el.value); if(nv!==el.value){ el.value=nv; try{el.setSelectionRange(pos,pos);}catch(e){} } }
 app.addEventListener('compositionend',(ev)=>{ if(ev.target.dataset&&ev.target.dataset.bind){ if(ev.target.dataset.bind==='zip'){ onZipInput(ev.target); return; } kataFix(ev.target); a[ev.target.dataset.bind]=ev.target.value; } });
-app.addEventListener('input',(ev)=>{ saveDraftSoon(); const ds=ev.target.dataset||{}; if(ds.cn!==undefined){ counsel[ds.cn]=ev.target.value; return; } if(ds.memo!==undefined){ staffNotes[ds.memo]=ev.target.value; return; } if(ds.lk!==undefined){ staffLookup[ds.lk]=staffLookup[ds.lk]||{}; staffLookup[ds.lk].word=ev.target.value; staffLookup[ds.lk].typed=true; return; } if(ds.gn!==undefined){ gnote=ev.target.value; return; } if(ds.cn!==undefined){ counsel[ds.cn]=ev.target.value; return; } const id=ev.target.dataset&&ev.target.dataset.bind; if(id==='zip'){ if(!ev.isComposing) onZipInput(ev.target); else a.zip=ev.target.value; updNext(); return; } if(id){ if(!ev.isComposing) kataFix(ev.target); a[id]=ev.target.value; if(id==='by'||id==='bm'){ if(+a.bd>maxDay()) a.bd=''; render(false); } updNext(); } });
+app.addEventListener('input',(ev)=>{ saveDraftSoon(); const ds=ev.target.dataset||{}; if(ds.hwk!==undefined){ const k=ds.hwk; hwRead[k]=Object.assign({},hwRead[k]||{},{text:ev.target.value,edited:true}); return; } if(ds.cn!==undefined){ counsel[ds.cn]=ev.target.value; return; } if(ds.memo!==undefined){ staffNotes[ds.memo]=ev.target.value; return; } if(ds.lk!==undefined){ staffLookup[ds.lk]=staffLookup[ds.lk]||{}; staffLookup[ds.lk].word=ev.target.value; staffLookup[ds.lk].typed=true; return; } if(ds.gn!==undefined){ gnote=ev.target.value; return; } if(ds.cn!==undefined){ counsel[ds.cn]=ev.target.value; return; } const id=ev.target.dataset&&ev.target.dataset.bind; if(id==='zip'){ if(!ev.isComposing) onZipInput(ev.target); else a.zip=ev.target.value; updNext(); return; } if(id){ if(!ev.isComposing) kataFix(ev.target); a[id]=ev.target.value; if(id==='by'||id==='bm'){ if(+a.bd>maxDay()) a.bd=''; render(false); } updNext(); } });
 app.addEventListener('keydown',(ev)=>{ if(ev.key==='Enter'&&ev.target.dataset&&ev.target.dataset.lk!==undefined&&!ev.isComposing){ ev.preventDefault(); staffLookup[ev.target.dataset.lk]=staffLookup[ev.target.dataset.lk]||{}; staffLookup[ev.target.dataset.lk].word=ev.target.value; doLookup(ev.target.dataset.lk); return; } if(ev.key==='Enter'&&ev.target.tagName==='INPUT'&&st==='q'){ ev.preventDefault(); next(); } });
 
 window.addEventListener('pagehide',saveDraftNow); document.addEventListener('visibilitychange',()=>{ if(REC.want) rlog('画面が'+(document.visibilityState==='hidden'?'裏に':'表に')); }); document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden') saveDraftNow(); });
