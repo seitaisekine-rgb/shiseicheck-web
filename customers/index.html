@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月5日 12:11';
+const APP_VER='2026年12月5日 12:16';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -625,8 +625,11 @@ window.addEventListener("beforeunload",e=>{if(window._launching)return;if(dirtyK
 const toMs=x=>{if(x==null||x==="")return 0;if(typeof x==="number")return x;const t=String(x);
   if(/^\d{4}-\d{2}-\d{2}T/.test(t)){const m=Date.parse(t);return isNaN(m)?0:m}
   const n=t.match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})(?:\D+(\d{1,2})\D+(\d{1,2}))?/);return n?new Date(+n[1],n[2]-1,+n[3],+(n[4]||0),+(n[5]||0)).getTime():0};
-const itemMs=i=>toMs(i.createdAt)||toMs(i.data?.date)||toMs(i.data?.measuredAt)||toMs(i.data?.createdAt)||toMs(i.__imported);
-const visitMs=v=>Math.max(0,...v.items.map(itemMs));
+// 来院の日時=その来院を始めた時刻。問診票(iPadで始めた時刻)を優先し、なければ測定した時刻のうち早いもの。
+// 顧客管理アプリに取り込んだ時刻(__imported)は、ほかに何もないときだけ使う。
+const itemMs=i=>toMs(i.createdAt)||toMs(i.data?.date)||toMs(i.data?.measuredAt)||toMs(i.data?.createdAt);
+const visitMs=v=>{const pick=a=>{const t=a.map(itemMs).filter(x=>x>0);return t.length?Math.min(...t):0};
+  return pick(v.items.filter(i=>i.kind==="intake"))||pick(v.items)||Math.min(...v.items.map(i=>toMs(i.__imported)||Infinity).concat([0]).filter(x=>x>0&&x<Infinity),0)||0};
 function vdate(v){const m=visitMs(v);if(!m)return "";const d=new Date(m),p=n=>String(n).padStart(2,"0");return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`}
 /* LINEで送る資料(姿勢アプリのLINE用画像 + 本日のお話の画像)。送るのは人がLINEアプリで行う */
 async function lineHtml(v){
