@@ -71,7 +71,7 @@ label.opt{display:block;padding:8px;border:1px solid var(--line);border-radius:8
 <header>
   <h1>顧客管理(整体セキネ) <small id="hver" style="font-weight:400;font-size:11px;opacity:.85"></small></h1>
   <button class="ghost" id="bUpdate">最新版に更新</button>
-  <button class="ghost" id="bAiKey">AI読み取りの鍵</button> <button class="ghost" id="bSales">売上を書き出す</button> <button class="ghost" id="bBackup">データを書き出す</button>
+  <button class="ghost" id="bAiKey">AI読み取りの鍵</button> <button class="ghost" id="bHome">今日の受付</button> <button class="ghost" id="bSales">売上を書き出す</button> <button class="ghost" id="bBackup">データを書き出す</button>
   <button class="ghost" id="bRestore">データを読み込む</button>
   <input type="file" id="fRestore" accept=".json,application/json" hidden>
 </header>
@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月5日 13:29';
+const APP_VER='2026年12月5日 13:37';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -420,7 +420,7 @@ function rows(o){
 }
 async function renderDetail(){
   const box=$("detail");
-  if(!selected){return}
+  if(!selected){return renderHome()}
   const c=await get("customers",selected);if(!c){box.innerHTML="";return}
   const recs=(await getAll("records")).filter(r=>r.customerId===selected);
   const visits={};
@@ -902,7 +902,11 @@ async function editDesk(c,visitId,dDef,tDef){
   const hint=()=>{const s=$("dS").value,lm=$("dL").value;$("dLw").style.display=s==="late"?"":"none";
     $("dHint").textContent=deskConsumes(s,lm)?"同意書の決まりで、回数券か会員分を1回分使います(「使う分」を確認してください)。":s==="change"?"予約変更は回数券・会員分を使いません。":"";
     if(s==="change")$("dU").value="";};
-  $("dS").onchange=hint;$("dL").oninput=hint;hint();wire();
+  // 来院しなかったとき(キャンセル・無断キャンセル・予約変更)は、最初に入れた施術の行を外す(新しく入れるときだけ)
+  const defRows=$("dLines").innerHTML;
+  $("dS").onchange=()=>{hint();if(cur)return;const s=$("dS").value,away=["cancel","noshow","change","none"].includes(s);
+    if(away)$("dLines").innerHTML="";else if(!$("dLines").children.length){$("dLines").innerHTML=defRows;wire()}tot()};
+  $("dL").oninput=hint;hint();wire();
   $("dAdd").onclick=()=>{$("dLines").insertAdjacentHTML("beforeend",lineRow({item:"regular",amount:11000,method:"airpay"}));wire()};
   $("dOk").onclick=()=>_done("save");
   const read=()=>({date:$("dD").value,time:$("dT").value,status:$("dS").value,lateMin:+$("dL").value||0,use:$("dU").value,
@@ -1063,6 +1067,49 @@ async function exportSales(){
   const el=document.createElement("a");el.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));el.download=kind==="mf"?`仕訳帳_${a}_${b}.csv`:kind==="check"?`照合用_${a}_${b}.csv`:`売上_${a}_${b}.csv`;document.body.append(el);el.click();el.remove();
   alert(`書き出しました(${ds.length}件)。\n`+Object.entries(sum).map(([k,n])=>`${PAY[k]||k} ${yen(n)}`).join("\n")+`\n合計 ${yen(Object.values(sum).reduce((s,n)=>s+n,0))}`);
 }
+/* ---------- トップページ: 今日の受付 ---------- */
+let homeDay="";
+async function renderHome(){
+  const box=$("detail");if(selected)return;
+  homeDay||=ymd(Date.now());const day=homeDay;
+  const custs=await getAll("customers"),cm=Object.fromEntries(custs.map(c=>[c.key,c]));
+  const recs=await getAll("records");
+  const vs={};recs.forEach(r=>{(vs[r.customerId+"|"+(r.visitId||r.id)]??={cid:r.customerId,id:r.visitId||r.id,items:[]}).items.push(r)});
+  const today=Object.values(vs).filter(v=>{const d=v.items.find(i=>i.kind==="desk");return d?d.date===day:ymd(visitMs(v)||0)===day})
+    .map(v=>({...v,desk:v.items.find(i=>i.kind==="desk"),ms:v.items.find(i=>i.kind==="desk")?dayMs(day)+(+(v.items.find(i=>i.kind==="desk").time||"0:0").split(":")[0]*36e5+(+(v.items.find(i=>i.kind==="desk").time||"0:0").split(":")[1]||0)*6e4):visitMs(v)}))
+    .sort((a,b)=>a.ms-b.ms);
+  const sum={};today.forEach(v=>(v.desk?.lines||[]).forEach(l=>sum[l.method]=(sum[l.method]||0)+(+l.amount||0)));
+  let h=`<h2>受付 <input type="date" id="hD" value="${day}" style="font-size:.7em"></h2>
+    <div class="card" style="border-top-color:#7ec0d0"><b>お客様を探して受付</b>
+      <input type="search" id="hQ" placeholder="お名前・フリガナ・番号" style="margin-top:6px"><div id="hR"></div>
+      <p class="muted small" style="margin:6px 0 0">はじめての方は、iPadの問診票を取り込むと一覧に出ます。</p></div>`;
+  h+=`<div class="card"><b>${day===ymd(Date.now())?"今日":mdj(day)}の来院 ${today.length}件</b>`;
+  if(!today.length)h+=`<p class="muted">まだありません。</p>`;
+  for(const v of today){
+    const c=cm[v.cid]||{name:"(不明)",key:v.cid},d=v.desk;
+    const st=d?DESK_ST[d.status]+(d.status==="late"?` ${d.lateMin||0}分`:""):"";
+    const tot=d?(d.lines||[]).reduce((s,l)=>s+(+l.amount||0),0):0;
+    h+=`<div style="display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0;flex-wrap:wrap">
+      <span class="muted" style="width:3.2em">${esc(hm(v.ms))}</span>
+      <a href="#" data-open="${esc(c.key)}" style="flex:1;min-width:8em">${esc(c.name)}<small class="muted"> ${esc(c.kana||"")}</small></a>
+      ${d?`<span>${esc(st)}${(d.lines||[]).length?` ／ ${yen(tot)}`:""}</span>`:`<span class="badge">受付まだ</span>`}
+      <button class="ghost" data-hdesk="${esc(c.key)}" data-v="${esc(v.id)}" data-t="${esc(hm(v.ms))}" style="font-size:.85em">${d?"直す":"受付・お会計"}</button></div>`;
+  }
+  if(Object.keys(sum).length)h+=`<p style="margin:8px 0 0"><b>この日のお会計</b> ${Object.entries(sum).map(([k,n])=>`${esc(PAY[k]||k)} ${yen(n)}`).join(" ／ ")} ／ <b>合計 ${yen(Object.values(sum).reduce((s,n)=>s+n,0))}</b></p>`;
+  h+=`</div><p class="muted small">この版の更新日時:${esc(APP_VER)}。更新があったときは、上の「最新版に更新」を押します。データは消えません。</p>`;
+  box.innerHTML=h;
+  $("hD").onchange=e=>{homeDay=e.target.value||ymd(Date.now());renderHome()};
+  box.querySelectorAll("[data-open]").forEach(a=>a.onclick=async e=>{e.preventDefault();selected=a.dataset.open;await renderList();renderDetail()});
+  box.querySelectorAll("[data-hdesk]").forEach(b=>b.onclick=()=>editDesk(cm[b.dataset.hdesk],b.dataset.v,day,b.dataset.t));
+  const search=()=>{const q=norm($("hQ").value);if(!q){$("hR").innerHTML="";return}
+    const hit=custs.filter(c=>norm(c.name+c.kana+c.key).includes(q)).slice(0,8);
+    $("hR").innerHTML=hit.length?hit.map(c=>{const tv=today.find(v=>v.cid===c.key);return `<div style="display:flex;gap:8px;align-items:center;padding:4px 0">
+      <span style="flex:1">${esc(c.name)} <small class="muted">${esc(c.kana)} ／ 番号 ${esc(c.key)}</small></span>
+      <button data-hnew="${esc(c.key)}" data-v="${esc(tv?.id||"")}" style="font-size:.85em">受付する</button></div>`}).join(""):`<p class="muted">見つかりません。</p>`;
+    $("hR").querySelectorAll("[data-hnew]").forEach(b=>b.onclick=()=>{const now=Date.now();
+      editDesk(cm[b.dataset.hnew],b.dataset.v||"desk-"+now,day,day===ymd(now)?hm(now):"10:00")})};
+  $("hQ").oninput=search;
+}
 /* ---------- 手書きをClaudeで読む(鍵はこのMacだけに保存) ---------- */
 function aiKey(){try{return localStorage.getItem("sekine_ai_key")||""}catch{return ""}}
 $("bAiKey").onclick=()=>{
@@ -1099,6 +1146,7 @@ async function claudeRead(src,label){
 }
 /* ---------- バックアップ(ファイルで書き出す。保存先はこのMac) ---------- */
 $("bSales").onclick=()=>exportSales();
+$("bHome").onclick=async()=>{if(!await confirmLeave())return;selected=null;homeDay=ymd(Date.now());await renderList();renderHome()};
 $("bBackup").onclick=async()=>{
   const dump={app:"seitai-sekine-backup",v:1,at:new Date().toISOString()};
   for(const s of STORES)dump[s]=(await getAll(s)).filter(o=>!(s==="meta"&&String(o.key).startsWith("d:")));
@@ -1133,7 +1181,7 @@ fetch(location.pathname+"?c="+Date.now(),{cache:"no-store"}).then(r=>r.text()).t
     document.body.insertBefore(b,document.body.firstChild);$("bNew").onclick=()=>$("bUpdate").click()}
 }).catch(()=>{});
 $("bUpdate").onclick=async()=>{if(!await confirmLeave())return;location.replace(location.pathname+"?v="+Date.now())};
-openDB().then(renderList);
+openDB().then(async()=>{await renderList();renderHome()});
 </script>
 </body>
 </html>
