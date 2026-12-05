@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月5日 14:07';
+const APP_VER='2026年12月5日 14:09';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -768,8 +768,8 @@ async function editCustomer(c){
 /* ---------- 受付・お会計(このMacの中だけに保存。外部には送らない) ---------- */
 const DESK_ST={none:"来院なし(解約・返金など)",ontime:"予定どおり来院",late:"遅刻",change:"当日の予約変更",cancel:"当日キャンセル",noshow:"無断キャンセル"};
 const ITEMS={
-  first:{n:"初回施術(70分)",p:4900},
-  firstfl:{n:"初回限定 肩こり整体(チラシ限定・70分)",p:2900},
+  first:{n:"初回 頭痛整体(70分)",p:4900},
+  firstfl:{n:"初回限定 肩こり整体(チラシ・70分)",p:2900},
   regular:{n:"通常施術",p:11000},
   optHead:{n:"オプション ヘッドリラクゼーション",p:5500},
   optFoot:{n:"オプション 足部筋肉調整",p:5500},
