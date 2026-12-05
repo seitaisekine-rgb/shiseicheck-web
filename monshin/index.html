@@ -333,6 +333,7 @@ const Q=[
 {id:'warn',pg:'warn',sec:'はじめに',label:'受診を優先したい症状',title:'今、次のような症状はありますか？',pre:'次のような症状がある方は、先に医療機関の受診をおすすめします。当院は医療機関ではなく、診断や治療は行いません。当てはまるものがあっても、このままご回答いただけます。',hint:'当てはまるものすべてをタップしてください。',parts:[M('warn',['突然の激しい痛み（これまでで一番の頭痛など）','これまでと違う痛み（始まり方・強さ・痛み方）','手足のしびれ、力が入らない、ろれつが回らない','発熱をともなう痛み','頭・首・腰を強く打ったあとや、事故・転倒のあとの痛み','安静にしていても強い痛み、夜に目が覚めるほどの痛み','排尿や排便がうまくできない',NONE],{excl:NONE})]},
 {id:'name',pg:'info',sec:'お客様の情報',label:'お名前',title:'お名前を教えてください',hint:'フリガナは、カタカナで入力してください。ひらがなで入力しても、自動でカタカナになります。',parts:[T('name','お名前',{}),T('kana','フリガナ',{kata:true})],fmt:(a)=>((a.name||'').trim()+((a.kana||'').trim()?'（'+(a.kana||'').trim()+'）':''))},
 {id:'birth',pg:'info',sec:'お客様の情報',label:'生年月日',title:'生年月日を教えてください',hint:'年・月・日を、それぞれ選んでください。',parts:[{id:'birth',type:'birth'}],fmt:(a,now)=>fmtBirth(a,now)},
+{id:'sex',pg:'info',sec:'お客様の情報',label:'性別',title:'性別を教えてください',hint:'お答えにならなくても大丈夫です。',parts:[S('sex',['女性','男性','その他','答えない'])]},
 {id:'addr',pg:'info',sec:'お客様の情報',label:'ご住所',title:'ご住所を教えてください',hint:'郵便番号を入れると、住所が途中まで自動で入ります。続きの番地・建物名を入力してください。',parts:[T('zip','郵便番号',{ph:'1580082',inputmode:'numeric',prefix:'〒'}),T('addr','ご住所',{ph:'東京都世田谷区尾山台'})],fmt:(a)=>(((a.zip||'').trim()?'〒'+(a.zip||'').trim()+'　':'')+(a.addr||'').trim()).trim()},
 {id:'tel',pg:'info',sec:'お客様の情報',label:'電話番号',title:'お電話番号を教えてください',parts:[T('tel','',{ph:'09012345678',inputmode:'tel',type:'tel'})]},
 {id:'job',pg:'info',sec:'お客様の情報',label:'ご職業',title:'ご職業を教えてください',parts:[T('job','',{ph:'例：会社員（事務）'})]},
@@ -975,7 +976,7 @@ function startHTML(){
   '<div class="posejump" style="margin-top:8px;border-top:0;padding-top:0"><a class="btn sm" href="../">姿勢チェックだけ開く</a></div>'+
   '<div class="updbox"><button type="button" class="btn sm" data-act="reloadapp">最新版に更新する</button><div class="small">更新があったときは、このボタンを押すと最新の状態になります。<br><span style="white-space:nowrap">（この版の更新日時：'+APP_VER+'）</span></div></div></main>';
 }
-const APP_VER='2026年12月5日 10:57';
+const APP_VER='2026年12月5日 20:14';
 /* ---------- 2回目以降の来院（スタッフ用）：問診票を飛ばして、録音・姿勢チェック・まとめて送る ---------- */
 function repeatHTML(){
   return '<main class="wrap start"><div class="clinic">スタッフ用</div><h1 class="big">2回目以降の来院</h1>'+
