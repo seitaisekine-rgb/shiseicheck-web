@@ -60,7 +60,7 @@ th{width:34%;color:var(--mute);font-weight:500}
 .photo i{position:absolute;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:#e33;border:1px solid #fff}
 .muted{color:var(--mute)}
 #modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:9}
-#modal .box{background:var(--card);border-radius:10px;padding:18px;max-width:520px;width:92%;max-height:86vh;overflow:auto}
+#modal .box{background:var(--card);border-radius:10px;padding:18px;max-width:600px;width:92%;max-height:86vh;overflow:auto}
 label.opt{display:block;padding:8px;border:1px solid var(--line);border-radius:8px;margin:6px 0;cursor:pointer}
 @media(pointer:coarse){.dragtxt{display:none}button,.btn{padding:10px 18px;min-height:44px}input[type=search],input[type=text],textarea{font-size:16px;padding:10px}.cust{padding:12px}}
 @media(max-width:1000px){main{grid-template-columns:240px 1fr}}
@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月5日 13:58';
+const APP_VER='2026年12月5日 14:07';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -925,9 +925,9 @@ async function editDesk(c,visitId,dDef,tDef){
     <p>日付 <input type="date" id="dD" value="${esc(cur?.date||dDef)}"> 時刻 <input type="time" id="dT" value="${esc(cur?.time||tDef)}"></p>
     <p>受付 <select id="dS">${opt(DESK_ST,st)}</select> <span id="dLw">遅刻 <input type="number" id="dL" value="${+(cur?.lateMin||0)}" min="0" style="width:64px">分</span></p>
     <p id="dHint" class="muted small" style="margin:-6px 0 6px"></p>
-    <p id="dFeeW" style="margin:-2px 0 8px"><label><input type="checkbox" id="dFee" ${+cur?.cancelFee?.amount>0?"checked":""}> キャンセル料(予約メニューの100%)を次回いただく</label><br>
-      予約していたメニュー <select id="dFeeM">${["first","firstfl","regular","mextra"].map(k=>`<option value="${k}" ${k===(cur?.cancelFee?.menu||(firstVisit?"first":"regular"))?"selected":""}>${esc(ITEMS[k].n)} ${yen(ITEMS[k].p)}</option>`).join("")}</select>
-      <label><input type="checkbox" id="dFeeO"> オプションも予約(+5,500円)</label> → <input type="number" id="dFeeA" value="${+cur?.cancelFee?.amount||""}" step="100" style="width:96px">円</p>
+    <p id="dFeeW" style="margin:-2px 0 8px"><label style="white-space:nowrap"><input type="checkbox" id="dFee" ${+cur?.cancelFee?.amount>0?"checked":""}> キャンセル料(予約メニューの100%)を次回いただく</label><br>
+      <span style="white-space:nowrap">予約していたメニュー <select id="dFeeM">${["first","firstfl","regular","mextra"].map(k=>`<option value="${k}" ${k===(cur?.cancelFee?.menu||(firstVisit?"first":"regular"))?"selected":""}>${esc(ITEMS[k].n)} ${yen(ITEMS[k].p)}</option>`).join("")}</select></span><br>
+      <label style="white-space:nowrap"><input type="checkbox" id="dFeeO"> オプションも予約(+5,500円)</label> <span style="white-space:nowrap">→ キャンセル料 <input type="number" id="dFeeA" value="${+cur?.cancelFee?.amount||""}" step="100" style="width:96px">円</span></p>
     ${uf.length?`<div style="margin:0 0 8px;padding:6px 10px;border-left:6px solid var(--warn);background:rgba(192,87,43,.1);border-radius:6px"><b>前回の分をまだいただいていません</b>${uf.map(x=>`<div>${esc(feeText(x))} <button class="ghost" data-addfee="${esc(x.key)}" data-it="${x.item}" data-amt="${+x.amount}" style="font-size:.8em;padding:2px 8px">お会計に足す</button></div>`).join("")}</div>`:""}
     <p>回数券・会員分から1回使う <select id="dU" style="max-width:100%">${useOpts.map(([k,t])=>`<option value="${esc(k)}" ${k===use?"selected":""}>${esc(t)}</option>`).join("")}</select></p>
     <div><b>お会計</b><div id="dLines">${lines.map(lineRow).join("")}</div>
