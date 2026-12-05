@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月5日 13:54';
+const APP_VER='2026年12月5日 13:58';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -925,7 +925,9 @@ async function editDesk(c,visitId,dDef,tDef){
     <p>日付 <input type="date" id="dD" value="${esc(cur?.date||dDef)}"> 時刻 <input type="time" id="dT" value="${esc(cur?.time||tDef)}"></p>
     <p>受付 <select id="dS">${opt(DESK_ST,st)}</select> <span id="dLw">遅刻 <input type="number" id="dL" value="${+(cur?.lateMin||0)}" min="0" style="width:64px">分</span></p>
     <p id="dHint" class="muted small" style="margin:-6px 0 6px"></p>
-    <p id="dFeeW" style="margin:-2px 0 8px"><label><input type="checkbox" id="dFee" ${+cur?.cancelFee?.amount>0?"checked":""}> キャンセル料を次回いただく</label> <input type="number" id="dFeeA" value="${+cur?.cancelFee?.amount||""}" step="100" style="width:96px" placeholder="金額">円</p>
+    <p id="dFeeW" style="margin:-2px 0 8px"><label><input type="checkbox" id="dFee" ${+cur?.cancelFee?.amount>0?"checked":""}> キャンセル料(予約メニューの100%)を次回いただく</label><br>
+      予約していたメニュー <select id="dFeeM">${["first","firstfl","regular","mextra"].map(k=>`<option value="${k}" ${k===(cur?.cancelFee?.menu||(firstVisit?"first":"regular"))?"selected":""}>${esc(ITEMS[k].n)} ${yen(ITEMS[k].p)}</option>`).join("")}</select>
+      <label><input type="checkbox" id="dFeeO"> オプションも予約(+5,500円)</label> → <input type="number" id="dFeeA" value="${+cur?.cancelFee?.amount||""}" step="100" style="width:96px">円</p>
     ${uf.length?`<div style="margin:0 0 8px;padding:6px 10px;border-left:6px solid var(--warn);background:rgba(192,87,43,.1);border-radius:6px"><b>前回の分をまだいただいていません</b>${uf.map(x=>`<div>${esc(feeText(x))} <button class="ghost" data-addfee="${esc(x.key)}" data-it="${x.item}" data-amt="${+x.amount}" style="font-size:.8em;padding:2px 8px">お会計に足す</button></div>`).join("")}</div>`:""}
     <p>回数券・会員分から1回使う <select id="dU" style="max-width:100%">${useOpts.map(([k,t])=>`<option value="${esc(k)}" ${k===use?"selected":""}>${esc(t)}</option>`).join("")}</select></p>
     <div><b>お会計</b><div id="dLines">${lines.map(lineRow).join("")}</div>
@@ -943,6 +945,8 @@ async function editDesk(c,visitId,dDef,tDef){
     $("dHint").textContent=deskConsumes(s,lm)?(useOpts.length>1?"同意書の決まりで、回数券か会員分を1回分使います(「回数券・会員分から1回使う」を確認してください)。":"この方は回数券・会員分をお持ちでないので、引く回数はありません。"):s==="change"?"予約変更は回数券・会員分を使いません。":"";
     if(s==="change")$("dU").value="";
     $("dFeeW").style.display=deskConsumes(s,lm)&&useOpts.length===1?"":"none";};
+  const feeCalc=()=>{$("dFeeA").value=(ITEMS[$("dFeeM").value]?.p||0)+($("dFeeO").checked?5500:0)};
+  $("dFeeM").onchange=feeCalc;$("dFeeO").onchange=feeCalc;if(!$("dFeeA").value)feeCalc();
   // 来院しなかったとき(キャンセル・無断キャンセル・予約変更)は、最初に入れた施術の行を外す(新しく入れるときだけ)
   const defRows=$("dLines").innerHTML;
   $("dS").onchange=()=>{hint();if(cur)return;const s=$("dS").value,away=["cancel","noshow","change","none"].includes(s);
@@ -954,7 +958,7 @@ async function editDesk(c,visitId,dDef,tDef){
   $("dOk").onclick=()=>_done("save");
   const read=()=>({date:$("dD").value,time:$("dT").value,status:$("dS").value,lateMin:+$("dL").value||0,use:$("dU").value,
     useName:$("dU").selectedOptions[0]?.textContent.replace(/ 残り.*$/,"")||"",note:$("dN").value.trim(),
-    cancelFee:$("dFeeW").style.display!=="none"&&$("dFee").checked&&+$("dFeeA").value>0?{amount:+$("dFeeA").value}:null,
+    cancelFee:$("dFeeW").style.display!=="none"&&$("dFee").checked&&+$("dFeeA").value>0?{amount:+$("dFeeA").value,menu:$("dFeeM").value}:null,
     lines:[...B.querySelectorAll(".dl")].map(d=>({item:d.querySelector("[data-f=item]").value,amount:+d.querySelector("[data-f=amount]").value||0,method:d.querySelector("[data-f=method]").value,...(d.dataset.fee?{feeFor:d.dataset.fee}:{})}))});
   let val=null;$("dOk").onclick=()=>{val=read();_done("save")};
   const res=await p;
