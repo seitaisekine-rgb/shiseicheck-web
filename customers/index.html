@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月5日 11:30';
+const APP_VER='2026年12月5日 11:45';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -378,7 +378,7 @@ function convHtml(r){
     <p class="muted small" style="margin:4px 0">iPadで文字にした会話をもとに、要約はAppleのAI処理の仕組み(Private Cloud Compute)で作ります。送るのは文字だけで、内容は保存されず、Appleも見られません。それ以外の外部には送りません。</p>
     <div class="muted">文字起こし</div>
     <textarea rows="6" data-cv="${esc(r.key)}" data-f="transcript" placeholder="ボイスメモの文字起こしを貼り付けてください">${esc(cv.transcript!==undefined?cv.transcript:(cv.transcriptCleared?"":(r.staff?.counseling?.trans||"")))}</textarea>
-    <p><button data-runsum="${esc(r.key)}">要約する</button> <button class="ghost" data-pastesum="${esc(r.key)}">要約を貼る</button> <button class="ghost" data-copyprompt="${esc(r.key)}">依頼文だけコピー</button></p>
+    <p><button data-runsum="${esc(r.key)}">要約する</button> <button class="ghost" data-pastesum="${esc(r.key)}">要約を貼る</button> <button class="ghost" data-copyprompt="${esc(r.key)}">依頼文だけコピー</button>${aiKey()?` <button class="ghost" data-cmpsum="${esc(r.key)}">Claudeで作って比べる</button>`:""}</p><div data-cmpbox="${esc(r.key)}"></div>
     <div class="sumstat" data-sumstat="${esc(r.key)}"></div>
     <p class="muted small" style="margin-top:0">「要約する」→ ショートカット「セキネ要約」が要約し、このページに戻って自動で貼り付け・保存します。続けて本日のお話も自動で作ります。うまく入らないときだけ「要約を貼る」を押してください。</p>
     <div class="muted">要約(施術の記録として保管)</div>
@@ -500,6 +500,24 @@ async function renderDetail(){
     b.disabled=true;st.textContent="読み取り中…";
     try{const t=await claudeRead(b.dataset.img,b.dataset.label||"");if(!t)throw new Error("読み取れませんでした");ta.value=t;ta.dispatchEvent(new Event("input",{bubbles:true}));st.textContent="✓ 読み取りました。画像と見比べて直してから「正字を保存」を押してください。"}
     catch(e){st.textContent="読み取れませんでした("+(e.message||e)+")"}
+    b.disabled=false;
+  });
+  box.querySelectorAll("[data-cmpsum]").forEach(b=>b.onclick=async()=>{
+    const k=b.dataset.cmpsum,t=trOf(k),out=box.querySelector(`[data-cmpbox="${k}"]`);if(!t)return alert("先に、文字起こしを入力してください");
+    b.disabled=true;out.innerHTML='<p class="muted">Claudeで要約と本日のお話を作っています…(数十秒かかることがあります)</p>';
+    try{
+      const [sm,ln]=await Promise.all([claudeText(sumPrompt(t),4000),claudeText(linePrompt(t,false),1500)]);
+      const S=tidySummary(sm),L=tidyLine(ln);
+      out.innerHTML=`<div class="card" style="border:2px solid #7ec0d0;padding:10px;margin:8px 0"><div class="muted">比べる用(Claude)。保存はされません。使いたいときだけ下のボタンで入れ替えます。</div>
+        <div class="muted" style="margin-top:6px">要約(Claude)</div><textarea rows="10" readonly>${esc(S)}</textarea>
+        <div class="muted" style="margin-top:6px">本日のお話(Claude)</div><textarea rows="7" readonly>${esc(L)}</textarea>
+        <p><button data-usecmp="sum">要約をこちらにする</button> <button data-usecmp="line">本日のお話をこちらにする</button> <button class="ghost" data-usecmp="close">閉じる</button></p></div>`;
+      out.querySelectorAll("[data-usecmp]").forEach(x=>x.onclick=()=>{
+        if(x.dataset.usecmp==="close"){out.innerHTML="";return}
+        const f=x.dataset.usecmp==="sum"?"summary":"lineText",ta=box.querySelector(`textarea[data-cv="${k}"][data-f="${f}"]`);
+        if(ta){ta.value=f==="summary"?S:L;ta.dispatchEvent(new Event("input",{bubbles:true}));x.textContent="✓ 入れました(「会話の記録を保存」を押してください)"}
+      });
+    }catch(e){out.innerHTML='<p class="muted">作れませんでした('+esc(e.message||String(e))+')</p>'}
     b.disabled=false;
   });
   box.querySelectorAll("[data-copyline]").forEach(b=>b.onclick=async()=>{
