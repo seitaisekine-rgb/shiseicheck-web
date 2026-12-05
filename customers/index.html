@@ -91,6 +91,7 @@ table.dt th{width:auto}table.adt td,table.adt th{white-space:nowrap}table.adt td
 .prog .runner{position:absolute;top:-22px;transform:translateX(-50%) scaleX(-1);font-size:22px}.prog .flag{position:absolute;right:-6px;top:-22px;font-size:20px}.prog{margin-top:26px}
 .awards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:10px 0}.award{display:flex;gap:10px;align-items:center;padding:10px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line);border-left:5px solid #f59e0b}
 .award .ai{font-size:34px}
+.persona{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.persona span{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 12px;font-size:14px;white-space:nowrap}
 #tip{position:fixed;display:none;z-index:20;background:var(--fg);color:var(--bg);font-size:12.5px;padding:4px 8px;border-radius:6px;pointer-events:none;max-width:280px}
 </style>
 </head>
@@ -131,7 +132,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月5日 18:20';
+const APP_VER='2026年12月5日 20:10';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -1504,6 +1505,8 @@ async function editSrc(c){
 }
 // ご住所から「市区町村+町名」(番地より前)を取り出す。このMacの中だけで使う
 function areaOf(addr){const ad=String(addr||"").replace(/^.*?[都道府県]/,"");const m=ad.match(/^(.+?[市区町村])(.*?[^\d０-９\-ー－丁目番地号\s]+)?/);return m?m[1]+(m[2]?m[2].replace(/[\d０-９].*$/,""):""):""}
+const Q_ICON={warn:"🚨",conc:"💆",onset:"🗓️",freq:"🔁",dur:"⏱️",kind:"⚡",with:"🤢",trig:"🌦️",bOnset:"🗓️",bKind:"🪨",bWorse:"🌙",pill:"💊",hosp:"🏥",hospTest:"🩻",hospRes:"📋",ill:"🩺",pace:"❤️",inj:"🩹",now:"🤰",alg:"🌼",sur:"🏨",cur:"🏥",med:"💊",birthx:"👶",birthT:"👶",post:"🪑",scr:"📱",slp:"😴",mor:"🌅",exe:"🏃",alc:"🍺",smk:"🚬",bre:"🍙",hun:"🍽️",snk:"🍰",spd:"🥢",wat:"💧",aim:"🎯",exp:"🙌",jnt:"🦴",how:"📣"};
+const MEDAL=["🥇","🥈","🥉"];
 /* ---------- 問診票の集計(選ぶ形の質問だけ) ---------- */
 let survP=null;
 async function renderSurvey(){
@@ -1520,24 +1523,31 @@ async function renderSurvey(){
     <p style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">期間 <input type="date" id="sA" value="${P.a}"> 〜 <input type="date" id="sB" value="${P.b}">
       <span style="flex:1"></span>絞り込み <select id="sQ" style="font:inherit"><option value="">なし(全員)</option>${CHOICE_Q.map(q=>`<option value="${q[0]}"${q[0]===P.q?" selected":""}>${esc(q[2])}</option>`).join("")}</select>
       ${fq?`<select id="sO" style="font:inherit">${fq[3].map(o=>`<option${o===P.o?" selected":""}>${esc(o)}</option>`).join("")}</select>`:""}</p>
-    <p class="muted small">はじめての方の問診票 ${all}人分${P.q&&P.o?`のうち、「${esc(fq[2])}」で「${esc(P.o)}」を選んだ ${n}人`:""}。複数選べる質問は、重ねて数えます。割合は、その人数を100%とした値です。</p>`;
+    <p class="muted small">はじめての方の問診票 ${all}人分${P.q&&P.o?`のうち、「${esc(fq[2])}」で「${esc(P.o)}」を選んだ ${n}人`:""}。複数選べる質問は、重ねて数えます。割合は、その人数を100%とした値です。</p>%%PERSONA%%`;
   // 年代・お住まいの地域(お客様の生年月日・問診票のご住所。このMacの中だけで数える)
   const age={},area={};
   ins.forEach(({r,d})=>{const b=cm[r.customerId]?.birth||r.patient?.birth;if(b){const y=+d.slice(0,4)-+b.slice(0,4)-((d.slice(5)<b.slice(5,10))?1:0);const k=y<20?"10代以下":y>=70?"70代以上":Math.floor(y/10)*10+"代";age[k]=(age[k]||0)+1}
     const k=areaOf(r.a.addr);if(k)area[k]=(area[k]||0)+1});
   const AGE=["10代以下","20代","30代","40代","50代","60代","70代以上"];
-  const card=(title,rows)=>`<div class="card"><h3>${esc(title)}</h3>${rows.length?hbars(rows,k=>`${k}人`):`<p class="muted">回答なし</p>`}</div>`;
+  // 多い順に🥇🥈🥉、選択肢ごとに固定の色
+  const medal=rows=>{const rk=[...rows].sort((p,q)=>q[1]-p[1]).filter(x=>x[1]>0).slice(0,3);return rows.map((r,i)=>{const m=rk.indexOf(r);return [(m>=0?MEDAL[m]+" ":"")+r[0],r[1],r[2],CAT[i%CAT.length]]})};
+  const card=(title,rows)=>`<div class="card"><h3>${title}</h3>${rows.length?hbars(medal(rows),k=>`${k}人`):`<p class="muted">回答なし</p>`}</div>`;
   const rowsOf=(arr)=>arr.map(([k,c])=>[k,c,`${k} ${c}人(${pc(c)}%)`]);
-  h+=`<div class="two">${card("年代",rowsOf(AGE.filter(k=>age[k]).map(k=>[k,age[k]])))}${card("お住まいの地域(多い順)",rowsOf(Object.entries(area).sort((p,q)=>q[1]-p[1]).slice(0,15)))}</div><div class="two">`;
-  const noAns=[];
+  h+=`<div class="two">${card("🎂 年代",rowsOf(AGE.filter(k=>age[k]).map(k=>[k,age[k]])))}${card("🏠 お住まいの地域(多い順)",rowsOf(Object.entries(area).sort((p,q)=>q[1]-p[1]).slice(0,15)))}</div><div class="two">`;
+  const noAns=[],top1={};
   for(const [id,,label,opts] of CHOICE_Q){
     const c={};ins.forEach(({r})=>asArr(r.a[id]).forEach(v=>c[v]=(c[v]||0)+1));
     const extra=Object.keys(c).filter(k=>!opts.includes(k));
     const rows=opts.filter(o=>c[o]).concat(extra).map(o=>[o,c[o]]);
     const ans=ins.filter(({r})=>asArr(r.a[id]).length).length;
     if(!ans){noAns.push(label);continue}
-    h+=`<div class="card"><h3>${esc(label)} <small class="muted">回答 ${ans}人</small></h3>${rows.length?hbars(rows.map(([k,v])=>[k,v,`${k} ${v}人(${ans?Math.round(v/ans*100):0}%)`]),k=>`${k}人`):`<p class="muted">回答なし</p>`}</div>`;
+    top1[id]=[...rows].sort((p,q)=>q[1]-p[1])[0]?.[0];
+    h+=`<div class="card"><h3>${Q_ICON[id]||"📝"} ${esc(label)} <small class="muted">回答 ${ans}人</small></h3>${hbars(medal(rows.map(([k,v])=>[k,v,`${k} ${v}人(${ans?Math.round(v/ans*100):0}%)`])),k=>`${k}人`)}</div>`;
   }
+  // いちばん多いお客様像(各質問でいちばん多い答えをつなげる)
+  {const ta=AGE.filter(k=>age[k]).sort((p,q)=>age[q]-age[p])[0],tr=Object.entries(area).sort((p,q)=>q[1]-p[1])[0]?.[0];
+    const pr=[["🎂",ta],["🏠",tr],["💆",top1.conc],["🔁",top1.freq&&"頭痛は"+top1.freq],["🎯",top1.aim],["📣",top1.how&&top1.how+"で知った"]].filter(x=>x[1]);
+    h=h.replace("%%PERSONA%%",n?`<div class="weather"><div class="wi">🧑‍🦰</div><div><div class="wm">いちばん多いお客様は、こんな方です</div><div class="persona">${pr.map(([i,t])=>`<span>${i} ${esc(t)}</span>`).join("")}</div></div></div>`:"")}
   h+=`</div>${noAns.length?`<p class="muted small">この期間に回答がなかった質問: ${noAns.map(esc).join("、")}</p>`:""}<p class="muted small">数字はこのMacの記録だけで計算しています(外には送りません)。</p></div>`;
   box.innerHTML=h;box.scrollTop=0;
   $("dBack").onclick=()=>renderHome();
