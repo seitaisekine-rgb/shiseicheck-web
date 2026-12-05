@@ -71,7 +71,7 @@ label.opt{display:block;padding:8px;border:1px solid var(--line);border-radius:8
 <header>
   <h1>顧客管理(整体セキネ) <small id="hver" style="font-weight:400;font-size:11px;opacity:.85"></small></h1>
   <button class="ghost" id="bUpdate">最新版に更新</button>
-  <button class="ghost" id="bBackup">データを書き出す</button>
+  <button class="ghost" id="bAiKey">AI読み取りの鍵</button> <button class="ghost" id="bBackup">データを書き出す</button>
   <button class="ghost" id="bRestore">データを読み込む</button>
   <input type="file" id="fRestore" accept=".json,application/json" hidden>
 </header>
@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月5日 10:50';
+const APP_VER='2026年12月5日 11:00';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -494,6 +494,14 @@ async function renderDetail(){
     window._launching=true;setTimeout(()=>window._launching=false,4000);
     location.href="shortcuts://run-shortcut?name="+encodeURIComponent("セキネ要約");
   });
+  box.querySelectorAll("[data-cread]").forEach(b=>b.onclick=async()=>{
+    const k=b.dataset.cread,ta=box.querySelector(`#detail textarea[data-t="${k}"][data-k="${b.dataset.k}"]`),st=b.parentNode.querySelector("[data-cst]");
+    if(ta&&ta.value.trim()&&!confirm("いまの文を、AIが読み取った文に置き換えますか?"))return;
+    b.disabled=true;st.textContent="読み取り中…";
+    try{const t=await claudeRead(b.dataset.img,b.dataset.label||"");if(!t)throw new Error("読み取れませんでした");ta.value=t;ta.dispatchEvent(new Event("input",{bubbles:true}));st.textContent="✓ 読み取りました。画像と見比べて直してから「正字を保存」を押してください。"}
+    catch(e){st.textContent="読み取れませんでした("+(e.message||e)+")"}
+    b.disabled=false;
+  });
   box.querySelectorAll("[data-copyline]").forEach(b=>b.onclick=async()=>{
     const ta=box.querySelector(`textarea[data-cv="${b.dataset.copyline}"][data-f="lineText"]`);const t=(ta?.value||"").trim();
     if(!t)return alert("本日のお話の文面がありません。先に「要約する」を押してください。");
@@ -642,7 +650,7 @@ async function visitHtml(v){
         const tr=r.transcript||{};const shown=new Set();
         h+=hwItems(r).map(i=>{const t=tr[i.tk];let rd="";return `<div class="two" style="margin-bottom:12px"><div><div class="muted">${esc(i.label)}(手書き)</div><img class="ink" src="${esc(i.img)}" alt="手書き"></div>
           <div><div class="muted">正字(文字に直した内容) ${t?'<span class="badge ok">済</span>':'<span class="badge">正字待ち</span>'}</div>
-          <textarea rows="5" data-t="${esc(r.key)}" data-k="${esc(i.tk)}" placeholder="画像を見ながら入力してください">${esc(t||(rd=readFor(r,i.tk)))}</textarea>${!t&&rd?'<div class="muted small">iPadのAIの読み取り結果を入れてあります。画像と見比べて直してから保存してください。</div>':""}${lookupHtml(r,i.tk,shown)}<div class="sumstat" data-sumstat="${esc(r.key)}" data-sumf="hw:${esc(i.tk)}"></div>${canSearch(i.tk)?`<button class="ghost" data-search="${esc(i.tk)}" data-rec="${esc(r.key)}" style="margin-top:6px">この言葉を調べる</button>`:""}</div></div>`}).join("")
+          <textarea rows="5" data-t="${esc(r.key)}" data-k="${esc(i.tk)}" placeholder="画像を見ながら入力してください">${esc(t||(rd=readFor(r,i.tk)))}</textarea>${!t&&rd?'<div class="muted small">iPadのAIの読み取り結果を入れてあります。画像と見比べて直してから保存してください。</div>':""}${lookupHtml(r,i.tk,shown)}${aiKey()?`<p style="margin:4px 0"><button class="ghost" data-cread="${esc(r.key)}" data-k="${esc(i.tk)}" data-img="${esc(i.img)}" data-label="${esc(i.label)}">手書きをAIで読み直す</button> <span class="muted small" data-cst="${esc(i.tk)}"></span></p>`:""}<div class="sumstat" data-sumstat="${esc(r.key)}" data-sumf="hw:${esc(i.tk)}"></div>${canSearch(i.tk)?`<button class="ghost" data-search="${esc(i.tk)}" data-rec="${esc(r.key)}" style="margin-top:6px">この言葉を調べる</button>`:""}</div></div>`}).join("")
           +`<p><button data-save="${esc(r.key)}">正字を保存</button></p>`;
         const rest=Object.keys(r.staff?.lookup||{}).filter(k=>!shown.has(k));
         if(rest.length)h+=`<details open><summary>口頭問診で調べた内容</summary>${rest.map(k=>lookupBlock(k,r.staff.lookup[k])).join("")}</details>`;
@@ -694,6 +702,29 @@ async function editCustomer(c){
   if(v){Object.assign(c,{name:v[0],kana:v[1],birth:v[2],tel:v[3]});await put("customers",c);renderList();renderDetail()}
 }
 
+/* ---------- 手書きをClaudeで読む(鍵はこのMacだけに保存) ---------- */
+function aiKey(){try{return localStorage.getItem("sekine_ai_key")||""}catch{return ""}}
+$("bAiKey").onclick=()=>{
+  const cur=aiKey();
+  const v=prompt(cur?"AI読み取りの鍵は入っています。入れ直すときは貼り付けてください(空にしてOKで消します)。":"AI読み取りの鍵(sk-ant-で始まる文字)を貼り付けてください。このMacの中だけに保存します。",cur?"(入っています)":"");
+  if(v===null||v==="(入っています)")return;
+  try{v.trim()?localStorage.setItem("sekine_ai_key",v.trim()):localStorage.removeItem("sekine_ai_key")}catch{}
+  alert(v.trim()?"保存しました。手書き欄に「手書きをAIで読み直す」が出ます。":"鍵を消しました。");
+  try{renderDetail()}catch{}
+};
+async function claudeRead(src,label){
+  const key=aiKey();if(!key)throw new Error("鍵がありません");
+  const blob=await (await fetch(src)).blob();
+  const b64=await new Promise((ok,ng)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(",")[1]);r.onerror=ng;r.readAsDataURL(blob)});
+  const res=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true","content-type":"application/json"},
+    body:JSON.stringify({model:"claude-opus-5-5",max_tokens:1024,messages:[{role:"user",content:[
+      {type:"image",source:{type:"base64",media_type:blob.type||"image/png",data:b64}},
+      {type:"text",text:"これは整体院の問診票の手書き欄「"+label+"」です。書かれている文字だけを、日本語でそのまま書き起こしてください。欄の名前を手がかりに、病名・お薬・地名などは実在する正しい表記にしてください。読めない部分は「?」にしてください。説明や前置きは書かず、書き起こした文だけを出力してください。"}]}]})});
+  const d=await res.json().catch(()=>({}));
+  if(!res.ok)throw new Error(d?.error?.message||("通信エラー "+res.status));
+  if(d.stop_reason==="refusal")return "";
+  return (d.content||[]).filter(c=>c.type==="text").map(c=>c.text).join("").trim();
+}
 /* ---------- バックアップ(ファイルで書き出す。保存先はこのMac) ---------- */
 $("bBackup").onclick=async()=>{
   const dump={app:"seitai-sekine-backup",v:1,at:new Date().toISOString()};
