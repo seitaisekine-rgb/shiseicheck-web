@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月5日 13:50';
+const APP_VER='2026年12月5日 13:54';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -782,11 +782,21 @@ const ITEMS={
   other:{n:"その他",p:0},
   refund:{n:"返金(マイナスで入れる)",p:0},
   tkrefund:{n:"回数券の解約・返金",p:0,hide:true},
-  cancelfee:{n:"キャンセル料(前回分)",p:0}};
+  cancelfee:{n:"キャンセル料(前回分)",p:0},
+  arrears:{n:"前回の未収分",p:0,hide:true}};
 // 回数券・会員でない方のキャンセル料は、次回の来院でいただく(院長 2026-12-05)。いただくまでは「未収」として表示
-const unpaidFees=desks=>desks.filter(r=>+r.cancelFee?.amount>0&&!desks.some(x=>(x.lines||[]).some(l=>l.item==="cancelfee"&&l.feeFor===r.key)));
-const feeText=r=>`${mdj(r.date)} ${DESK_ST[r.status]||""}のキャンセル料 ${yen(r.cancelFee.amount)}`;
-const PAY={cash:"現金",airpay:"カード(AirPAY)",square:"カード(Square)",card:"カード",other:"その他(振込など)"};
+// お会計を「未収(次回いただく)」にした分も同じく、次回のお会計で「前回の未収分」としていただく
+function unpaidFees(desks){
+  const paid=new Set(desks.flatMap(x=>(x.lines||[]).filter(l=>l.feeFor).map(l=>l.feeFor)));
+  const out=[];
+  for(const r of desks){
+    if(+r.cancelFee?.amount>0&&!paid.has(r.key))out.push({key:r.key,src:r.key,date:r.date,amount:+r.cancelFee.amount,item:"cancelfee",label:`${DESK_ST[r.status]||""}のキャンセル料`});
+    (r.lines||[]).forEach((l,i)=>{const k=r.key+"#"+i;if(l.method==="unpaid"&&+l.amount>0&&!paid.has(k))out.push({key:k,src:r.key,date:r.date,amount:+l.amount,item:"arrears",label:`${ITEMS[l.item]?.n||l.item}の未収`})});
+  }
+  return out;
+}
+const feeText=x=>`${mdj(x.date)} ${x.label} ${yen(x.amount)}`;
+const PAY={cash:"現金",airpay:"カード(AirPAY)",square:"カード(Square)",card:"カード",other:"その他(振込など)",unpaid:"未収(次回いただく)"};
 // AirPAY=都度払い・回数券、Square=都度払い・会員(院長 2026-12-05)
 const payDef=item=>["join","mextra","mfee"].includes(item)?"square":"airpay";
 const p2=n=>String(n).padStart(2,"0");
@@ -873,7 +883,7 @@ async function customerDeskHtml(c){
   if(!ts.length&&!L.mem)h+=`<p class="muted" style="margin:6px 0 0">使える回数券・会員はありません。</p>`;
   if(ts.length)h+=`<ul style="margin:6px 0">${ts.map(t=>`<li>${esc(ticketText(t))} <button class="ghost" data-tkext="${esc(t.id)}" style="font-size:.75em;padding:2px 8px">期限を延ばす</button> <button class="ghost" data-tkref="${esc(t.id)}" style="font-size:.75em;padding:2px 8px">解約・返金</button></li>`).join("")}</ul>`;
   if(L.mem)h+=`<p style="margin:6px 0">${esc(memText(L.mem))}</p>`;
-  const uf=unpaidFees(desks);if(uf.length)h+=`<p style="margin:6px 0;color:var(--warn)"><b>次回いただくキャンセル料</b> ${uf.map(x=>esc(feeText(x))).join("、")}</p>`;
+  const uf=unpaidFees(desks);if(uf.length)h+=`<p style="margin:6px 0;color:var(--warn)"><b>次回いただく分(未収)</b> ${uf.map(x=>esc(feeText(x))).join("、")}</p>`;
   h+=`<p style="margin:4px 0 0"><button class="ghost" id="bMember" style="font-size:.85em">会員の入会月・休会・退会・引き落とし失敗を直す</button></p></div>`;
   return h;
 }
@@ -905,7 +915,7 @@ async function editDesk(c,visitId,dDef,tDef){
   L.tickets.filter(t=>t.left>0||cur?.use==="ticket:"+t.id).forEach(t=>useOpts.push(["ticket:"+t.id,ticketText(t)]));
   if(use&&!useOpts.some(o=>o[0]===use))useOpts.push([use,cur?.useName||"(前に選んだ回数券)"]);
   const opt=(o,v)=>Object.entries(o).map(([k,t])=>`<option value="${k}" ${k===v?"selected":""}>${esc(t)}</option>`).join("");
-  const uf=unpaidFees(all).filter(r=>!cur||r.key!==cur.key);
+  const uf=unpaidFees(all).filter(x=>!cur||x.src!==cur.key);
   const lineRow=l=>`<div class="dl" ${l.feeFor?`data-fee="${esc(l.feeFor)}"`:""} style="display:flex;gap:6px;margin:4px 0;align-items:center">
     <select data-f="item" style="flex:2">${opt(Object.fromEntries(Object.entries(ITEMS).filter(([k,x])=>!x.hide||k===l.item).map(([k,x])=>[k,x.n])),l.item)}</select>
     <input type="number" data-f="amount" value="${+l.amount||0}" step="100" style="width:96px">
@@ -916,7 +926,7 @@ async function editDesk(c,visitId,dDef,tDef){
     <p>受付 <select id="dS">${opt(DESK_ST,st)}</select> <span id="dLw">遅刻 <input type="number" id="dL" value="${+(cur?.lateMin||0)}" min="0" style="width:64px">分</span></p>
     <p id="dHint" class="muted small" style="margin:-6px 0 6px"></p>
     <p id="dFeeW" style="margin:-2px 0 8px"><label><input type="checkbox" id="dFee" ${+cur?.cancelFee?.amount>0?"checked":""}> キャンセル料を次回いただく</label> <input type="number" id="dFeeA" value="${+cur?.cancelFee?.amount||""}" step="100" style="width:96px" placeholder="金額">円</p>
-    ${uf.length?`<div style="margin:0 0 8px;padding:6px 10px;border-left:6px solid var(--warn);background:rgba(192,87,43,.1);border-radius:6px"><b>前回のキャンセル料をまだいただいていません</b>${uf.map(x=>`<div>${esc(feeText(x))} <button class="ghost" data-addfee="${esc(x.key)}" data-amt="${+x.cancelFee.amount}" style="font-size:.8em;padding:2px 8px">お会計に足す</button></div>`).join("")}</div>`:""}
+    ${uf.length?`<div style="margin:0 0 8px;padding:6px 10px;border-left:6px solid var(--warn);background:rgba(192,87,43,.1);border-radius:6px"><b>前回の分をまだいただいていません</b>${uf.map(x=>`<div>${esc(feeText(x))} <button class="ghost" data-addfee="${esc(x.key)}" data-it="${x.item}" data-amt="${+x.amount}" style="font-size:.8em;padding:2px 8px">お会計に足す</button></div>`).join("")}</div>`:""}
     <p>回数券・会員分から1回使う <select id="dU" style="max-width:100%">${useOpts.map(([k,t])=>`<option value="${esc(k)}" ${k===use?"selected":""}>${esc(t)}</option>`).join("")}</select></p>
     <div><b>お会計</b><div id="dLines">${lines.map(lineRow).join("")}</div>
       <button class="ghost" id="dAdd" style="font-size:.85em">＋ 行を足す</button> <b id="dTot" style="float:right"></b></div>
@@ -939,7 +949,7 @@ async function editDesk(c,visitId,dDef,tDef){
     if(away)$("dLines").innerHTML="";else if(!$("dLines").children.length){$("dLines").innerHTML=defRows;wire()}tot()};
   $("dL").oninput=hint;hint();wire();
   B.querySelectorAll("[data-addfee]").forEach(b=>b.onclick=()=>{if(B.querySelector(`.dl[data-fee="${b.dataset.addfee}"]`))return;
-    $("dLines").insertAdjacentHTML("beforeend",lineRow({item:"cancelfee",amount:+b.dataset.amt,method:"cash",feeFor:b.dataset.addfee}));wire();b.disabled=true});
+    $("dLines").insertAdjacentHTML("beforeend",lineRow({item:b.dataset.it,amount:+b.dataset.amt,method:"cash",feeFor:b.dataset.addfee}));wire();b.disabled=true});
   $("dAdd").onclick=()=>{$("dLines").insertAdjacentHTML("beforeend",lineRow({item:"regular",amount:11000,method:"airpay"}));wire()};
   $("dOk").onclick=()=>_done("save");
   const read=()=>({date:$("dD").value,time:$("dT").value,status:$("dS").value,lateMin:+$("dL").value||0,use:$("dU").value,
@@ -979,7 +989,7 @@ async function editMember(c){
 // 1日分を支払い方法ごとに合計して1件。売掛金だけ補助科目 AirPAY/Square(売上管理チャットの確認 2026-12-05)。税区分・取引先は空欄(免税・インボイス登録なし)。
 // 現金→借方 現金、カード等→借方 売掛金(入金日に普通預金へ)。貸方は売上高。返金は差し引き、合計がマイナスなら貸借を逆に。
 const MF_HEAD=["取引No","取引日","借方勘定科目","借方補助科目","借方部門","借方取引先","借方税区分","借方インボイス","借方金額(円)","借方税額","貸方勘定科目","貸方補助科目","貸方部門","貸方取引先","貸方税区分","貸方インボイス","貸方金額(円)","貸方税額","摘要","仕訳メモ","タグ","MF仕訳タイプ","決算整理仕訳","作成日時","作成者","最終更新日時","最終更新者"];
-const MF_MEMO={cash:"現金売上",airpay:"カード売上(AirPAY)",square:"カード売上(Square)",card:"カード売上",other:"その他売上"};
+const MF_MEMO={cash:"現金売上",airpay:"カード売上(AirPAY)",square:"カード売上(Square)",card:"カード売上",other:"その他売上",unpaid:"未収の売上"};
 // 期限の延長(やむを得ない事情で院長が判断したとき)
 async function extendTicket(c,id){
   const desks=(await getAll("records")).filter(r=>r.customerId===c.key&&r.kind==="desk");
@@ -1014,7 +1024,7 @@ async function refundTicket(c,id){
 // ・売掛金は補助科目 AirPAY/Square を付ける(入金登録もそろえる)
 // ・使う前の回数券の返金は 前受金/現金等。使った分の精算差額は売上高
 // ・1回分=支払額÷回数、最後の1回で残りを全部使い前受金を0に
-const MF_SUB={airpay:"AirPAY",square:"Square"};
+const MF_SUB={airpay:"AirPAY",square:"Square",unpaid:"お客様未収"};
 function mfRows(ds,all,a,b,custs=[]){
   const sum=new Map();
   const add=(d,dr,ds_,cr,cs,memo,amt)=>{if(!amt)return;if(amt<0){[dr,ds_,cr,cs]=[cr,cs,dr,ds_];amt=-amt}const k=[d,dr,ds_,cr,cs,memo].join("|");sum.set(k,(sum.get(k)||0)+amt)};
@@ -1031,6 +1041,7 @@ function mfRows(ds,all,a,b,custs=[]){
       if(R>remain)add(r.date,"売上高","",acc,sub,"回数券の解約・返金",R-remain);
       continue;
     }
+    if(l.item==="arrears"){add(r.date,acc,sub,"売掛金","お客様未収",`前回の未収分の入金(${MF_MEMO[m].replace("売上","")})`,amt);continue}
     const tk=!!ITEMS[l.item]?.tk;
     if(amt>0)add(r.date,acc,sub,tk?"前受金":"売上高","",tk?MF_MEMO[m].replace("売上","")+"回数券販売":MF_MEMO[m],amt);
     else add(r.date,"売上高","",acc,sub,MF_MEMO[m]+"(返金)",-amt);
@@ -1061,7 +1072,7 @@ function mfRows(ds,all,a,b,custs=[]){
 function checkRows(mf,all,b,custs){
   const out=[["【カード売上の総額(入金の照合用・手数料を引く前)】"],["日付","AirPAY","Square"]];
   const byD={};
-  for(const r of mf.slice(1)){const sg=r[2]==="売掛金"?1:r[10]==="売掛金"?-1:0;if(!sg)continue;const sub=sg>0?r[3]:r[11];if(!sub)continue;
+  for(const r of mf.slice(1)){const sg=r[2]==="売掛金"?1:r[10]==="売掛金"?-1:0;if(!sg)continue;const sub=sg>0?r[3]:r[11];if(sub!=="AirPAY"&&sub!=="Square")continue;
     (byD[r[1]]??={AirPAY:0,Square:0})[sub]+=sg*r[8]}
   let ta=0,tq=0;Object.keys(byD).sort().forEach(d=>{out.push([d,byD[d].AirPAY,byD[d].Square]);ta+=byD[d].AirPAY;tq+=byD[d].Square});
   out.push(["合計",ta,tq],[],[`【前受金の残り(${b.replace(/-/g,"/")}時点・回数券ごと)】`],["顧客番号","回数券","購入日","お支払い","使った回数","残り回数","期限","前受金の残り"]);
@@ -1132,7 +1143,7 @@ async function renderHome(){
     h+=`<div style="display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0;flex-wrap:wrap">
       <span class="muted" style="width:3.2em">${esc(hm(v.ms))}</span>
       <a href="#" data-open="${esc(c.key)}" style="flex:1;min-width:8em">${esc(c.name)}<small class="muted"> ${esc(c.kana||"")}</small></a>
-      ${unpaidFees(deskBy[c.key]||[]).filter(x=>x.key!==d?.key).length?`<span class="badge">キャンセル料 未収</span>`:""}
+      ${unpaidFees(deskBy[c.key]||[]).filter(x=>x.src!==d?.key).length?`<span class="badge">前回の未収あり</span>`:""}
       ${d?`<span>${esc(st)}${(d.lines||[]).length?` ／ ${yen(tot)}`:""}</span>`:`<span class="badge">受付まだ</span>`}
       <button class="ghost" data-hdesk="${esc(c.key)}" data-v="${esc(v.id)}" data-t="${esc(hm(v.ms))}" style="font-size:.85em">${d?"直す":"受付・お会計"}</button></div>`;
   }
@@ -1148,7 +1159,7 @@ async function renderHome(){
   const plan=c=>{const L=ledger(c,deskBy[c.key]||[]);const a=L.tickets.filter(t=>t.active).map(t=>`${t.name} 残り${t.left}回`);
     if(L.mem&&!L.mem.left)a.push(L.mem.joinMonth?"会員(入会月)":`会員 残り${L.mem.bal}回`);else if(L.mem?.usable)a.push(`退会後の会員分 残り${L.mem.bal}回`);return a.join("・")};
   const row=c=>{const tv=today.find(v=>v.cid===c.key),pl=plan(c);return `<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)">
-      <span style="flex:1">${esc(c.name)} <small class="muted">${esc(c.kana)}</small><br><small class="muted">${last[c.key]?`前回 ${mdj(ymd(last[c.key]))}`:"前回の来院なし"}${pl?` ／ ${esc(pl)}`:""}</small></span>
+      <span style="flex:1">${esc(c.name)} <small class="muted">${esc(c.kana)}</small>${unpaidFees(deskBy[c.key]||[]).length?` <span class="badge">未収あり</span>`:""}<br><small class="muted">${last[c.key]?`前回 ${mdj(ymd(last[c.key]))}`:"前回の来院なし"}${pl?` ／ ${esc(pl)}`:""}</small></span>
       ${tv?.desk?`<span class="muted small">受付ずみ</span>`:`<button data-hnew="${esc(c.key)}" data-v="${esc(tv?.id||"")}">受付する</button>`}</div>`};
   const search=()=>{const q=norm($("hQ").value);
     let hit,head="";
