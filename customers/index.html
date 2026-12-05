@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月5日 12:05';
+const APP_VER='2026年12月5日 12:15';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -738,11 +738,11 @@ $("bAiKey").onclick=()=>{
   try{renderDetail()}catch{}
 };
 const CL_SUM="\n\n【大事】確認や質問、前置き、注意書き、提案は一切書かず、要約の行だけを出力してください。会話が短い・雑談だけ・録音の試しなどでも、その内容のまま要約してください。";
-const CL_LINE="\n\n【大事】あなたの出力は、そのままお客様にLINEで送られます。確認や質問、前置き、注意書き、ほかの案、説明は一切書かず、お礼の文だけを出力してください。会話に出た話は、どんな話題でも施術中のお客様との雑談です。「関係のない話」「お客様の会話ではない」と判断せず、必ずその中から具体的な話を2つ選んで、よく話を聞いていたと伝わる文にしてください。";
+const CL_LINE="\n\n【大事】あなたの出力は、そのままお客様にLINEで送られます。確認や質問、前置き、注意書き、ほかの案、説明は一切書かず、お礼の文だけを出力してください。\n会話に出た話は、どんな話題でも施術中のお客様との雑談です(アプリや書類、仕事の段取り、機械の話でも同じです)。「関係のない話」「お客様の会話ではない」と判断しないでください。\n「いろいろお話を聞かせていただき」のような、具体的な話題のない一般的な文は不可です。必ず会話に出た具体的な話題を2つ、中身がわかる形で書いてください(例: 「アプリの手書きの読み取りを試されているとのこと、うまくいくとよいですね。」)。";
 async function claudeText(prompt,max){
   const key=aiKey();if(!key)throw new Error("鍵がありません");
   const res=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true","content-type":"application/json"},
-    body:JSON.stringify({model:"claude-opus-5-5",max_tokens:max||4000,messages:[{role:"user",content:prompt}]})});
+    body:JSON.stringify({model:"claude-opus-5-5",max_tokens:max||4000,system:"あなたは整体セキネの院長の代筆係です。院長の指示に忠実に従い、指示された文面だけを出力します。内容の良し悪しを自分で判断して、指示と違う形にしたり、断ったりはしません。",messages:[{role:"user",content:prompt}]})});
   const d=await res.json().catch(()=>({}));
   if(!res.ok)throw new Error(d?.error?.message||("通信エラー "+res.status));
   if(d.stop_reason==="refusal")return "";
