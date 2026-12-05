@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月5日 12:44';
+const APP_VER='2026年12月5日 12:48';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -926,18 +926,21 @@ async function editMember(c){
   await put("customers",c);renderDetail();
 }
 // マネーフォワード クラウド確定申告「仕訳帳のインポート」の列の並び(2026-07時点の使い方ガイド)
-// 現金→現金、カード→売掛金(補助科目 AirPAY/Square。入金日に普通預金へ)。貸方は売上高。税区分は空欄=勘定科目の初期設定。
-// 回数券も購入日に売上(院長に確認中)。0円の行(回数券・会員分の使用)は仕訳にしない
+// 今の帳簿(売上管理のチャット)にそろえる: 1日分を支払い方法ごとに合計して1件。補助科目・税区分・取引先は空欄(白色申告・免税)。
+// 現金→借方 現金、カード等→借方 売掛金(入金日に普通預金へ)。貸方は売上高。返金は差し引き、合計がマイナスなら貸借を逆に。
+// 回数券は購入日の売上(院長に確認中)。0円の行(回数券・会員分の使用)は入らない
 const MF_HEAD=["取引No","取引日","借方勘定科目","借方補助科目","借方部門","借方取引先","借方税区分","借方インボイス","借方金額(円)","借方税額","貸方勘定科目","貸方補助科目","貸方部門","貸方取引先","貸方税区分","貸方インボイス","貸方金額(円)","貸方税額","摘要","仕訳メモ","タグ","MF仕訳タイプ","決算整理仕訳","作成日時","作成者","最終更新日時","最終更新者"];
+const MF_MEMO={cash:"現金売上",airpay:"カード売上(AirPAY)",square:"カード売上(Square)",card:"カード売上",other:"その他売上"};
 function mfRows(ds){
+  const sum=new Map();
+  for(const r of ds)for(const l of r.lines||[]){const amt=+l.amount||0;if(!amt)continue;const m=MF_MEMO[l.method]?l.method:"other";const k=r.date+"|"+m;sum.set(k,(sum.get(k)||0)+amt)}
   const out=[MF_HEAD];
-  for(const r of ds)for(const l of r.lines||[]){
-    const amt=+l.amount||0;if(!amt)continue;
-    const acc=l.method==="cash"?["現金",""]:l.method==="airpay"?["売掛金","AirPAY"]:l.method==="square"?["売掛金","Square"]:l.method==="card"?["売掛金","カード"]:["売掛金","その他"];
-    const sale=["売上高",""];
-    const [dr,cr]=amt>0?[acc,sale]:[sale,acc];
-    const n=Math.abs(amt),memo=`顧客${r.customerId} ${(ITEMS[l.item]?.n||l.item).replace("(マイナスで入れる)","")}`;
-    out.push(["",r.date.replace(/-/g,"/"),dr[0],dr[1],"","","","",n,"",cr[0],cr[1],"","","","",n,"",memo,"","","","","","","",""]);
+  for(const [k,amt] of [...sum].sort((x,y)=>x[0].localeCompare(y[0]))){
+    if(!amt)continue;const [d,m]=k.split("|");
+    const acc=m==="cash"?"現金":"売掛金";
+    const [dr,cr]=amt>0?[acc,"売上高"]:["売上高",acc];
+    const n=Math.abs(amt);
+    out.push(["",d.replace(/-/g,"/"),dr,"","","","","",n,"",cr,"","","","","",n,"",MF_MEMO[m]+(amt<0?"(返金)":""),"","","","","","","",""]);
   }
   return out;
 }
