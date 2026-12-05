@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月5日 12:15';
+const APP_VER='2026年12月5日 12:40';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -425,8 +425,13 @@ async function renderDetail(){
   const recs=(await getAll("records")).filter(r=>r.customerId===selected);
   const visits={};
   recs.forEach(r=>{(visits[r.visitId||r.id]??={id:r.visitId||r.id,items:[]}).items.push(r)});
-  const vtime=v=>v.items.map(i=>String(i.createdAt||i.data?.measuredAt||i.__imported||"")).sort().pop()||"";
-  const list=Object.values(visits).sort((a,b)=>vtime(b).localeCompare(vtime(a))); // 新しい来院が上
+  // 日時は書き方がいろいろ(ISO・「2026/12/05 11:29」・数値)なので、すべて数値(ミリ秒)にそろえて比べる
+  const toMs=x=>{if(x==null||x==="")return 0;if(typeof x==="number")return x;const t=String(x);
+    if(/^\d{4}-\d{2}-\d{2}T/.test(t)){const m=Date.parse(t);return isNaN(m)?0:m}
+    const n=t.match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})(?:\D+(\d{1,2})\D+(\d{1,2}))?/);return n?new Date(+n[1],n[2]-1,+n[3],+(n[4]||0),+(n[5]||0)).getTime():0};
+  const itemMs=i=>toMs(i.createdAt)||toMs(i.data?.date)||toMs(i.data?.measuredAt)||toMs(i.data?.createdAt)||toMs(i.__imported);
+  const vtime=v=>Math.max(0,...v.items.map(itemMs));
+  const list=Object.values(visits).sort((a,b)=>vtime(b)-vtime(a)); // 新しい来院が上
   let h=`<h2>${esc(c.name)} <small class="muted">${esc(c.kana)}</small></h2>
     <p class="muted">顧客管理番号 ${esc(c.key)} ／ 生年月日 ${esc(c.birth||"未入力")} ／ 電話 ${esc(c.tel||"未入力")}
     <button class="ghost" id="bEdit" style="margin-left:8px">お客様情報を直す</button>
