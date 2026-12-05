@@ -132,7 +132,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月5日 20:13';
+const APP_VER='2026年12月6日 6:31';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -1507,6 +1507,34 @@ async function editSrc(c){
 function areaOf(addr){const ad=String(addr||"").replace(/^.*?[都道府県]/,"");const m=ad.match(/^(.+?[市区町村])(.*?[^\d０-９\-ー－丁目番地号\s]+)?/);return m?m[1]+(m[2]?m[2].replace(/[\d０-９].*$/,""):""):""}
 const Q_ICON={sex:"🚻",warn:"🚨",conc:"💆",onset:"🗓️",freq:"🔁",dur:"⏱️",kind:"⚡",with:"🤢",trig:"🌦️",bOnset:"🗓️",bKind:"🪨",bWorse:"🌙",pill:"💊",hosp:"🏥",hospTest:"🩻",hospRes:"📋",ill:"🩺",pace:"❤️",inj:"🩹",now:"🤰",alg:"🌼",sur:"🏨",cur:"🏥",med:"💊",birthx:"👶",birthT:"👶",post:"🪑",scr:"📱",slp:"😴",mor:"🌅",exe:"🏃",alc:"🍺",smk:"🚬",bre:"🍙",hun:"🍽️",snk:"🍰",spd:"🥢",wat:"💧",aim:"🎯",exp:"🙌",jnt:"🦴",how:"📣"};
 const MEDAL=["🥇","🥈","🥉"];
+/* ---------- 自由記述の集計(AIでざっくり分類。お名前・ご住所・電話・ご紹介者のお名前は送らない) ---------- */
+const FREE_SKIP=new Set(["name","kana","birth","addr","tel","zip","howRef"]);
+function freeTexts(ins){
+  const by={};
+  for(const {r} of ins){
+    const keys=new Set([...Object.keys(r.handwriting||{}),...Object.keys(r.transcript||{}).filter(k=>!k.startsWith("s:")),...Object.keys(r.a||{}).filter(k=>typeof r.a[k]==="string"&&(/Text$|_other$/.test(k)||["hob","kw","howSns","job","hospDept","pillName","main"].includes(k)))]);
+    for(const k of keys){if(FREE_SKIP.has(k.replace(/_other$/,"")))continue;
+      const t=String((r.transcript||{})[k]||readFor(r,k)||(typeof r.a?.[k]==="string"?r.a[k]:"")).replace(/\s+/g," ").trim();
+      if(!t||t==="?")continue;(by[hwLabel(k)]??=[]).push(t.slice(0,200))}
+  }
+  return by;
+}
+const freePrompt=by=>"以下は、整体院の問診票の自由記述欄の回答です(1行が1人分)。欄ごとに、似た内容をまとめて分類し、多い順に人数を数えてください。\n\n【書き方】\n・欄ごとに「【欄名】」の行を書き、その下に「分類名:人数」を1行ずつ書く(例「デスクワーク:5」)\n・分類名は短く(15文字まで)。1人が複数の内容を書いていたら、それぞれに数える\n・各欄、多い順に最大8行。少ないものは「その他」にまとめる\n・最後に「【全体の傾向】」の行を書き、その下に気づいたことを「・」で始めて3行まで\n・前置き・説明・記号(#や*)は書かない\n\n"+Object.entries(by).map(([k,a])=>`【${k}】\n`+a.map(t=>"・"+t).join("\n")).join("\n\n");
+function freeResultHtml(t){
+  const out=[];let cur=null,notes=[];
+  for(const ln of String(t||"").split(/\r?\n/)){const l=ln.trim();if(!l)continue;
+    const h=l.match(/^【(.+)】$/);if(h){cur=h[1].includes("全体")?null:{k:h[1],rows:[]};if(cur)out.push(cur);else notes=[];continue}
+    const m=l.replace(/^[・\-\*\s]+/,"").match(/^(.+?)[:：]\s*(\d+)\s*人?$/);
+    if(m&&cur)cur.rows.push([m[1],+m[2],`${m[1]} ${m[2]}人`]);else if(!cur)notes.push(l.replace(/^[・\-\*\s]+/,""))}
+  const ok=out.filter(x=>x.rows.length);
+  if(!ok.length)return `<pre style="white-space:pre-wrap;font:inherit">${esc(t)}</pre>`;
+  return (notes.length?`<div class="weather"><div class="wi">💡</div><div><div class="wm">全体の傾向</div>${notes.slice(0,3).map(n=>`<div class="wt">${esc(n)}</div>`).join("")}</div></div>`:"")+
+    `<div class="two">${ok.map(x=>`<div class="card"><h3>✍️ ${esc(x.k)}</h3>${hbars(x.rows.map((r,i)=>[(i<3?MEDAL[i]+" ":"")+r[0],r[1],r[2],CAT[i%CAT.length]]),n=>n+"人")}</div>`).join("")}</div>`;
+}
+window._fs=null;
+document.addEventListener("paste",e=>{if(!window._fs||!$("fsBox"))return;const el=e.target;if(el&&(el.tagName==="INPUT"||el.tagName==="TEXTAREA"))return;e.preventDefault();saveFree(e.clipboardData.getData("text"),"Apple")},true);
+async function saveFree(t,by){t=String(t||"").trim();if(!t||t.startsWith("以下は、整体院の問診票"))return alert("まだ結果が届いていません。ショートカットが終わってから、もう一度押してください。");
+  await put("meta",{key:"freeSum",value:{t,by,at:new Date().toISOString(),...window._fs}});window._fs=null;renderSurvey()}
 /* ---------- 問診票の集計(選ぶ形の質問だけ) ---------- */
 let survP=null;
 async function renderSurvey(){
@@ -1548,12 +1576,25 @@ async function renderSurvey(){
   {const ta=AGE.filter(k=>age[k]).sort((p,q)=>age[q]-age[p])[0],tr=Object.entries(area).sort((p,q)=>q[1]-p[1])[0]?.[0];
     const pr=[["🚻",top1.sex],["🎂",ta],["🏠",tr],["💆",top1.conc],["🔁",top1.freq&&"頭痛は"+top1.freq],["🎯",top1.aim],["📣",top1.how&&top1.how+"で知った"]].filter(x=>x[1]);
     h=h.replace("%%PERSONA%%",n?`<div class="weather"><div class="wi">🧑‍🦰</div><div><div class="wm">いちばん多いお客様は、こんな方です</div><div class="persona">${pr.map(([i,t])=>`<span>${i} ${esc(t)}</span>`).join("")}</div></div></div>`:"")}
-  h+=`</div>${noAns.length?`<p class="muted small">この期間に回答がなかった質問: ${noAns.map(esc).join("、")}</p>`:""}<p class="muted small">数字はこのMacの記録だけで計算しています(外には送りません)。</p></div>`;
+  // 自由記述(AIでざっくり分類)
+  const fby=freeTexts(ins),fn=Object.values(fby).reduce((s,a)=>s+a.length,0),fs=(await get("meta","freeSum"))?.value;
+  h+=`</div><div class="card" id="fsBox" style="border-top-color:#a855f7"><h3>✍️ 自由記述の集計 <small class="muted">AIでざっくり分類</small></h3>
+    <p class="muted small" style="margin:0 0 8px">上の期間・絞り込みの方の自由記述 ${fn}件(${Object.keys(fby).length}欄)を、AIで似た内容ごとにまとめます。お名前・ご住所・電話・ご紹介者のお名前は送りません。</p>
+    <p><button id="fsApple"${fn?"":" disabled"}>🍎 Appleで集計(無料)</button> <button class="ghost" id="fsPaste">結果を貼る</button>${aiKey()?` <button class="ghost" id="fsClaude"${fn?"":" disabled"}>Claudeで集計(少し有料)</button>`:""}</p>
+    ${window._fs?`<p class="sumstat show">ショートカット「セキネ要約」で集計中です。終わってこの画面に戻ったら「結果を貼る」を押すか、⌘Vで貼り付けてください。</p>`:""}
+    ${fs?`<p class="muted small">前回の集計: ${esc(new Date(fs.at).toLocaleString("ja-JP"))}・${esc(fs.by)}・${esc((fs.a||"").replace(/-/g,"/"))}〜${esc((fs.b||"").replace(/-/g,"/"))}${fs.q?`・絞り込み「${esc(fs.o)}」`:""}・${fs.n||"?"}件</p>`+freeResultHtml(fs.t):""}</div>`;
+  h+=`${noAns.length?`<p class="muted small">この期間に回答がなかった質問: ${noAns.map(esc).join("、")}</p>`:""}<p class="muted small">数字はこのMacの記録だけで計算しています(外には送りません)。</p></div>`;
   box.innerHTML=h;box.scrollTop=0;
   $("dBack").onclick=()=>renderHome();
   $("sA").onchange=e=>{P.a=e.target.value||P.a;renderSurvey()};$("sB").onchange=e=>{P.b=e.target.value||P.b;renderSurvey()};
   $("sQ").onchange=e=>{P.q=e.target.value;P.o=CHOICE_Q.find(x=>x[0]===P.q)?.[3][0]||"";renderSurvey()};
   if($("sO"))$("sO").onchange=e=>{P.o=e.target.value;renderSurvey()};
+  const fsMeta={a:P.a,b:P.b,q:P.q,o:P.o,n:fn};
+  $("fsApple").onclick=async()=>{try{await navigator.clipboard.writeText(freePrompt(fby))}catch{return alert("クリップボードに入れられませんでした。")}
+    window._fs=fsMeta;window._launching=true;setTimeout(()=>window._launching=false,4000);renderSurvey();location.href="shortcuts://run-shortcut?name="+encodeURIComponent("セキネ要約")};
+  $("fsPaste").onclick=async()=>{let t;try{t=await navigator.clipboard.readText()}catch{return alert("⌘Vで貼り付けてください。")}window._fs??=fsMeta;saveFree(t,"Apple")};
+  if($("fsClaude"))$("fsClaude").onclick=async e=>{const b=e.target;b.disabled=true;b.textContent="Claudeで集計中…";
+    try{const t=await claudeText(freePrompt(fby),3000);window._fs=fsMeta;await saveFree(t,"Claude")}catch(x){alert("集計できませんでした("+(x.message||x)+")");b.disabled=false;b.textContent="Claudeで集計(少し有料)"}};
 }
 /* ---------- 広告の費用対効果 ---------- */
 let adsP=null;
