@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月5日 12:39';
+const APP_VER='2026年12月5日 12:41';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -757,7 +757,9 @@ const ITEMS={
   goods:{n:"サプリ・物販",p:0},
   other:{n:"その他",p:0},
   refund:{n:"返金(マイナスで入れる)",p:0}};
-const PAY={cash:"現金",card:"カード",other:"その他(振込など)"};
+const PAY={cash:"現金",airpay:"カード(AirPAY)",square:"カード(Square)",card:"カード",other:"その他(振込など)"};
+// AirPAY=都度払い・回数券、Square=都度払い・会員(院長 2026-12-05)
+const payDef=item=>["join","mextra","mfee"].includes(item)?"square":"airpay";
 const p2=n=>String(n).padStart(2,"0");
 const ymd=ms=>{const d=new Date(ms);return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`};
 const hm=ms=>{const d=new Date(ms);return `${p2(d.getHours())}:${p2(d.getMinutes())}`};
@@ -860,8 +862,8 @@ async function editDesk(c,visitId,dDef,tDef){
   const firstVisit=!all.some(r=>r.visitId!==visitId&&(r.lines||[]).length)&&vrecs.some(r=>r.kind==="intake"&&r.visitType!=="repeat");
   const st=cur?.status||"ontime";
   let use=cur?cur.use||"":defaultUse(L);
-  let lines=cur?.lines?.length?cur.lines.map(l=>({...l})):(use?[]:[{item:firstVisit?"first":(L.mem&&!L.mem.left?"mextra":"regular"),method:"card"}]);
-  lines.forEach(l=>{if(l.amount==null)l.amount=ITEMS[l.item]?.p||0});
+  let lines=cur?.lines?.length?cur.lines.map(l=>({...l})):(use?[]:[{item:firstVisit?"first":(L.mem&&!L.mem.left?"mextra":"regular")}]);
+  lines.forEach(l=>{if(l.amount==null)l.amount=ITEMS[l.item]?.p||0;if(!l.method)l.method=payDef(l.item)});
   const useOpts=[["","使わない"]];
   if(L.mem)useOpts.push(["member",`会員分(残り${L.mem.bal}回${L.mem.usable?"":"・使えません"})`]);
   L.tickets.filter(t=>t.left>0||cur?.use==="ticket:"+t.id).forEach(t=>useOpts.push(["ticket:"+t.id,ticketText(t)]));
@@ -870,7 +872,7 @@ async function editDesk(c,visitId,dDef,tDef){
   const lineRow=l=>`<div class="dl" style="display:flex;gap:6px;margin:4px 0;align-items:center">
     <select data-f="item" style="flex:2">${opt(Object.fromEntries(Object.entries(ITEMS).map(([k,x])=>[k,x.n])),l.item)}</select>
     <input type="number" data-f="amount" value="${+l.amount||0}" step="100" style="width:96px">
-    <select data-f="method">${opt(PAY,l.method||"card")}</select>
+    <select data-f="method">${opt(l.method==="card"?PAY:Object.fromEntries(Object.entries(PAY).filter(([k])=>k!=="card")),l.method||payDef(l.item))}</select>
     <button class="danger" data-f="x" style="padding:2px 8px">×</button></div>`;
   const p=ask(`<h3>受付・お会計(${esc(c.name)}さん)</h3>
     <p>日付 <input type="date" id="dD" value="${esc(cur?.date||dDef)}"> 時刻 <input type="time" id="dT" value="${esc(cur?.time||tDef)}"></p>
@@ -884,7 +886,7 @@ async function editDesk(c,visitId,dDef,tDef){
   const B=$("mbox");
   const tot=()=>{$("dTot").textContent="合計 "+yen([...B.querySelectorAll(".dl [data-f=amount]")].reduce((s,x)=>s+(+x.value||0),0))};
   const wire=()=>{B.querySelectorAll(".dl").forEach(d=>{
-    d.querySelector("[data-f=item]").onchange=e=>{d.querySelector("[data-f=amount]").value=ITEMS[e.target.value]?.p||0;tot()};
+    d.querySelector("[data-f=item]").onchange=e=>{d.querySelector("[data-f=amount]").value=ITEMS[e.target.value]?.p||0;const m=d.querySelector("[data-f=method]");if(m.value!=="cash")m.value=payDef(e.target.value);tot()};
     d.querySelector("[data-f=amount]").oninput=tot;
     d.querySelector("[data-f=x]").onclick=()=>{d.remove();tot()};
   });tot()};
@@ -892,7 +894,7 @@ async function editDesk(c,visitId,dDef,tDef){
     $("dHint").textContent=deskConsumes(s,lm)?"同意書の決まりで、回数券か会員分を1回分使います(「使う分」を確認してください)。":s==="change"?"予約変更は回数券・会員分を使いません。":"";
     if(s==="change")$("dU").value="";};
   $("dS").onchange=hint;$("dL").oninput=hint;hint();wire();
-  $("dAdd").onclick=()=>{$("dLines").insertAdjacentHTML("beforeend",lineRow({item:"regular",amount:11000,method:"card"}));wire()};
+  $("dAdd").onclick=()=>{$("dLines").insertAdjacentHTML("beforeend",lineRow({item:"regular",amount:11000,method:"airpay"}));wire()};
   $("dOk").onclick=()=>_done("save");
   const read=()=>({date:$("dD").value,time:$("dT").value,status:$("dS").value,lateMin:+$("dL").value||0,use:$("dU").value,
     useName:$("dU").selectedOptions[0]?.textContent.replace(/ 残り.*$/,"")||"",note:$("dN").value.trim(),
