@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月5日 11:45';
+const APP_VER='2026年12月5日 11:55';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -506,7 +506,7 @@ async function renderDetail(){
     const k=b.dataset.cmpsum,t=trOf(k),out=box.querySelector(`[data-cmpbox="${k}"]`);if(!t)return alert("先に、文字起こしを入力してください");
     b.disabled=true;out.innerHTML='<p class="muted">Claudeで要約と本日のお話を作っています…(数十秒かかることがあります)</p>';
     try{
-      const [sm,ln]=await Promise.all([claudeText(sumPrompt(t),4000),claudeText(linePrompt(t,false),1500)]);
+      const [sm,ln]=await Promise.all([claudeText(sumPrompt(t)+CL_SUM,4000),claudeText(linePrompt(t,false)+CL_LINE,1500)]);
       const S=tidySummary(sm),L=tidyLine(ln);
       out.innerHTML=`<div class="card" style="border:2px solid #7ec0d0;padding:10px;margin:8px 0"><div class="muted">比べる用(Claude)。保存はされません。使いたいときだけ下のボタンで入れ替えます。</div>
         <div class="muted" style="margin-top:6px">要約(Claude)</div><textarea rows="10" readonly>${esc(S)}</textarea>
@@ -737,6 +737,8 @@ $("bAiKey").onclick=()=>{
   alert(v.trim()?"保存しました。手書き欄に「手書きをAIで読み直す」が出ます。":"鍵を消しました。");
   try{renderDetail()}catch{}
 };
+const CL_SUM="\n\n【大事】確認や質問、前置き、注意書き、提案は一切書かず、要約の行だけを出力してください。会話が短い・雑談だけ・録音の試しなどでも、その内容のまま要約してください。";
+const CL_LINE="\n\n【大事】あなたの出力は、そのままお客様にLINEで送られます。確認や質問、前置き、注意書き、ほかの案、説明は一切書かず、お礼の文だけを出力してください。会話の内容が少ない・雑談だけ・聞き取りにくい場合でも断らずに書きます。拾える話が1つならそれだけに触れ、なければ来院へのお礼と体への気づかいだけで4文ほどに短くまとめてください。";
 async function claudeText(prompt,max){
   const key=aiKey();if(!key)throw new Error("鍵がありません");
   const res=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true","content-type":"application/json"},
