@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月5日 12:41';
+const APP_VER='2026年12月5日 12:44';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -925,15 +925,31 @@ async function editMember(c){
   if(!c.member.start&&!pause.length&&!c.member.end)delete c.member;
   await put("customers",c);renderDetail();
 }
+// マネーフォワード クラウド確定申告「仕訳帳のインポート」の列の並び(2026-07時点の使い方ガイド)
+// 現金→現金、カード→売掛金(補助科目 AirPAY/Square。入金日に普通預金へ)。貸方は売上高。税区分は空欄=勘定科目の初期設定。
+// 回数券も購入日に売上(院長に確認中)。0円の行(回数券・会員分の使用)は仕訳にしない
+const MF_HEAD=["取引No","取引日","借方勘定科目","借方補助科目","借方部門","借方取引先","借方税区分","借方インボイス","借方金額(円)","借方税額","貸方勘定科目","貸方補助科目","貸方部門","貸方取引先","貸方税区分","貸方インボイス","貸方金額(円)","貸方税額","摘要","仕訳メモ","タグ","MF仕訳タイプ","決算整理仕訳","作成日時","作成者","最終更新日時","最終更新者"];
+function mfRows(ds){
+  const out=[MF_HEAD];
+  for(const r of ds)for(const l of r.lines||[]){
+    const amt=+l.amount||0;if(!amt)continue;
+    const acc=l.method==="cash"?["現金",""]:l.method==="airpay"?["売掛金","AirPAY"]:l.method==="square"?["売掛金","Square"]:l.method==="card"?["売掛金","カード"]:["売掛金","その他"];
+    const sale=["売上高",""];
+    const [dr,cr]=amt>0?[acc,sale]:[sale,acc];
+    const n=Math.abs(amt),memo=`顧客${r.customerId} ${(ITEMS[l.item]?.n||l.item).replace("(マイナスで入れる)","")}`;
+    out.push(["",r.date.replace(/-/g,"/"),dr[0],dr[1],"","","","",n,"",cr[0],cr[1],"","","","",n,"",memo,"","","","","","","",""]);
+  }
+  return out;
+}
 // マネーフォワードへ取り込むための売上ファイル(お客様の名前は入れず、顧客番号だけ)
 async function exportSales(){
   const now=new Date();
   const v=await ask(`<h3>売上を書き出す</h3>
     <p>期間 <input type="date" id="x1" value="${ymd(new Date(now.getFullYear(),now.getMonth(),1).getTime())}"> 〜 <input type="date" id="x2" value="${ymd(now.getTime())}"></p>
     <p class="muted small">受付・お会計の記録を、表計算ファイル(CSV)にします。お名前は入れず、顧客番号だけです。</p>
-    <p style="text-align:right"><button class="ghost" onclick="_done(null)">やめる</button> <button onclick="_done([x1.value,x2.value])">書き出す</button></p>`);
+    <p style="text-align:right"><button class="ghost" onclick="_done(null)">やめる</button> <button class="ghost" onclick="_done([x1.value,x2.value,'list'])">一覧の表</button> <button onclick="_done([x1.value,x2.value,'mf'])">マネーフォワード用(仕訳帳)</button></p>`);
   if(!v)return;
-  const [a,b]=v;
+  const [a,b,kind]=v;
   const ds=(await getAll("records")).filter(r=>r.kind==="desk"&&r.date>=a&&r.date<=b).sort((x,y)=>(x.date+x.time).localeCompare(y.date+y.time));
   if(!ds.length)return alert("この期間の受付・お会計の記録はありません。");
   const q=s=>{s=String(s??"");return /[",\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s};
@@ -945,8 +961,9 @@ async function exportSales(){
     if(!(r.lines||[]).length)rowsC.push([...base,"","0","",r.note||""]);
     for(const l of r.lines||[]){rowsC.push([...base,ITEMS[l.item]?.n||l.item,l.amount,PAY[l.method]||"",r.note||""]);sum[l.method]=(sum[l.method]||0)+(+l.amount||0)}
   }
-  const csv="﻿"+rowsC.map(r=>r.map(q).join(",")).join("\r\n")+"\r\n";
-  const el=document.createElement("a");el.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));el.download=`売上_${a}_${b}.csv`;document.body.append(el);el.click();el.remove();
+  const rows=kind==="mf"?mfRows(ds):rowsC;
+  const csv="\ufeff"+rows.map(r=>r.map(q).join(",")).join("\r\n")+"\r\n";
+  const el=document.createElement("a");el.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));el.download=kind==="mf"?`仕訳帳_${a}_${b}.csv`:`売上_${a}_${b}.csv`;document.body.append(el);el.click();el.remove();
   alert(`書き出しました(${ds.length}件)。\n`+Object.entries(sum).map(([k,n])=>`${PAY[k]||k} ${yen(n)}`).join("\n")+`\n合計 ${yen(Object.values(sum).reduce((s,n)=>s+n,0))}`);
 }
 /* ---------- 手書きをClaudeで読む(鍵はこのMacだけに保存) ---------- */
