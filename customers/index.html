@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月5日 13:37';
+const APP_VER='2026年12月5日 13:40';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -200,21 +200,43 @@ async function importRecord(d){
   let cid=sib?.customerId||d.customerId||"";
   if(!cid){
     const custs=await getAll("customers");
-    const nm=norm(d.patient?.name),bd=d.patient?.birth||"";
-    const cands=custs.filter(c=>norm(c.name)===nm&&(!bd||!c.birth||c.birth===bd));
+    const nm=norm(d.patient?.name),kn=norm(d.patient?.kana),bd=d.patient?.birth||"";
+    // 受付で先に登録した方(問診票の前に登録)も候補に出す。お名前かフリガナが同じ方。その日に受付した方を上に
+    const dday=ymd(itemMs(d)||Date.now());
+    const deskToday=new Set(all.filter(r=>r.kind==="desk"&&r.date===dday).map(r=>r.customerId));
+    const cands=custs.filter(c=>(nm&&norm(c.name)===nm||kn&&norm(c.kana)===kn)&&(!bd||!c.birth||c.birth===bd))
+      .sort((a,b)=>deskToday.has(b.key)-deskToday.has(a.key));
     const pick=await ask(`<h3>お客様の確認</h3>
       <p>${esc(d.patient?.name)}(${esc(d.patient?.kana)}) / 生年月日 ${esc(bd||"未入力")}</p>
       ${cands.length?"<p>登録ずみのお客様に、同じ方はいますか?</p>":"<p>登録ずみの同じお名前の方は見つかりませんでした。</p>"}
-      ${cands.map((c,i)=>`<label class="opt"><input type="radio" name="c" value="${esc(c.key)}" ${i===0?"checked":""}> この方です:${esc(c.name)} ／ ${esc(c.birth||"生年月日なし")} ／ 番号 ${esc(c.key)}</label>`).join("")}
+      ${cands.map((c,i)=>`<label class="opt"><input type="radio" name="c" value="${esc(c.key)}" ${i===0?"checked":""}> この方です:${esc(c.name)}(${esc(c.kana||"")}) ／ ${esc(c.birth||"生年月日なし")} ／ 番号 ${esc(c.key)}${deskToday.has(c.key)?" ／ <b>この日に受付ずみ</b>":""}</label>`).join("")}
       <label class="opt"><input type="radio" name="c" value="__new" ${cands.length?"":"checked"}> 新しいお客様として登録する</label>
       <p style="text-align:right"><button onclick="_done(document.querySelector('input[name=c]:checked').value)">決定</button></p>`);
     if(pick==="__new"){
       cid=await nextCustomerId();
       await put("customers",{key:cid,name:d.patient?.name||"",kana:d.patient?.kana||"",birth:bd,tel:d.patient?.tel||"",createdAt:new Date().toISOString()});
-    }else cid=pick;
+    }else{cid=pick;
+      // 受付で仮に登録した方: 空いている項目を問診票の内容で埋める
+      const c=custs.find(x=>x.key===cid);
+      if(c){let ch=false;for(const [k,v] of [["name",d.patient?.name],["kana",d.patient?.kana],["birth",bd],["tel",d.patient?.tel]])if(v&&!c[k]){c[k]=v;ch=true}
+        if(c.provisional&&d.patient?.name){c.name=d.patient.name;if(d.patient.kana)c.kana=d.patient.kana;delete c.provisional;ch=true}
+        if(ch)await put("customers",c)}
+    }
   }
   d.customerId=cid;d.__imported=new Date().toISOString();
   await put("records",{key,...d});
+  await mergeDesk(cid,d.visitId||d.id,ymd(itemMs(d)||Date.now()));
+}
+// 先に受付だけした来院(問診票・姿勢の取り込み前)を、あとから取り込んだ来院と1つにまとめる
+async function mergeDesk(cid,vid,day){
+  const all=(await getAll("records")).filter(r=>r.customerId===cid);
+  if(all.some(r=>r.kind==="desk"&&r.visitId===vid))return;
+  const lone=all.filter(r=>r.kind==="desk"&&r.date===day&&String(r.visitId).startsWith("desk-")&&!all.some(x=>x!==r&&(x.visitId||x.id)===r.visitId))
+    .filter(r=>!(r.lines||[]).some(l=>l.item==="tkrefund"));
+  if(!lone.length)return;
+  const r=lone[lone.length-1];
+  await del("records",r.key);
+  await put("records",{...r,key:"desk:"+vid,visitId:vid,mergedFrom:r.visitId});
 }
 
 /* ---------- 一覧 ---------- */
@@ -868,7 +890,7 @@ async function editDesk(c,visitId,dDef,tDef){
   const cur=all.find(r=>r.visitId===visitId)||null;
   const L=ledger(c,all.filter(r=>!cur||r.key!==cur.key));
   const vrecs=(await getAll("records")).filter(r=>r.customerId===c.key&&(r.visitId||r.id)===visitId);
-  const firstVisit=!all.some(r=>r.visitId!==visitId&&(r.lines||[]).length)&&vrecs.some(r=>r.kind==="intake"&&r.visitType!=="repeat");
+  const firstVisit=!all.some(r=>r.visitId!==visitId&&(r.lines||[]).length)&&(c.provisional||vrecs.some(r=>r.kind==="intake"&&r.visitType!=="repeat"));
   const st=cur?.status||"ontime";
   let use=cur?cur.use||"":defaultUse(L);
   let lines=cur?.lines?.length?cur.lines.map(l=>({...l})):(use?[]:[{item:firstVisit?"first":(L.mem&&!L.mem.left?"mextra":"regular")}]);
@@ -1082,7 +1104,8 @@ async function renderHome(){
   let h=`<h2>受付 <input type="date" id="hD" value="${day}" style="font-size:.7em"></h2>
     <div class="card" style="border-top-color:#7ec0d0"><b>お客様を探して受付</b>
       <input type="search" id="hQ" placeholder="お名前・フリガナ・番号" style="margin-top:6px"><div id="hR"></div>
-      <p class="muted small" style="margin:6px 0 0">はじめての方は、iPadの問診票を取り込むと一覧に出ます。</p></div>`;
+      <p style="margin:8px 0 0"><button class="ghost" id="hNewC" style="font-size:.85em">はじめての方を登録して受付</button>
+      <span class="muted small">あとでiPadの問診票を取り込むと、同じ方としてまとまります。</span></p></div>`;
   h+=`<div class="card"><b>${day===ymd(Date.now())?"今日":mdj(day)}の来院 ${today.length}件</b>`;
   if(!today.length)h+=`<p class="muted">まだありません。</p>`;
   for(const v of today){
@@ -1109,6 +1132,16 @@ async function renderHome(){
     $("hR").querySelectorAll("[data-hnew]").forEach(b=>b.onclick=()=>{const now=Date.now();
       editDesk(cm[b.dataset.hnew],b.dataset.v||"desk-"+now,day,day===ymd(now)?hm(now):"10:00")})};
   $("hQ").oninput=search;
+  $("hNewC").onclick=async()=>{
+    const v=await ask(`<h3>はじめての方を登録</h3><p class="muted small">ご予約のお名前だけで大丈夫です。生年月日・ご住所などは、あとで問診票を取り込むと入ります。</p>
+      <p>お名前<input type="text" id="n1" placeholder="例 関根 花子"></p><p>フリガナ(ひらがな)<input type="text" id="n2" placeholder="例 せきね はなこ"></p>
+      <p style="text-align:right"><button class="ghost" onclick="_done(null)">やめる</button> <button onclick="_done([n1.value,n2.value])">登録して受付</button></p>`);
+    if(!v||!(v[0].trim()||v[1].trim()))return;
+    const cid=await nextCustomerId(),now=Date.now();
+    const c={key:cid,name:v[0].trim()||v[1].trim(),kana:v[1].trim(),provisional:true,createdAt:new Date().toISOString()};
+    await put("customers",c);await renderList();
+    editDesk(c,"desk-"+now,day,day===ymd(now)?hm(now):"10:00");
+  };
 }
 /* ---------- 手書きをClaudeで読む(鍵はこのMacだけに保存) ---------- */
 function aiKey(){try{return localStorage.getItem("sekine_ai_key")||""}catch{return ""}}
