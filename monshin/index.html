@@ -532,7 +532,7 @@ function lkResHTML(k){
 }
 function lkBoxHTML(k){
   const L=staffLookup[k]||{};
-  return '<div class="lk"><div class="lkin"><input class="inp" type="text"'+TXT_ATTR+' id="'+FID('lk_'+k)+'" name="'+FID('lk_'+k)+'" aria-label="入力欄" data-lk="'+k+'" placeholder="調べたい言葉を入力" value="'+esc(L.word||'')+'"><button type="button" class="btn sm" data-act="lookup" data-k="'+k+'">調べる</button></div><div class="lkres" id="lkr_'+k+'">'+lkResHTML(k)+'</div></div>';
+  return '<div class="lk"><div class="lkin"><input class="inp" type="text"'+TXT_ATTR+' id="'+FID('lk_'+k)+'" name="'+FID('lk_'+k)+'" aria-label="入力欄" data-lk="'+k+'" placeholder="手書きの読み取り結果（直せます）" value="'+esc(L.word||'')+'"><button type="button" class="btn sm" data-act="lookup" data-k="'+k+'">調べる</button></div><div class="lkres" id="lkr_'+k+'">'+lkResHTML(k)+'</div></div>';
 }
 async function lkOne(w,alts){
   const r0=await lkOne1(w); if(r0.extract||r0.err||!alts||!alts.length) return r0;
@@ -582,7 +582,7 @@ let autoRun=false;
 function hwTargets(){
   const o=[]; const add=(k,S)=>{ if(Array.isArray(S)&&S.length) o.push([k,S]); };
   add('main',a.mainInk);
-  Object.keys(PARTS).forEach(k=>{ if(k!=='main') add(k,a[k+'Ink']); add(k+'_other',a[k+'__oInk']); });
+  Object.keys(PARTS).forEach(k=>{ if(INFO_IDS.has(k)) return; if(k!=='main') add(k,a[k+'Ink']); add(k+'_other',a[k+'__oInk']); });
   Object.keys(staffInk).forEach(k=>add('s:'+k.slice(2),staffInk[k]));
   return o;
 }
@@ -591,16 +591,66 @@ async function hwReadText(S){
   for(const L of inkLines(S)){ const c=await hwCall(L); if(c.length) out.push(c[0]); }
   return out.join('\n');
 }
+/* 2026-12-05 院長の決定：手書きの欄の画像だけを、Claude（開発者向けAPI）に送って文字にする。
+   鍵はこのiPadの中（localStorage）だけ。記録・zip・コードには入れない。お名前・ご住所・お電話番号の欄は送らない（もともと手書きの枠ではない）。
+   鍵がないときは何もしない。通信に失敗しても問診は止めない。結果は handwritingRead（Macの正字欄の初期値）。 */
+const AI_KEY_LS='sekine_ai_key', AI_MODEL='claude-opus-5-5', AI_SDK='../lib/anthropic-sdk-1.12.0.mjs';
+const AI_SYS='整体院の問診票で、お客様またはスタッフがApple Pencilで手書きした欄の画像です。書かれている文字だけを、日本語でそのまま書き起こしてください。欄の名前は読み取りの手がかりにだけ使い、書かれていない内容は足さないでください。病名・お薬・地名などは、実在する正しい表記にしてください。読めない文字は「?」にしてください。改行は書かれたとおりにしてください。前置き・説明・かぎかっこは付けず、書き起こした文字だけを返してください。何も書かれていなければ、何も返さないでください。';
+let aiClient=null, aiClientKey='', aiState={n:0,done:0,err:''};
+function aiKey(){ try{ return (localStorage.getItem(AI_KEY_LS)||'').trim(); }catch(e){ return ''; } }
+async function aiGetClient(){
+  const k=aiKey(); if(!k) return null; if(aiClient&&aiClientKey===k) return aiClient;
+  const mod=await import(AI_SDK); const Anthropic=mod.default||mod.Anthropic;
+  aiClient=new Anthropic({apiKey:k,dangerouslyAllowBrowser:true,maxRetries:1,timeout:90000}); aiClientKey=k; return aiClient;
+}
+function aiErrMsg(e){ const st=e&&e.status; if(st===401||st===403) return 'AIの鍵が正しくないようです。保存タブの下の「AI読み取りの鍵」で入れ直してください。'; if(st===429) return 'AIが混み合っているか、使える上限に達しています。少し待ってから「手書きをAIで読む」を押してください。'; if(st===402||(e&&/credit|billing/i.test(e.message||''))) return 'AIの利用残高が足りないようです。Claudeの管理画面で確認してください。'; if(!st) return 'インターネットにつながらないため、手書きを読み取れませんでした。'; return 'AIの読み取りに失敗しました（'+st+'）。'; }
+function hwLabel(k){
+  const names={general:'口頭問診の全体メモ',proposal:'ご提案した内容',talk:'お話しの記録',next:'次回に向けて'};
+  if(k==='main') return 'お困りのこと';
+  if(k.startsWith('s:')){ const id=k.slice(2); const r=RV_NOTES.find(x=>x[0]===id); if(r) return 'スタッフのメモ：'+r[1]; if(names[id]) return 'スタッフのメモ：'+names[id]; const q=Q.find(q=>q.id===id); return 'スタッフのメモ'+(q?'：'+q.title:''); }
+  const other=k.endsWith('_other'), id=other?k.slice(0,-6):k, q=Q.find(q=>q.parts.some(p=>p.id===id)), pt=PARTS[id];
+  return ((q&&q.title)||'')+(pt&&pt.label?'（'+pt.label+'）':'')+(other?'（その他の記入）':'');
+}
+async function hwReadAI(S,label){
+  const c=await aiGetClient(); if(!c) return null;
+  const data=inkPng(S,900).split(',')[1]; if(!data) return '';
+  const body={model:AI_MODEL,max_tokens:4000,output_config:{effort:'low'},system:AI_SYS,
+    messages:[{role:'user',content:[{type:'image',source:{type:'base64',media_type:'image/png',data}},{type:'text',text:'欄の名前：'+label}]}]};
+  let r;
+  try{ r=await c.beta.messages.create(Object.assign({betas:['server-side-fallback-2026-07-01'],fallbacks:'default'},body)); }
+  catch(e){ if(e&&e.status===400) r=await c.messages.create(body); else throw e; }   // 予備の仕組みが使えないときは、ふつうに呼ぶ
+  if(r.stop_reason==='refusal') return '';
+  return r.content.filter(b=>b.type==='text').map(b=>b.text).join('').trim();
+}
+function inkSigOf(S){ return S.length+':'+S.reduce((n,st)=>n+st.length,0); }
+function hwApplyLookup(k){
+  const id=k.endsWith('_other')?k.slice(0,-6):k; const q=Q.find(q=>q.parts.some(p=>p.id===id)); if(!q||!LOOKUP_Q.has(q.id)) return;
+  const txt=q.parts.flatMap(p=>[p.id,p.id+'_other']).map(x=>hwRead[x]&&hwRead[x].text).filter(Boolean).join('、').replace(/\n+/g,'、');
+  const L=staffLookup[q.id]=staffLookup[q.id]||{}; L.ocr=txt; if(!L.typed){ L.word=txt; const inp=app.querySelector('input[data-lk="'+q.id+'"]'); if(inp) inp.value=txt; }
+}
+function aiStatusHTML(){
+  const has=Object.keys(hwReadClean()).length;
+  if(!aiKey()) return '手書きのAI読み取りは、鍵が未設定のため止まっています（保存タブのいちばん下で設定します）。';
+  if(aiState.n) return '手書きをAIで読み取っています…（'+aiState.done+' / '+aiState.n+'）';
+  if(aiState.err) return aiState.err;
+  return has?'手書きはAIで読み取り済みです。MacBookの顧客管理で、画像と見比べて直せます。':'手書きの欄に書くと、この画面を開いたときにAIで文字にします。';
+}
+function aiStatusPaint(){ document.querySelectorAll('.aist').forEach(el=>{ el.textContent=aiStatusHTML(); }); }
+function aiBarHTML(){ return '<section class="qb"><p class="small aist">'+esc(aiStatusHTML())+'</p><div class="acts"><button type="button" class="btn sm" data-act="airead">手書きをAIで読む</button></div></section>'; }
 async function hwReadAll(){
-  return;   // 2026-12-05 手書きの文字認識は止めた
-  if(hwReadRun) return; hwReadRun=true;
+  if(hwReadRun||!aiKey()) return; hwReadRun=true; aiState.err='';
   try{
-    for(const [k,S] of hwTargets()){
-      const sig=S.length+':'+S.reduce((n,st)=>n+st.length,0);
-      if(hwRead[k]&&hwRead[k].sig===sig) continue;
-      try{ const t=await hwReadText(S); hwRead[k]={sig:sig,text:t}; }catch(e){ break; }   // つながらないときは、次の機会にまた読む
-    }
-  } finally { hwReadRun=false; saveDraftSoon(); }
+    const todo=hwTargets().filter(([k,S])=>!(hwRead[k]&&hwRead[k].sig===inkSigOf(S)));
+    if(!todo.length) return;
+    aiState.n=todo.length; aiState.done=0; aiStatusPaint();
+    let stop=false;
+    const work=async()=>{ while(todo.length&&!stop){ const [k,S]=todo.shift(); const sig=inkSigOf(S);
+      try{ const t=await hwReadAI(S,hwLabel(k)); if(t===null){ stop=true; break; } hwRead[k]={sig:sig,text:t}; hwApplyLookup(k); }
+      catch(e){ aiState.err=aiErrMsg(e); stop=true; break; }
+      aiState.done++; aiStatusPaint(); } };
+    await Promise.all([work(),work(),work()]);
+  } catch(e){ aiState.err=aiErrMsg(e); }
+  finally { hwReadRun=false; aiState.n=0; aiStatusPaint(); saveDraftSoon(); }
 }
 function hwReadClean(){ const o={}; const keys=new Set(hwTargets().map(x=>x[0])); Object.keys(hwRead).forEach(k=>{ if(keys.has(k)&&hwRead[k].text) o[k]=hwRead[k].text; }); return o; }
 async function autoLookupAll(){
@@ -898,6 +948,7 @@ function record(){return {app:'seitai-sekine',kind:'intake',v:1,id:rid,visitId:r
   visitType:repeatVisit?'repeat':'first',
   patient:{name:(a.name||'').trim(),kana:(a.kana||'').trim(),birth:birthISO(),tel:(a.tel||'').trim()},
   a:JSON.parse(JSON.stringify(a)),marks:JSON.parse(JSON.stringify(marks)),
+  handwritingRead:hwReadClean(),
   staff:{repeatNotes:repeatNotesRec(),notes:cleanNotes(),general:gnote,counseling:JSON.parse(JSON.stringify(counsel)),ink:JSON.parse(JSON.stringify(staffInk)),handwriting:staffHw(),lookup:lkClean()},
   consent:consent.signed?{version:CONSENT_VER,signed:true,signedAt:consent.signedAt,recordingAgreed:!!consent.rec,recordingAgreedLaterAt:consent.recLaterAt||'',signature:consent.png,guardianSignature:consent.gpng||''}:null,
   recording:{agreed:!!consent.rec||(repeatVisit&&repRec),agreedBy:repeatVisit?'初回の同意書（来院時にスタッフが確認）':'',agreedLaterAt:consent.recLaterAt||'',state:recState,by:recMode==='app'?'app':'voicememo'},
@@ -915,7 +966,7 @@ function startHTML(){
   '<div class="posejump" style="margin-top:8px;border-top:0;padding-top:0"><a class="btn sm" href="../">姿勢チェックだけ開く</a></div>'+
   '<div class="updbox"><button type="button" class="btn sm" data-act="reloadapp">最新版に更新する</button><div class="small">更新があったときは、このボタンを押すと最新の状態になります。<br><span style="white-space:nowrap">（この版の更新日時：'+APP_VER+'）</span></div></div></main>';
 }
-const APP_VER='2026年12月5日 09:08';
+const APP_VER='2026年12月5日 09:16';
 /* ---------- 2回目以降の来院（スタッフ用）：問診票を飛ばして、録音・姿勢チェック・まとめて送る ---------- */
 function repeatHTML(){
   return '<main class="wrap start"><div class="clinic">スタッフ用</div><h1 class="big">2回目以降の来院</h1>'+
@@ -1104,15 +1155,22 @@ function ptHTML(){
 }
 const RV_NOTES=[['rv_change','前回からの変化','施術のあと、どうだったか。よくなったこと、変わらないこと。'],['rv_today','今日の状態','今日のお悩み、痛みや張りの場所と強さ。'],['rv_concern','気になるところ・ご希望','今日、特にみてほしいところ。ご不安やご質問。'],['rv_life','体調・生活の変化','睡眠、仕事、運動、ストレス、お薬など。'],['rv_other','その他メモ','']];
 function repeatNotesRec(){ if(!repeatVisit) return null; const hr=hwReadClean(); return RV_NOTES.map(([k,t])=>({key:k,label:t,text:hr['s:'+k]||'',hasImage:!!(Array.isArray(staffInk['S_'+k])&&staffInk['S_'+k].length)})).filter(x=>x.hasImage||x.text); }
+function aiKeyHTML(){
+  const k=aiKey();
+  return '<section class="qb" id="aikey"><h2>AI読み取りの鍵（スタッフ用の設定）</h2><p class="hint">手書きの欄の画像だけを、AIのサービス（Claude）に送って文字にします。お名前・ご住所・お電話番号は送りません。鍵はこのiPadの中だけに保存し、MacBookへ送るファイルには入りません。</p>'+
+   '<div class="inrow"><input id="aikeyin" class="inp" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="AI読み取りの鍵" placeholder="sk-ant- で始まる鍵を貼り付け"></div>'+
+   '<div class="acts"><button type="button" class="btn primary" data-act="aikeysave">鍵を保存する</button>'+(k?'<button type="button" class="btn" data-act="aikeytest">つながるか確かめる</button><button type="button" class="btn danger" data-act="aikeydel">鍵を消す</button>':'')+'</div>'+
+   '<p class="small" id="aikeyst">'+(k?'鍵は設定済みです（末尾 '+esc(k.slice(-4))+'）。':'鍵は、まだ設定されていません。')+'</p></section>';
+}
 function staffHTML(){
   const tabs=[['ans',repeatVisit?'今日のお話':'回答とメモ'],['cn','カウンセリング'],['sv','保存']].map(x=>'<button type="button" class="tab'+(staffTab===x[0]?' on':'')+'" data-act="tab" data-t="'+x[0]+'">'+x[1]+'</button>').join('');
   let h=topHTML('スタッフ用',false)+'<div class="tabs">'+recBarHTML()+'<div class="tabsin">'+tabs+'</div></div>'+(recAsk?recOverlayHTML():(recLater?recLaterHTML():''))+'<main class="wrap multi stf">'+ptHTML();
   if(staffTab==='ans'&&repeatVisit){
-    h+='<section class="qb"><h2>今日のお話</h2><p class="hint">お話をうかがいながら、Apple Pencilで書き込みます。書いた字は自動で文字にして、MacBookの顧客管理で直せます。</p></section>';
+    h+='<section class="qb"><h2>今日のお話</h2><p class="hint">お話をうかがいながら、Apple Pencilで書き込みます。書いた字はAIで文字にして、MacBookの顧客管理で直せます。</p></section>'+aiBarHTML();
     RV_NOTES.forEach(([k,t,hint])=>{ h+='<section class="qb"><h2>'+t+'</h2>'+(hint?'<p class="hint">'+hint+'</p>':'')+sInkBox(k,k==='rv_other'?'big3':'big3')+'</section>'; });
     h+='<section class="qb"><div class="acts"><button type="button" class="btn primary" data-act="goposture">お話が終わったら：姿勢チェックへ</button></div><p class="small">戻るときは、姿勢チェックの「問診票へ」を押します。</p></section>';
   } else if(staffTab==='ans'){
-    h+='<section class="qb"><div class="acts"><button type="button" class="btn primary" data-act="goposture">口頭問診が終わったら：姿勢チェックへ</button></div><p class="small">このお客様のお名前などを引き継いで、姿勢の測定を始めます。戻るときは、姿勢チェックの「問診票へ」を押します。</p></section>';
+    h+='<section class="qb"><div class="acts"><button type="button" class="btn primary" data-act="goposture">口頭問診が終わったら：姿勢チェックへ</button></div><p class="small">このお客様のお名前などを引き継いで、姿勢の測定を始めます。戻るときは、姿勢チェックの「問診票へ」を押します。</p></section>'+aiBarHTML();
     h+='<section class="qb"><h2>口頭問診の全体メモ</h2><p class="hint">回答の一覧を見ながら、聞き取った内容を、Apple Pencilで書き込めます。</p>'+(gnote.trim()?'<div class="memo-t">'+esc(gnote)+'</div>':'')+sInkBox('general','big3')+'</section>'+staffRows();
   } else if(staffTab==='cn'){
     const f=(k,t,hint)=>'<section class="qb"><h2>'+t+'</h2>'+(hint?'<p class="hint">'+hint+'</p>':'')+((counsel[k]||'').trim()?'<div class="memo-t">'+esc(counsel[k])+'</div>':'')+sInkBox(k,'big6')+'</section>';
@@ -1127,6 +1185,7 @@ function staffHTML(){
     h+='<section class="qb"><h2>保存</h2><p class="hint">口頭問診のメモとカウンセリングの記録も、一緒に保存されます。</p><div class="sendall"><button type="button" class="btn primary" data-act="sendall">MacBookへまとめて送る</button><div id="cmpbox"></div><p class="small" id="bundleinfo">問診票のデータ（会話の文字起こしを含む）と、この来院の姿勢の測定（写真つき）を、1回のAirDropで送ります。</p></div><div class="acts"><button type="button" class="btn" data-act="pdf">PDFを保存</button><button type="button" class="btn" data-act="data">データを保存（管理表用）</button><button type="button" class="btn" data-act="copy">回答をコピー</button></div><div id="msg" class="msg" aria-live="polite"></div></section>'+
     '<section class="qb"><h2>一覧のプレビュー</h2><div id="pv" class="pv"><p class="hint">一覧を作成しています…</p></div></section>'+
     '<section class="qb"><div class="acts"><button type="button" class="btn" data-act="edit">回答をなおす</button><button type="button" class="btn danger" data-act="reset">'+((recState==='on'||recState==='todo')?'録音を終了してから、押してください':(resetArmed?'もう一度押すと、回答を消して終了します':'回答を消して終了'))+'</button></div><p class="small">スタッフの方へ：「データを保存」のファイルは、姿勢分析アプリでの読み込みと、MacBookの管理表への取り込みに使います。MacBookへ渡したら、タブレットに保存されたファイルは削除してください。</p></section>';
+    h+=aiKeyHTML();
   }
   return h+'</main>';
 }
@@ -1431,6 +1490,13 @@ app.addEventListener('click',(ev)=>{
   else if(act==='recskip'){ recState='skip'; recAsk=false; render(false); }
   else if(act==='recend'){ if(recMode==='app') return; recState=(recState==='ended')?'on':'ended'; rerenderKeep(); }
   else if(act==='recfile'){ consent.sent=!consent.sent; rerenderKeep(); }
+  else if(act==='airead'){ if(!aiKey()){ staffTab='sv'; render(true); sheets=null; buildReview(); setTimeout(()=>{ const el=document.getElementById('aikey'); if(el) el.scrollIntoView({block:'start'}); },300); } else { hwRead={}; Object.keys(staffLookup).forEach(k=>{ if(staffLookup[k]&&!staffLookup[k].typed) staffLookup[k].ocr=''; }); hwReadAll(); } }
+  else if(act==='aikeysave'){ const el=document.getElementById('aikeyin'); const v=((el&&el.value)||'').trim().replace(/\s+/g,''); const stl=document.getElementById('aikeyst');
+    if(!v){ if(stl) stl.textContent='鍵を貼り付けてから押してください。'; }
+    else { try{ localStorage.setItem(AI_KEY_LS,v); }catch(e){} aiClient=null; if(el) el.value=''; rerenderKeep(); setTimeout(()=>{ const s2=document.getElementById('aikeyst'); if(s2) s2.textContent='鍵を保存しました（末尾 '+v.slice(-4)+'）。「つながるか確かめる」で確認できます。'; },50); } }
+  else if(act==='aikeydel'){ try{ localStorage.removeItem(AI_KEY_LS); }catch(e){} aiClient=null; rerenderKeep(); }
+  else if(act==='aikeytest'){ const stl=document.getElementById('aikeyst'); if(stl) stl.textContent='確かめています…';
+    (async()=>{ let m; try{ const c=await aiGetClient(); await c.models.retrieve(AI_MODEL); m='つながりました。手書きをAIで読み取れます。'; }catch(e){ m=aiErrMsg(e); } const s2=document.getElementById('aikeyst'); if(s2) s2.textContent=m; })(); }
   else if(act==='tab'){ staffTab=t.dataset.t; render(true); if(staffTab==='sv'){ sheets=null; buildReview(); } }
   else if(act==='pdf') saveFile('pdf');
   else if(act==='data') saveFile('data');
