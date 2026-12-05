@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月5日 13:40';
+const APP_VER='2026年12月5日 13:45';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -1102,10 +1102,13 @@ async function renderHome(){
     .sort((a,b)=>a.ms-b.ms);
   const sum={};today.forEach(v=>(v.desk?.lines||[]).forEach(l=>sum[l.method]=(sum[l.method]||0)+(+l.amount||0)));
   let h=`<h2>受付 <input type="date" id="hD" value="${day}" style="font-size:.7em"></h2>
-    <div class="card" style="border-top-color:#7ec0d0"><b>お客様を探して受付</b>
-      <input type="search" id="hQ" placeholder="お名前・フリガナ・番号" style="margin-top:6px"><div id="hR"></div>
-      <p style="margin:8px 0 0"><button class="ghost" id="hNewC" style="font-size:.85em">はじめての方を登録して受付</button>
-      <span class="muted small">あとでiPadの問診票を取り込むと、同じ方としてまとまります。</span></p></div>`;
+    <div class="two" style="grid-template-columns:2fr 1fr">
+    <div class="card" style="border-top-color:#7ec0d0;margin-top:0"><h3>2回目以降の方</h3>
+      <input type="search" id="hQ" placeholder="お名前かフリガナを入れて探す(1文字でも)">
+      <div id="hR"></div></div>
+    <div class="card" style="margin-top:0"><h3>はじめての方</h3>
+      <p class="muted small" style="margin:0 0 8px;word-break:keep-all">ご予約のお名前と<wbr>フリガナだけで<wbr>受付します。<br>あとでiPadの<wbr>問診票を取り込むと、<wbr>同じ方として<wbr>まとまります。</p>
+      <button id="hNewC" style="width:100%">はじめての方を受付</button></div></div>`;
   h+=`<div class="card"><b>${day===ymd(Date.now())?"今日":mdj(day)}の来院 ${today.length}件</b>`;
   if(!today.length)h+=`<p class="muted">まだありません。</p>`;
   for(const v of today){
@@ -1124,14 +1127,23 @@ async function renderHome(){
   $("hD").onchange=e=>{homeDay=e.target.value||ymd(Date.now());renderHome()};
   box.querySelectorAll("[data-open]").forEach(a=>a.onclick=async e=>{e.preventDefault();selected=a.dataset.open;await renderList();renderDetail()});
   box.querySelectorAll("[data-hdesk]").forEach(b=>b.onclick=()=>editDesk(cm[b.dataset.hdesk],b.dataset.v,day,b.dataset.t));
-  const search=()=>{const q=norm($("hQ").value);if(!q){$("hR").innerHTML="";return}
-    const hit=custs.filter(c=>norm(c.name+c.kana+c.key).includes(q)).slice(0,8);
-    $("hR").innerHTML=hit.length?hit.map(c=>{const tv=today.find(v=>v.cid===c.key);return `<div style="display:flex;gap:8px;align-items:center;padding:4px 0">
-      <span style="flex:1">${esc(c.name)} <small class="muted">${esc(c.kana)} ／ 番号 ${esc(c.key)}</small></span>
-      <button data-hnew="${esc(c.key)}" data-v="${esc(tv?.id||"")}" style="font-size:.85em">受付する</button></div>`}).join(""):`<p class="muted">見つかりません。</p>`;
+  // 前回の来院日と、回数券・会員の残り(受付で迷わないように)
+  const last={};Object.values(vs).forEach(v=>{const d=v.items.find(i=>i.kind==="desk");if(d&&["cancel","noshow","change","none"].includes(d.status))return;
+    const m=d?dayMs(d.date):visitMs(v);if(m&&ymd(m)<day)last[v.cid]=Math.max(last[v.cid]||0,m)});
+  const deskBy={};recs.forEach(r=>{if(r.kind==="desk")(deskBy[r.customerId]??=[]).push(r)});
+  const plan=c=>{const L=ledger(c,deskBy[c.key]||[]);const a=L.tickets.filter(t=>t.active).map(t=>`${t.name} 残り${t.left}回`);
+    if(L.mem&&!L.mem.left)a.push(L.mem.joinMonth?"会員(入会月)":`会員 残り${L.mem.bal}回`);else if(L.mem?.usable)a.push(`退会後の会員分 残り${L.mem.bal}回`);return a.join("・")};
+  const row=c=>{const tv=today.find(v=>v.cid===c.key),pl=plan(c);return `<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)">
+      <span style="flex:1">${esc(c.name)} <small class="muted">${esc(c.kana)}</small><br><small class="muted">${last[c.key]?`前回 ${mdj(ymd(last[c.key]))}`:"前回の来院なし"}${pl?` ／ ${esc(pl)}`:""}</small></span>
+      ${tv?.desk?`<span class="muted small">受付ずみ</span>`:`<button data-hnew="${esc(c.key)}" data-v="${esc(tv?.id||"")}">受付する</button>`}</div>`};
+  const search=()=>{const q=norm($("hQ").value);
+    let hit,head="";
+    if(q)hit=custs.filter(c=>norm(c.name+c.kana+c.key).includes(q)).sort((a,b)=>(last[b.key]||0)-(last[a.key]||0)).slice(0,8);
+    else{hit=custs.filter(c=>last[c.key]).sort((a,b)=>last[b.key]-last[a.key]).slice(0,5);head=hit.length?`<div class="muted small" style="margin-top:6px">最近いらした方</div>`:""}
+    $("hR").innerHTML=head+(hit.length?hit.map(row).join(""):q?`<p class="muted">見つかりません。はじめての方なら、右の「はじめての方を受付」へ。</p>`:"");
     $("hR").querySelectorAll("[data-hnew]").forEach(b=>b.onclick=()=>{const now=Date.now();
       editDesk(cm[b.dataset.hnew],b.dataset.v||"desk-"+now,day,day===ymd(now)?hm(now):"10:00")})};
-  $("hQ").oninput=search;
+  $("hQ").oninput=search;search();
   $("hNewC").onclick=async()=>{
     const v=await ask(`<h3>はじめての方を登録</h3><p class="muted small">ご予約のお名前だけで大丈夫です。生年月日・ご住所などは、あとで問診票を取り込むと入ります。</p>
       <p>お名前<input type="text" id="n1" placeholder="例 関根 花子"></p><p>フリガナ(ひらがな)<input type="text" id="n2" placeholder="例 せきね はなこ"></p>
