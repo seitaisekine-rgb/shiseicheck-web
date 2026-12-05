@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月5日 11:35';
+const APP_VER='2026年12月5日 11:30';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -533,7 +533,7 @@ async function renderDetail(){
       if(!window._chain&&ta&&ta.value.trim()&&ta.value.trim()!==sm&&!confirm("本日のお話に、すでに文面があります。作り直して置き換えますか?"))return;
       P=linePrompt(tr||sm,!tr);if(window._chain)window._chain=false;
     }else{const t=trOf(k);if(!t)return alert("先に、文字起こしを入力してください");P=sumPrompt(t)}
-    if(aiKey()){
+    if(false&&aiKey()){
       window._sumKey=k;window._sumSent=P;window._sum={key:k,f,st:"running",t0:Date.now(),at:""};updateSumBanner();focusSum(k);
       b.disabled=true;const o=b.textContent;b.textContent="AIが作成中…";
       try{const t=await claudeText(P,f==="summary"?4000:1500);applySummary(k,t)}
@@ -716,7 +716,7 @@ $("bAiKey").onclick=()=>{
   const v=prompt(cur?"AI読み取りの鍵は入っています。入れ直すときは貼り付けてください(空にしてOKで消します)。":"AI読み取りの鍵(sk-ant-で始まる文字)を貼り付けてください。このMacの中だけに保存します。",cur?"(入っています)":"");
   if(v===null||v==="(入っています)")return;
   try{v.trim()?localStorage.setItem("sekine_ai_key",v.trim()):localStorage.removeItem("sekine_ai_key")}catch{}
-  alert(v.trim()?"保存しました。手書きの読み直しと、会話の要約・本日のお話をClaudeで作ります。":"鍵を消しました。要約はショートカットに戻ります。");
+  alert(v.trim()?"保存しました。手書き欄に「手書きをAIで読み直す」が出ます。":"鍵を消しました。");
   try{renderDetail()}catch{}
 };
 async function claudeText(prompt,max){
