@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月5日 12:38';
+const APP_VER='2026年12月5日 12:39';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -785,7 +785,7 @@ function ledger(c,desks,today=ymd(Date.now())){
     t.expired=!!t.expiry&&today>t.expiry;
     t.active=t.left>0&&!t.expired;
   });
-  // 会員: 入会月は入会金だけ(会員分なし)。翌月から毎月1回分。使わなかった分は最大2回分まで繰り越し。
+  // 会員: 入会月は入会金だけ(会員分なし)。翌月から毎月1回分。使わなかった分は繰り越し、合わせて最大2回分まで。
   // 休会の月は増えない。退会後は残り(最大2回分)を退会の6か月後まで通常料金の代わりに使える
   const m=c.member||{};
   const joinR=ds.find(r=>(r.lines||[]).some(l=>l.item==="join"));
@@ -798,7 +798,7 @@ function ledger(c,desks,today=ymd(Date.now())){
     const last=end&&end<curM?end:curM;
     for(let mo=addM(start,1);mo<=last;mo=addM(mo,1)){
       while(ui<uses.length&&ym(uses[ui].date)<mo){bal--;ui++}
-      if(!pause.has(mo))bal=Math.min(bal,2)+1;
+      if(!pause.has(mo))bal=Math.min(bal+1,2); // 手元に持てる会員分は合わせて最大2回(院長 2026-12-05)
     }
     let capped=false;
     for(;ui<uses.length;ui++){if(end&&ym(uses[ui].date)>end&&!capped){bal=Math.min(bal,2);capped=true}bal--}
