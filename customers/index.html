@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月5日 11:00';
+const APP_VER='2026年12月5日 11:35';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -533,6 +533,13 @@ async function renderDetail(){
       if(!window._chain&&ta&&ta.value.trim()&&ta.value.trim()!==sm&&!confirm("本日のお話に、すでに文面があります。作り直して置き換えますか?"))return;
       P=linePrompt(tr||sm,!tr);if(window._chain)window._chain=false;
     }else{const t=trOf(k);if(!t)return alert("先に、文字起こしを入力してください");P=sumPrompt(t)}
+    if(aiKey()){
+      window._sumKey=k;window._sumSent=P;window._sum={key:k,f,st:"running",t0:Date.now(),at:""};updateSumBanner();focusSum(k);
+      b.disabled=true;const o=b.textContent;b.textContent="AIが作成中…";
+      try{const t=await claudeText(P,f==="summary"?4000:1500);applySummary(k,t)}
+      catch(e){window._sum={...window._sum,st:"empty"};updateSumBanner();alert("AIで作れませんでした("+(e.message||e)+")")}
+      b.disabled=false;b.textContent=o;return;
+    }
     try{await navigator.clipboard.writeText(P)}catch{return alert("クリップボードに入れられませんでした。")}
     window._sumKey=k;window._sumSent=P;window._sum={key:k,f,st:"running",t0:Date.now(),at:""};window._blurred=false;updateSumBanner();focusSum(b.dataset.runsum);
     window._launching=true;setTimeout(()=>window._launching=false,4000);
@@ -709,9 +716,18 @@ $("bAiKey").onclick=()=>{
   const v=prompt(cur?"AI読み取りの鍵は入っています。入れ直すときは貼り付けてください(空にしてOKで消します)。":"AI読み取りの鍵(sk-ant-で始まる文字)を貼り付けてください。このMacの中だけに保存します。",cur?"(入っています)":"");
   if(v===null||v==="(入っています)")return;
   try{v.trim()?localStorage.setItem("sekine_ai_key",v.trim()):localStorage.removeItem("sekine_ai_key")}catch{}
-  alert(v.trim()?"保存しました。手書き欄に「手書きをAIで読み直す」が出ます。":"鍵を消しました。");
+  alert(v.trim()?"保存しました。手書きの読み直しと、会話の要約・本日のお話をClaudeで作ります。":"鍵を消しました。要約はショートカットに戻ります。");
   try{renderDetail()}catch{}
 };
+async function claudeText(prompt,max){
+  const key=aiKey();if(!key)throw new Error("鍵がありません");
+  const res=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true","content-type":"application/json"},
+    body:JSON.stringify({model:"claude-opus-5-5",max_tokens:max||4000,messages:[{role:"user",content:prompt}]})});
+  const d=await res.json().catch(()=>({}));
+  if(!res.ok)throw new Error(d?.error?.message||("通信エラー "+res.status));
+  if(d.stop_reason==="refusal")return "";
+  return (d.content||[]).filter(c=>c.type==="text").map(c=>c.text).join("").trim();
+}
 async function claudeRead(src,label){
   const key=aiKey();if(!key)throw new Error("鍵がありません");
   const blob=await (await fetch(src)).blob();
