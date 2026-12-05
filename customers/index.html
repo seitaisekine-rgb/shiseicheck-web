@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月5日 12:35';
+const APP_VER='2026年12月5日 12:38';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -747,7 +747,8 @@ const ITEMS={
   first:{n:"初回施術(70分)",p:4900},
   firstfl:{n:"初回限定 肩こり整体(チラシ限定・70分)",p:2900},
   regular:{n:"通常施術",p:11000},
-  option:{n:"オプション",p:5500},
+  optHead:{n:"オプション ヘッドリラクゼーション",p:5500},
+  optFoot:{n:"オプション 足部筋肉調整",p:5500},
   t3:{n:"肩こり3回券を購入",p:16500,tk:{c:3,m:2}},
   t12:{n:"頭痛ケア12回券を購入",p:92400,tk:{c:12,m:4}},
   join:{n:"定期メンテナンス会員の入会金",p:4000},
