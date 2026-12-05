@@ -71,7 +71,7 @@ label.opt{display:block;padding:8px;border:1px solid var(--line);border-radius:8
 .kn{font-size:13px;color:var(--mute)}.kv{font-size:24px;font-weight:700;line-height:1.3;font-variant-numeric:tabular-nums}.kpis.sm .kv{font-size:20px}
 .ks{font-size:12.5px}.kh{font-size:11.5px;color:var(--mute);margin-top:4px}
 .dash{word-break:keep-all;overflow-wrap:anywhere}.dash .card h3 small{font-weight:400;font-size:12px}
-.hb{display:grid;gap:6px}.hbr{display:grid;grid-template-columns:minmax(6em,9.5em) 1fr auto;gap:8px;align-items:center;font-size:13.5px}
+.hb{display:grid;gap:6px}.hbr{display:grid;grid-template-columns:minmax(6em,12em) 1fr auto;gap:8px;align-items:center;font-size:13.5px}
 .hbt{height:12px;position:relative}.hbt i{display:block;height:100%;background:var(--accent);border-radius:0 4px 4px 0}.hbt i.neg{background:var(--mute)}
 .hbv{font-variant-numeric:tabular-nums;text-align:right;min-width:5.5em}
 svg.vb{width:100%;height:auto;display:block}svg.vb .bar{fill:var(--accent)}svg.vb .gl{stroke:var(--line);stroke-width:1}
@@ -85,6 +85,12 @@ table.dt th{width:auto}table.adt td,table.adt th{white-space:nowrap}table.adt td
 .up{color:#15803d}.down{color:#dc2626}.kpi.alert .kv{color:#dc2626}.kpi.good .kv{color:#15803d}.kpi.alert{border-left-color:#dc2626}.kpi.good{border-left-color:#16a34a}
 .prog.ok i{background:#16a34a}.prog.ng i{background:#ef4444}td.ng{color:#dc2626;font-weight:700}td.ok{color:#15803d;font-weight:700}
 @media (prefers-color-scheme:dark){.up,.kpi.good .kv,td.ok{color:#4ade80}.down,.kpi.alert .kv,td.ng{color:#f87171}}
+.kpi{position:relative}#detail{min-width:0}.kpi .kic~.kn{padding-right:34px}.kic{position:absolute;right:10px;top:8px;font-size:26px;opacity:.9}
+.weather{display:flex;gap:16px;align-items:center;padding:14px 18px;border-radius:14px;margin:10px 0;background:linear-gradient(120deg,rgba(255,214,102,.35),rgba(126,192,208,.25));border:1px solid var(--line)}
+.weather .wi{font-size:56px;line-height:1}.weather .wm{font-size:18px;font-weight:700;margin-bottom:4px}.weather .wt{font-size:14px;margin-top:2px}
+.prog .runner{position:absolute;top:-22px;transform:translateX(-50%) scaleX(-1);font-size:22px}.prog .flag{position:absolute;right:-6px;top:-22px;font-size:20px}.prog{margin-top:26px}
+.awards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:10px 0}.award{display:flex;gap:10px;align-items:center;padding:10px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line);border-left:5px solid #f59e0b}
+.award .ai{font-size:34px}
 #tip{position:fixed;display:none;z-index:20;background:var(--fg);color:var(--bg);font-size:12.5px;padding:4px 8px;border-radius:6px;pointer-events:none;max-width:280px}
 </style>
 </head>
@@ -125,7 +131,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月5日 18:12';
+const APP_VER='2026年12月5日 18:20';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -1265,13 +1271,13 @@ function dashTiles(cur,prev,label){
   const ch=(x,y,unit="")=>{if(!y)return `<span class="muted">${esc(label)}は<wbr>記録なし</span>`;const d=x-y,p=Math.round(d/y*100);
     return d===0?`${esc(label)}と同じ`:`${esc(label)}より <b class="${d>0?"up":"down"}">${d>0?"▲":"▼"}${unit==="円"?yen(Math.abs(d)):Math.abs(d)+unit}(${d>0?"+":""}${p}%)</b>`};
   const per=cur.treated?Math.round(cur.sales/cur.treated):0,pper=prev.treated?Math.round(prev.sales/prev.treated):0;
-  const t=(name,val,sub,hint)=>`<div class="kpi${sub.includes('class="up"')?" good":sub.includes('class="down"')?" alert":""}"><div class="kn">${name}</div><div class="kv">${val}</div><div class="ks">${sub}</div>${hint?`<div class="kh">${hint}</div>`:""}</div>`;
+  const t=(name,val,sub,hint,ic)=>`<div class="kpi${sub.includes('class="up"')?" good":sub.includes('class="down"')?" alert":""}">${ic?`<div class="kic">${ic}</div>`:""}<div class="kn">${name}</div><div class="kv">${val}</div><div class="ks">${sub}</div>${hint?`<div class="kh">${hint}</div>`:""}</div>`;
   return `<div class="kpis">`+
-    t("売上",yen(cur.sales),ch(cur.sales,prev.sales,"円"),"回数券は<wbr>使った回、<wbr>会員は<wbr>毎月の月額で<wbr>数えます")+
-    t("施術した人数(延べ)",cur.treated+"人",ch(cur.treated,prev.treated,"人"),`実人数 ${cur.uniq}人`)+
-    t("客単価",yen(per),ch(per,pper,"円"),"売上 ÷ <wbr>施術した人数")+
-    t("新しいお客様",cur.newC+"人",ch(cur.newC,prev.newC,"人"),"はじめて施術した方")+
-    t("お会計で受け取った額",yen(cur.paid),ch(cur.paid,prev.paid,"円"),"回数券の販売を<wbr>含みます。<wbr>未収と<wbr>会員の月額<wbr>(自動引き落とし)は<wbr>含みません")+
+    t("売上",yen(cur.sales),ch(cur.sales,prev.sales,"円"),"回数券は<wbr>使った回、<wbr>会員は<wbr>毎月の月額で<wbr>数えます","💴")+
+    t("施術した人数(延べ)",cur.treated+"人",ch(cur.treated,prev.treated,"人"),`実人数 ${cur.uniq}人`,"💆")+
+    t("客単価",yen(per),ch(per,pper,"円"),"売上 ÷ <wbr>施術した人数","🧾")+
+    t("新しいお客様",cur.newC+"人",ch(cur.newC,prev.newC,"人"),"はじめて施術した方","🌱")+
+    t("お会計で受け取った額",yen(cur.paid),ch(cur.paid,prev.paid,"円"),"回数券の販売を<wbr>含みます。<wbr>未収と<wbr>会員の月額<wbr>(自動引き落とし)は<wbr>含みません","👛")+
   `</div>`;
 }
 function hbars(rows,fmt=yen){
@@ -1311,20 +1317,21 @@ async function renderDash(){
   const title=isM?ymj(P.v):P.v+"年";
   const firstDesk=D.desks.map(r=>r.date).sort()[0];
   let h=`<div class="dash"><p><button class="ghost" id="dBack">← 受付に戻る</button></p>
-    <h2 style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0">経営の数字
+    <h2 style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0">📊 経営の数字
       <span style="flex:1"></span>
       <button class="ghost" id="dPrev" style="font-size:.6em">◀ 前</button><b style="min-width:7em;text-align:center">${esc(title)}</b><button class="ghost" id="dNext" style="font-size:.6em">次 ▶</button>
       <button class="chip${isM?" on":""}" id="dM">月ごと</button><button class="chip${isM?"":" on"}" id="dY">年ごと</button></h2>`;
   if(!firstDesk)h+=`<p class="muted">まだ受付・お会計の記録がありません。金額の数字は、受付・お会計を入れると出ます。</p>`;
   else h+=`<p class="muted small">金額は、受付・お会計を入れた日(${esc(firstDesk.replace(/-/g,"/"))}〜)の分だけです。人数は問診票・姿勢チェックの来院も数えます。</p>`;
+  h+="%%WEATHER%%";
   h+=dashTiles(cur,prev,part?(isM?`先月の${+now.slice(8,10)}日まで`:"去年の同じ日まで"):isM?"前の月":"前の年");
   // 目標と月末の見込み
   if(isM){
     const elapsed=P.v===now.slice(0,7)?+now.slice(8,10):0,days=+lastDayOf(P.v).slice(8,10);
     const mem=cur.grp["会員の月額"]||0,fc=elapsed?Math.round((cur.sales-mem)/elapsed*days+mem):0;
     const goal=goalM,pc=goal?Math.round(cur.sales/goal*100):0;
-    h+=`<div class="card"><h3>今月の目標 <button class="ghost" id="dGoal" style="float:right;font-size:.8em">目標を${goal?"変える":"決める"}</button></h3>`;
-    if(goal)h+=`<div class="prog ${fc?(fc>=goal?"ok":"ng"):(pc>=100?"ok":"")}" data-tip="目標 ${yen(goal)} のうち ${yen(cur.sales)}"><i style="width:${Math.min(pc,100)}%"></i>${fc?`<s style="left:${Math.min(fc/goal*100,100)}%"></s>`:""}</div>
+    h+=`<div class="card"><h3>🏁 今月の目標 <button class="ghost" id="dGoal" style="float:right;font-size:.8em">目標を${goal?"変える":"決める"}</button></h3>`;
+    if(goal)h+=`<div class="prog ${fc?(fc>=goal?"ok":"ng"):(pc>=100?"ok":"")}" data-tip="目標 ${yen(goal)} のうち ${yen(cur.sales)}"><i style="width:${Math.min(pc,100)}%"></i><span class="runner" style="left:${Math.min(pc,100)}%">🏃</span><span class="flag">🏁</span>${fc?`<s style="left:${Math.min(fc/goal*100,100)}%"></s>`:""}</div>
       <p style="margin:6px 0 0">目標 ${yen(goal)} の <b>${pc}%</b>${pc<100?`(あと ${yen(goal-cur.sales)})`:"(達成!)"}</p>`;
     else h+=`<p class="muted" style="margin:0">月の売上目標を決めると、達成の具合が棒で出ます。</p>`;
     if(fc)h+=`<p style="margin:6px 0 0">このペースだと、月末の売上は <b>${yen(fc)}</b> くらいの見込みです<span class="muted small">(${elapsed}日間の売上から計算。<wbr>棒の金色の線)</span>${goal?(fc>=goal?`。<b class="up">目標に届くペースです。</b>`:`。<b class="down">目標まで ${yen(goal-fc)} 足りないペースです。</b>`):"。"}</p>`;
@@ -1334,27 +1341,27 @@ async function renderDash(){
   const months=isM?Array.from({length:12},(_,i)=>addM(P.v,i-11)):Array.from({length:12},(_,i)=>P.v+"-"+p2(i+1));
   const ms=months.map(m=>({m,s:bizStats(D,m+"-01",lastDayOf(m))}));
   const lab=m=>+m.slice(5)+"月";
-  h+=`<div class="two"><div class="card"><h3>売上の推移</h3>${vbars(ms.map(x=>({label:lab(x.m),value:x.s.sales,tip:`${ymj(x.m)} 売上 ${yen(x.s.sales)}`})),yenS)}</div>
-    <div class="card"><h3>施術した人数の推移</h3>${vbars(ms.map(x=>({label:lab(x.m),value:x.s.treated,tip:`${ymj(x.m)} ${x.s.treated}人(うち新しいお客様 ${x.s.newC}人)`})),(n,ax)=>ax?String(n):n+"人")}</div></div>
+  h+=`<div class="two"><div class="card"><h3>📈 売上の推移</h3>${vbars(ms.map(x=>({label:lab(x.m),value:x.s.sales,tip:`${ymj(x.m)} 売上 ${yen(x.s.sales)}`})),yenS)}</div>
+    <div class="card"><h3>👥 施術した人数の推移</h3>${vbars(ms.map(x=>({label:lab(x.m),value:x.s.treated,tip:`${ymj(x.m)} ${x.s.treated}人(うち新しいお客様 ${x.s.newC}人)`})),(n,ax)=>ax?String(n):n+"人")}</div></div>
     <details class="card"><summary>推移を表で見る</summary><table class="dt"><tr><th>月</th><th>売上</th><th>施術した人数</th><th>新しいお客様</th><th>客単価</th></tr>${ms.map(x=>`<tr><td>${ymj(x.m)}</td><td>${yen(x.s.sales)}</td><td>${x.s.treated}人</td><td>${x.s.newC}人</td><td>${x.s.treated?yen(Math.round(x.s.sales/x.s.treated)):"-"}</td></tr>`).join("")}</table></details>`;
   // 内訳
   const gr=SALES_ORDER.filter(k=>cur.grp[k]).map(k=>[k,cur.grp[k],`${k} ${yen(cur.grp[k])}(売上の${cur.sales?Math.round(cur.grp[k]/cur.sales*100):0}%)`,CAT[SALES_ORDER.indexOf(k)%CAT.length]]);
   const pr=Object.keys(PAY).filter(k=>cur.pay[k]).map((k,i)=>[PAY[k],cur.pay[k],`${PAY[k]} ${yen(cur.pay[k])}`,CAT[Object.keys(PAY).indexOf(k)]]);
-  h+=`<div class="two"><div class="card"><h3>売上の内訳</h3>${gr.length?hbars(gr):`<p class="muted">この期間の売上はまだありません。</p>`}</div>
-    <div class="card"><h3>お支払い方法</h3>${pr.length?hbars(pr):`<p class="muted">この期間のお会計はまだありません。</p>`}
+  h+=`<div class="two"><div class="card"><h3>🧩 売上の内訳</h3>${gr.length?hbars(gr):`<p class="muted">この期間の売上はまだありません。</p>`}</div>
+    <div class="card"><h3>💳 お支払い方法</h3>${pr.length?hbars(pr):`<p class="muted">この期間のお会計はまだありません。</p>`}
     ${cur.tkSoldN?`<p class="small" style="margin:8px 0 0">回数券の販売 ${cur.tkSoldN}枚 ${yen(cur.tkSold)}<span class="muted">(売上には、使った回に入ります)</span></p>`:""}
     ${cur.joins?`<p class="small" style="margin:4px 0 0">会員の入会 ${cur.joins}人</p>`:""}</div></div>`;
   // 予約の守られ方
   const rs=cur.resv,pct=n=>rs?Math.round(n/rs*100)+"%":"-";
   const stRow=[["当日キャンセル","cancel"],["無断キャンセル","noshow"],["当日の予約変更","change"],["遅刻","late"]];
-  h+=`<div class="card"><h3>予約の守られ方</h3><p class="muted small" style="margin:0 0 6px">受付を入れた来院 ${rs}件のうち(10%以上は赤)</p><div class="kpis sm">`+
+  h+=`<div class="card"><h3>📅 予約の守られ方</h3><p class="muted small" style="margin:0 0 6px">受付を入れた来院 ${rs}件のうち(10%以上は赤)</p><div class="kpis sm">`+
     stRow.map(([n,k])=>`<div class="kpi${rs&&(cur.st[k]||0)/rs>=.1?" alert":""}"><div class="kn">${n}</div><div class="kv">${pct(cur.st[k]||0)}</div><div class="ks">${cur.st[k]||0}件</div></div>`).join("")+`</div></div>`;
   // 曜日・時間帯
   const cnt={};let hmin=24,hmax=0;
   cur.list.forEach(v=>{const hr=+(v.time||"").split(":")[0];if(!v.time||isNaN(hr))return;const wd=new Date(dayMs(v.date)).getDay();const k=wd+"|"+hr;cnt[k]=(cnt[k]||0)+1;hmin=Math.min(hmin,hr);hmax=Math.max(hmax,hr)});
   if(hmin>hmax){hmin=9;hmax=20}hmin=Math.min(hmin,9);hmax=Math.max(hmax,19);
   const cmax=Math.max(...Object.values(cnt),1),hrs=Array.from({length:hmax-hmin+1},(_,i)=>hmin+i);
-  h+=`<div class="card"><h3>混む曜日・時間帯 <small class="muted">施術した人数(濃いほど多い)</small></h3><div style="overflow-x:auto"><table class="hm"><tr><th></th>${hrs.map(x=>`<th>${x}時</th>`).join("")}<th>計</th></tr>`+
+  h+=`<div class="card"><h3>⏰ 混む曜日・時間帯 <small class="muted">施術した人数(濃いほど多い)</small></h3><div style="overflow-x:auto"><table class="hm"><tr><th></th>${hrs.map(x=>`<th>${x}時</th>`).join("")}<th>計</th></tr>`+
     [1,2,3,4,5,6,0].map(w=>{let t=0;const tds=hrs.map(x=>{const n=cnt[w+"|"+x]||0;t+=n;return `<td data-tip="${WD[w]}曜 ${x}時台 ${n}人"${n?` style="background:rgba(126,192,208,${(.18+.82*n/cmax).toFixed(2)})"`:""}>${n||""}</td>`}).join("");return `<tr><th>${WD[w]}</th>${tds}<td class="tt">${t||""}</td></tr>`}).join("")+`</table></div></div>`;
   // お客様: リピート・来院間隔・休眠
   const day=dayMs(now),ago=n=>ymd(day-n*864e5);
@@ -1373,13 +1380,13 @@ async function renderDash(){
   const ltvA=ltvC.length?Math.round(ltvC.reduce((s,n)=>s+n,0)/ltvC.length):0;
   const y1=bizStats(D,ago(364),now),avgN=cohort.length?cohort.reduce((s,[c])=>s+D.nT[c],0)/cohort.length:0;
   const ltvE=y1.treated?Math.round(y1.sales/y1.treated*avgN):0;
-  h+=`<div class="card"><h3>お客様の続き具合</h3><div class="kpis sm">
+  h+=`<div class="card"><h3>🤝 お客様の続き具合</h3><div class="kpis sm">
     <div class="kpi"><div class="kn">LTV(実績)</div><div class="kv">${ltvC.length?yen(ltvA):"-"}</div><div class="ks">お1人の<wbr>これまでの売上の平均<wbr>(${ltvC.length}人)</div></div>
     <div class="kpi"><div class="kn">LTV(見込み)</div><div class="kv">${ltvE?yen(ltvE):"-"}</div><div class="ks">客単価 ${y1.treated?yen(Math.round(y1.sales/y1.treated)):"-"} × <wbr>平均来院 ${avgN?avgN.toFixed(1):"-"}回</div></div>
     <div class="kpi"><div class="kn">来院の間隔(平均)</div><div class="kv">${gap?gap+"日":"-"}</div><div class="ks">直近1年</div></div>
     <div class="kpi${sleep.length?" alert":""}"><div class="kn">しばらく来ていない方</div><div class="kv">${sleep.length}人</div><div class="ks">前回から60日以上</div></div></div>
     <h4 style="margin:10px 0 6px">リピート率(何回目まで来たか)</h4>
-    ${cohort.length?hbars([1,2,3,4,5].map(k=>[k+"回目",repN(k)/cohort.length*100,`${k}回目まで来た方 ${repN(k)}人(${Math.round(repN(k)/cohort.length*100)}%)`,CAT[k-1]]),n=>Math.round(n)+"%"):`<p class="muted">まだ数えられる方がいません。</p>`}
+    ${cohort.length?hbars([1,2,3,4,5].map(k=>[["","🌱","🌿","🪴","🌳","🏆"][k]+" "+k+"回目",repN(k)/cohort.length*100,`${k}回目まで来た方 ${repN(k)}人(${Math.round(repN(k)/cohort.length*100)}%)`,CAT[k-1]]),n=>Math.round(n)+"%"):`<p class="muted">まだ数えられる方がいません。</p>`}
     <p class="muted small" style="margin:6px 0 0">リピート率と平均来院は、<wbr>直近1年<wbr>(この1か月を除く)<wbr>に初めて施術した方 ${cohort.length}人で<wbr>数えます。LTV(実績)は、<wbr>お会計の記録を<wbr>始めてから<wbr>初めていらした方で<wbr>数えます。</p>`;
   if(sleep.length)h+=`<details><summary>しばらく来ていない方(回数券・会員分が残っている方が上)</summary>${sleep.slice(0,30).map(x=>`<div class="lrow"><a href="#" data-open="${esc(x.c.key)}">${esc(x.c.name)}</a><span class="muted">前回 ${esc(x.last.replace(/-/g,"/"))}・${x.n}回来院</span>${x.plan?`<span class="badge ok">${esc(x.plan)}</span>`:""}</div>`).join("")}${sleep.length>30?`<p class="muted small">ほか${sleep.length-30}人</p>`:""}</details>`;
   h+=`</div>`;
@@ -1391,7 +1398,7 @@ async function renderDash(){
     unpaidFees(D.deskBy[c.key]||[]).forEach(u=>unpaid.push({c,u}));
   }
   const ut=unpaid.reduce((s,x)=>s+x.u.amount,0);
-  h+=`<div class="card"><h3>回数券・会員・未収 <small class="muted">今日の時点</small></h3><div class="kpis sm">
+  h+=`<div class="card"><h3>🎟️ 回数券・会員・未収 <small class="muted">今日の時点</small></h3><div class="kpis sm">
     <div class="kpi"><div class="kn">会員(続けている方)</div><div class="kv">${mc.act}人</div><div class="ks">毎月 ${yen(mc.act*8800)}${mc.pause?`・休会 ${mc.pause}人`:""}${mc.left?`・退会 ${mc.left}人`:""}</div></div>
     <div class="kpi"><div class="kn">回数券の前受け分</div><div class="kv">${yen(pre)}</div><div class="ks">まだ施術していない回数券の金額</div></div>
     <div class="kpi${ut?" alert":""}"><div class="kn">未収(次回いただく)</div><div class="kv">${yen(ut)}</div><div class="ks">${unpaid.length}件</div></div>
@@ -1403,8 +1410,25 @@ async function renderDash(){
   const how={},conc={};let nI=0;
   D.visits.forEach(v=>{if(!v.intake||v.date<a||v.date>b)return;nI++;asArr(v.intake.a?.how).forEach(x=>how[x]=(how[x]||0)+1);asArr(v.intake.a?.conc).forEach(x=>conc[x]=(conc[x]||0)+1)});
   const top=o=>Object.entries(o).sort((p,q)=>q[1]-p[1]).slice(0,10).map(([k,n])=>[k,n,`${k} ${n}人(${Math.round(n/nI*100)}%)`]);
-  h+=`<div class="two"><div class="card"><h3>当院を知ったきっかけ</h3>${nI?hbars(top(how),n=>n+"人")+`<p class="muted small" style="margin:6px 0 0">この期間の問診票 ${nI}人分(複数選んだ方は重ねて数えます)</p>`:`<p class="muted">この期間の問診票はありません。</p>`}</div>
-    <div class="card"><h3>お悩みの部位</h3>${Object.keys(conc).length?hbars(top(conc),n=>n+"人"):`<p class="muted">この期間の問診票はありません。</p>`}</div></div>`;
+  h+=`<div class="two"><div class="card"><h3>📣 当院を知ったきっかけ</h3>${nI?hbars(top(how),n=>n+"人")+`<p class="muted small" style="margin:6px 0 0">この期間の問診票 ${nI}人分(複数選んだ方は重ねて数えます)</p>`:`<p class="muted">この期間の問診票はありません。</p>`}</div>
+    <div class="card"><h3>💆 お悩みの部位</h3>${Object.keys(conc).length?hbars(top(conc),n=>n+"人"):`<p class="muted">この期間の問診票はありません。</p>`}</div></div>`;
+  // 経営のお天気: ひと目で調子がわかる絵と、今やると効きそうなこと
+  {let w,msg;const g=goalM,elapsed=isM&&P.v===now.slice(0,7)?+now.slice(8,10):0,days=isM?+lastDayOf(P.v).slice(8,10):0;
+    const mem=cur.grp["会員の月額"]||0,fc=elapsed?Math.round((cur.sales-mem)/elapsed*days+mem):cur.sales;
+    const r=g&&isM?fc/g:prev.sales?cur.sales/prev.sales:0;
+    if(!cur.sales&&!cur.treated){w="🌙";msg="この期間の記録はまだありません。"}
+    else if(r>=1){w="☀️";msg=g&&isM?"このペースなら目標達成です。すばらしい!":"前の期間より好調です。この調子!"}
+    else if(r>=.85){w="🌤️";msg=g&&isM?"目標まであと少し。もうひと押しです。":"前の期間とほぼ同じペースです。"}
+    else if(r>0){w="🌧️";msg=g&&isM?"目標に届かないペースです。下のヒントから手を打ちましょう。":"前の期間より下がっています。下のヒントを見てみましょう。"}
+    else{w="⛅";msg="比べる記録がまだありません。記録がたまると調子がわかります。"}
+    const tips=[];
+    const sp=sleep.filter(x=>x.plan).length;if(sp)tips.push(`🎟️ 回数券や会員分が残ったまま、しばらく来ていない方が${sp}人います。お声がけのチャンスです。`);
+    if(soon.length)tips.push(`⏳ 30日以内に期限が来る回数券が${soon.length}枚あります。`);
+    if(ut)tips.push(`👛 未収が${yen(ut)}あります。次のご来院でいただきましょう。`);
+    if(cohort.length&&repN(2)/cohort.length<.6)tips.push(`🌱 2回目に来る方が${Math.round(repN(2)/cohort.length*100)}%です。初回の帰りに次のご予約をおすすめすると伸びます。`);
+    if(rs&&((cur.st.cancel||0)+(cur.st.noshow||0))/rs>=.1)tips.push("📅 キャンセルが多めです。前日のリマインドが効きます。");
+    if(!tips.length&&sleep.length)tips.push(`📨 60日以上いらしていない方が${sleep.length}人います。`);
+    h=h.replace("%%WEATHER%%",`<div class="weather"><div class="wi">${w}</div><div><div class="wm">${msg}</div>${tips.slice(0,3).map(t=>`<div class="wt">${t}</div>`).join("")}</div></div>`)}
   h+=`<p class="muted small">数字はこのMacの記録だけで計算しています(外には送りません)。</p></div>`;
   box.innerHTML=h;box.scrollTop=0;
   $("dBack").onclick=()=>renderHome();
@@ -1445,13 +1469,20 @@ const AD_DEF=[
   ["g_ads","Google広告","web"],["y_ads","Yahoo!広告","web"],["gmap","Googleマップ(自然)","web"],["meo","MEO広告","web"],
   ["ig","Instagram(アカウント)","web"],["ig_ads","Instagram広告","web"],["th","Threads(アカウント)","web"],["th_ads","Threads広告","web"],
   ["g_seo","Google検索(自然)","web"],["y_seo","Yahoo!検索(自然)","web"],
-  ["flyer","チラシ","off"],["pole","電柱広告","off"],
-  ["ref","ご紹介","etc"],["walk","通りがかり","etc"],["other","その他","etc"]];
+  ["post_head","ポスティング(頭痛チラシ)","off"],["post_kata","ポスティング(肩こりチラシ)","off"],["news","新聞折り込みチラシ","off"],["flyer","チラシ(そのほか)","off"],
+  ["pole","電柱広告","off"],["walk","看板(通りがかり)","off"],
+  ["ref","ご紹介","etc"],["other","その他","etc"]];
+const AD_ICON={g_ads:"🔍",y_ads:"🔎",gmap:"📍",meo:"📌",ig:"📸",ig_ads:"📸",th:"🧵",th_ads:"🧵",g_seo:"🌐",y_seo:"🌐",post_head:"📮",post_kata:"📮",news:"📰",flyer:"📄",pole:"🪧",walk:"🚶",ref:"🤝",other:"✨"};
+const adIcon=x=>AD_ICON[x.id]||(x.type==="off"?"📄":x.type==="web"?"💻":"✨");
 const AD_TYPE={web:"WEB",off:"オフライン(QR)",etc:"そのほか"};
 const HOW2AD={"ご紹介":"ref","Google検索":"g_seo","Yahoo!検索":"y_seo","Googleマップ":"gmap","Instagram":"ig","チラシ":"flyer","電柱広告":"pole","通りがかり":"walk","その他のSNS":"other"};
 async function adCfg(){
   const m=(await get("meta","ads"))?.value||{};
-  m.ch??=AD_DEF.map(([id,name,type])=>({id,name,type,utm:id}));m.cost??={};m.flow??={};m.home??="";
+  m.ch??=AD_DEF.map(([id,name,type])=>({id,name,type,utm:id}));
+  // 新しく増えた既定の広告は、保存済みの一覧にも足す(看板はQRで測るのでオフラインに)
+  for(const [id,name,type] of AD_DEF)if(!m.ch.some(x=>x.id===id))m.ch.push({id,name,type,utm:id});
+  m.ch.forEach(x=>{if(x.id==="walk"&&x.type==="etc"){x.type="off";if(x.name==="通りがかり")x.name="看板(通りがかり)"}if(x.id==="flyer"&&x.name==="チラシ")x.name="チラシ(そのほか)"});
+  const ord=Object.keys(AD_TYPE);m.ch.sort((a,b)=>ord.indexOf(a.type)-ord.indexOf(b.type));m.cost??={};m.flow??={};m.home??="";
   return m;
 }
 const saveAdCfg=m=>put("meta",{key:"ads",value:m});
@@ -1485,7 +1516,7 @@ async function renderSurvey(){
   if(P.q&&P.o)ins=ins.filter(x=>has(x.r.a,P.q,P.o));
   const n=ins.length,pc=k=>n?Math.round(k/n*100):0;
   const fq=CHOICE_Q.find(x=>x[0]===P.q);
-  let h=`<div class="dash"><p><button class="ghost" id="dBack">← 受付に戻る</button></p><h2 style="margin:6px 0">問診票の集計</h2>
+  let h=`<div class="dash"><p><button class="ghost" id="dBack">← 受付に戻る</button></p><h2 style="margin:6px 0">📝 問診票の集計</h2>
     <p style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">期間 <input type="date" id="sA" value="${P.a}"> 〜 <input type="date" id="sB" value="${P.b}">
       <span style="flex:1"></span>絞り込み <select id="sQ" style="font:inherit"><option value="">なし(全員)</option>${CHOICE_Q.map(q=>`<option value="${q[0]}"${q[0]===P.q?" selected":""}>${esc(q[2])}</option>`).join("")}</select>
       ${fq?`<select id="sO" style="font:inherit">${fq[3].map(o=>`<option${o===P.o?" selected":""}>${esc(o)}</option>`).join("")}</select>`:""}</p>
@@ -1534,19 +1565,19 @@ async function renderAds(){
   const cpa=x=>x.newC.length&&x.cost?yen(Math.round(x.cost/x.newC.length)):x.cost?"(新規0人)":"-";
   const title=isM?ymj(P.v):P.v+"年";
   let h=`<div class="dash"><p><button class="ghost" id="dBack">← 受付に戻る</button></p>
-    <h2 style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0">広告の効果<span style="flex:1"></span>
+    <h2 style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0">📣 広告の効果<span style="flex:1"></span>
       <button class="ghost" id="dPrev" style="font-size:.6em">◀ 前</button><b style="min-width:7em;text-align:center">${esc(title)}</b><button class="ghost" id="dNext" style="font-size:.6em">次 ▶</button>
       <button class="chip${isM?" on":""}" id="dM">月ごと</button><button class="chip${isM?"":" on"}" id="dY">年ごと</button></h2>
     <p style="display:flex;gap:8px;flex-wrap:wrap"><button id="aCost">${isM?esc(ymj(P.v))+"の":""}広告費・流入数を入れる</button><button class="ghost" id="aCh">広告の種類とQRのURL</button></p>
     <div class="kpis">
-      <div class="kpi"><div class="kn">広告費</div><div class="kv">${yen(T.cost)}</div></div>
-      <div class="kpi"><div class="kn">新しいお客様</div><div class="kv">${T.n}人</div><div class="ks">${none.length?`うち、きっかけ未設定 ${none.length}人`:""}</div></div>
-      <div class="kpi"><div class="kn">CPA(1人を集める費用)</div><div class="kv">${T.n&&T.cost?yen(Math.round(T.cost/(T.n-none.length||1))):"-"}</div><div class="kh">広告費 ÷ <wbr>きっかけがわかる<wbr>新しいお客様</div></div>
-      <div class="kpi${T.cost?(T.sales>=T.cost?" good":" alert"):""}"><div class="kn">費用対効果(ROAS)</div><div class="kv">${T.cost?Math.round(T.sales/T.cost*100)+"%":"-"}</div><div class="kh">新しいお客様の<wbr>これまでの売上 ÷ <wbr>広告費。<wbr>100%を超えれば<wbr>元が取れています</div></div></div>`;
-  h+=`<div class="card"><h3>広告ごとの数字</h3><div style="overflow-x:auto"><table class="dt adt"><tr><th>広告</th><th>広告費</th><th>流入数</th><th>新しいお客様</th><th>CPA</th><th>流入→来院</th><th>2回目に来た方</th><th>新しいお客様の売上</th><th>費用対効果</th></tr>`;
+      <div class="kpi"><div class="kic">💸</div><div class="kn">広告費</div><div class="kv">${yen(T.cost)}</div></div>
+      <div class="kpi"><div class="kic">🌱</div><div class="kn">新しいお客様</div><div class="kv">${T.n}人</div><div class="ks">${none.length?`うち、きっかけ未設定 ${none.length}人`:""}</div></div>
+      <div class="kpi"><div class="kic">🎯</div><div class="kn">CPA(1人を集める費用)</div><div class="kv">${T.n&&T.cost?yen(Math.round(T.cost/(T.n-none.length||1))):"-"}</div><div class="kh">広告費 ÷ <wbr>きっかけがわかる<wbr>新しいお客様</div></div>
+      <div class="kpi${T.cost?(T.sales>=T.cost?" good":" alert"):""}"><div class="kic">${T.cost?(T.sales>=T.cost?"😊":"😣"):"⚖️"}</div><div class="kn">費用対効果(ROAS)</div><div class="kv">${T.cost?Math.round(T.sales/T.cost*100)+"%":"-"}</div><div class="kh">新しいお客様の<wbr>これまでの売上 ÷ <wbr>広告費。<wbr>100%を超えれば<wbr>元が取れています</div></div></div>`;
+  h+=`<div class="card"><h3>📋 広告ごとの数字</h3><div style="overflow-x:auto"><table class="dt adt"><tr><th>広告</th><th>広告費</th><th>流入数</th><th>新しいお客様</th><th>CPA</th><th>流入→来院</th><th>2回目に来た方</th><th>新しいお客様の売上</th><th>費用対効果</th></tr>`;
   for(const t of Object.keys(AD_TYPE)){
     const rs=rows.filter(x=>x.type===t);if(!rs.length)continue;
-    h+=`<tr><td colspan="9" class="grp">${AD_TYPE[t]}</td></tr>`+rs.map(x=>`<tr${!x.cost&&!x.newC.length&&!x.flow?' class="muted"':""}><td>${esc(x.name)}</td><td>${x.cost?yen(x.cost):"-"}</td><td>${x.flowIn?x.flow+"件":"-"}</td>
+    h+=`<tr><td colspan="9" class="grp">${{web:"💻",off:"🖨️",etc:"🤝"}[t]} ${AD_TYPE[t]}</td></tr>`+rs.map(x=>`<tr${!x.cost&&!x.newC.length&&!x.flow?' class="muted"':""}><td>${adIcon(x)} ${esc(x.name)}</td><td>${x.cost?yen(x.cost):"-"}</td><td>${x.flowIn?x.flow+"件":"-"}</td>
       <td>${x.newC.length?`<a href="#" data-who="${esc(x.id)}">${x.newC.length}人</a>`:"0人"}</td><td class="${x.cost&&!x.newC.length?"ng":""}">${cpa(x)}</td><td>${x.flow&&x.newC.length?(Math.round(x.newC.length/x.flow*1000)/10)+"%":"-"}</td>
       <td>${x.newC.length?Math.round(x.rep/x.newC.length*100)+"%":"-"}</td><td>${x.sales?yen(x.sales):"-"}</td><td class="${x.cost?(x.sales>=x.cost?"ok":"ng"):""}">${x.cost?Math.round(x.sales/x.cost*100)+"%":"-"}</td></tr>`).join("");
   }
@@ -1555,15 +1586,19 @@ async function renderAds(){
     <div id="aWho"></div></div>`;
   const withCost=rows.filter(x=>x.cost&&x.newC.length).sort((p,q)=>p.cost/p.newC.length-q.cost/q.newC.length);
   const withN=rows.filter(x=>x.newC.length).sort((p,q)=>q.newC.length-p.newC.length);
-  h+=`<div class="two"><div class="card"><h3>CPAの比較 <small class="muted">短いほど安く集客できています</small></h3>${withCost.length?hbars(withCost.map((x,i)=>[x.name,Math.round(x.cost/x.newC.length),`${x.name} CPA ${yen(Math.round(x.cost/x.newC.length))}`,CAT[cfg.ch.findIndex(c=>c.id===x.id)%CAT.length]])):`<p class="muted">広告費と新しいお客様の両方がある広告がまだありません。</p>`}</div>
-    <div class="card"><h3>新しいお客様のきっかけ</h3>${withN.length?hbars(withN.map(x=>[x.name,x.newC.length,`${x.name} ${x.newC.length}人`,CAT[cfg.ch.findIndex(c=>c.id===x.id)%CAT.length]]).concat(none.length?[["未設定",none.length,`未設定 ${none.length}人`,"#9ca3af"]]:[]),n=>n+"人"):`<p class="muted">この期間の新しいお客様はまだいません。</p>`}</div></div>`;
+  if(withCost.length||withN.length){const bc=withCost[0],bn=withN[0],br=rows.filter(x=>x.cost).sort((p,q)=>q.sales/q.cost-p.sales/p.cost)[0];
+    h+=`<div class="awards">${bc?`<div class="award"><div class="ai">🏆</div><div><div class="kn">いちばん安く集客</div><b>${adIcon(bc)} ${esc(bc.name)}</b><div class="ks">1人 ${yen(Math.round(bc.cost/bc.newC.length))}</div></div></div>`:""}
+      ${bn?`<div class="award"><div class="ai">👑</div><div><div class="kn">いちばん多く集客</div><b>${adIcon(bn)} ${esc(bn.name)}</b><div class="ks">${bn.newC.length}人</div></div></div>`:""}
+      ${br&&br.sales?`<div class="award"><div class="ai">💰</div><div><div class="kn">いちばん元が取れている</div><b>${adIcon(br)} ${esc(br.name)}</b><div class="ks">費用対効果 ${Math.round(br.sales/br.cost*100)}%</div></div></div>`:""}</div>`}
+  h+=`<div class="two"><div class="card"><h3>🏷️ CPAの比較 <small class="muted">短いほど安く集客できています</small></h3>${withCost.length?hbars(withCost.map((x,i)=>[adIcon(x)+" "+x.name,Math.round(x.cost/x.newC.length),`${x.name} CPA ${yen(Math.round(x.cost/x.newC.length))}`,CAT[cfg.ch.findIndex(c=>c.id===x.id)%CAT.length]])):`<p class="muted">広告費と新しいお客様の両方がある広告がまだありません。</p>`}</div>
+    <div class="card"><h3>📣 新しいお客様のきっかけ</h3>${withN.length?hbars(withN.map(x=>[adIcon(x)+" "+x.name,x.newC.length,`${x.name} ${x.newC.length}人`,CAT[cfg.ch.findIndex(c=>c.id===x.id)%CAT.length]]).concat(none.length?[["未設定",none.length,`未設定 ${none.length}人`,"#9ca3af"]]:[]),n=>n+"人"):`<p class="muted">この期間の新しいお客様はまだいません。</p>`}</div></div>`;
   // どこから来院しているか: 新しいお客様のお住まいの地域(問診票のご住所)と、その地域のきっかけ
   const ikBy={};recs.forEach(r=>{if(r.kind==="intake"&&r.visitType!=="repeat"&&r.a?.addr&&!ikBy[r.customerId])ikBy[r.customerId]=r.a.addr});
   const ar={};let noA=0;
   for(const x of rows)for(const c of x.newC){const k=areaOf(ikBy[c.key]);if(!k){noA++;continue}const o=ar[k]??={n:0,ch:{}};o.n++;o.ch[x.name]=(o.ch[x.name]||0)+1}
   for(const c of none){const k=areaOf(ikBy[c.key]);if(!k){noA++;continue}const o=ar[k]??={n:0,ch:{}};o.n++;o.ch["未設定"]=(o.ch["未設定"]||0)+1}
   const arR=Object.entries(ar).sort((p,q)=>q[1].n-p[1].n).slice(0,20);
-  h+=`<div class="card"><h3>どこから来院しているか <small class="muted">この期間の新しいお客様のお住まい</small></h3>`+(arR.length?hbars(arR.map(([k,o])=>[k,o.n,`${k} ${o.n}人`]),n=>n+"人")+
+  h+=`<div class="card"><h3>🗾 どこから来院しているか <small class="muted">この期間の新しいお客様のお住まい</small></h3>`+(arR.length?hbars(arR.map(([k,o])=>[k,o.n,`${k} ${o.n}人`]),n=>n+"人")+
     `<table class="dt" style="margin-top:10px"><tr><th>地域</th><th>人数</th><th>きっかけ</th></tr>${arR.map(([k,o])=>`<tr><td>${esc(k)}</td><td>${o.n}人</td><td>${Object.entries(o.ch).sort((p,q)=>q[1]-p[1]).map(([n,c])=>esc(n)+" "+c+"人").join("、")}</td></tr>`).join("")}</table>`
     :`<p class="muted">この期間の新しいお客様で、ご住所のわかる方はまだいません。</p>`)+(noA?`<p class="muted small" style="margin:6px 0 0">ご住所がわからない方 ${noA}人は除いています。</p>`:"")+`</div>`;
   if(none.length)h+=`<details class="card"><summary>きっかけが未設定の新しいお客様 ${none.length}人</summary>${none.map(c=>`<div class="lrow"><a href="#" data-open="${esc(c.key)}">${esc(c.name)}</a><span class="muted">はじめての来院 ${esc(D.firstT[c.key].replace(/-/g,"/"))}</span></div>`).join("")}</details>`;
