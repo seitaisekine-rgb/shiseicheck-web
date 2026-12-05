@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月5日 13:45';
+const APP_VER='2026年12月5日 13:46';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -895,7 +895,7 @@ async function editDesk(c,visitId,dDef,tDef){
   let use=cur?cur.use||"":defaultUse(L);
   let lines=cur?.lines?.length?cur.lines.map(l=>({...l})):(use?[]:[{item:firstVisit?"first":(L.mem&&!L.mem.left?"mextra":"regular")}]);
   lines.forEach(l=>{if(l.amount==null)l.amount=ITEMS[l.item]?.p||0;if(!l.method)l.method=payDef(l.item)});
-  const useOpts=[["","使わない"]];
+  const useOpts=[["","使わない(その場で払う)"]];
   if(L.mem)useOpts.push(["member",`会員分(残り${L.mem.bal}回${L.mem.usable?"":"・使えません"})`]);
   L.tickets.filter(t=>t.left>0||cur?.use==="ticket:"+t.id).forEach(t=>useOpts.push(["ticket:"+t.id,ticketText(t)]));
   if(use&&!useOpts.some(o=>o[0]===use))useOpts.push([use,cur?.useName||"(前に選んだ回数券)"]);
@@ -909,7 +909,7 @@ async function editDesk(c,visitId,dDef,tDef){
     <p>日付 <input type="date" id="dD" value="${esc(cur?.date||dDef)}"> 時刻 <input type="time" id="dT" value="${esc(cur?.time||tDef)}"></p>
     <p>受付 <select id="dS">${opt(DESK_ST,st)}</select> <span id="dLw">遅刻 <input type="number" id="dL" value="${+(cur?.lateMin||0)}" min="0" style="width:64px">分</span></p>
     <p id="dHint" class="muted small" style="margin:-6px 0 6px"></p>
-    <p>使う分 <select id="dU" style="max-width:100%">${useOpts.map(([k,t])=>`<option value="${esc(k)}" ${k===use?"selected":""}>${esc(t)}</option>`).join("")}</select></p>
+    <p>回数券・会員分から1回使う <select id="dU" style="max-width:100%">${useOpts.map(([k,t])=>`<option value="${esc(k)}" ${k===use?"selected":""}>${esc(t)}</option>`).join("")}</select></p>
     <div><b>お会計</b><div id="dLines">${lines.map(lineRow).join("")}</div>
       <button class="ghost" id="dAdd" style="font-size:.85em">＋ 行を足す</button> <b id="dTot" style="float:right"></b></div>
     <p>メモ<input type="text" id="dN" value="${esc(cur?.note||"")}" placeholder="例 電話で連絡あり・次回の予約 など(任意)"></p>
@@ -922,7 +922,7 @@ async function editDesk(c,visitId,dDef,tDef){
     d.querySelector("[data-f=x]").onclick=()=>{d.remove();tot()};
   });tot()};
   const hint=()=>{const s=$("dS").value,lm=$("dL").value;$("dLw").style.display=s==="late"?"":"none";
-    $("dHint").textContent=deskConsumes(s,lm)?"同意書の決まりで、回数券か会員分を1回分使います(「使う分」を確認してください)。":s==="change"?"予約変更は回数券・会員分を使いません。":"";
+    $("dHint").textContent=deskConsumes(s,lm)?"同意書の決まりで、回数券か会員分を1回分使います(「回数券・会員分から1回使う」を確認してください)。":s==="change"?"予約変更は回数券・会員分を使いません。":"";
     if(s==="change")$("dU").value="";};
   // 来院しなかったとき(キャンセル・無断キャンセル・予約変更)は、最初に入れた施術の行を外す(新しく入れるときだけ)
   const defRows=$("dLines").innerHTML;
