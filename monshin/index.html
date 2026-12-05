@@ -64,7 +64,7 @@ button{font-family:inherit}
 .foot{font-size:12px;color:#5b5e66}
 .rn{margin-top:2px;color:#7d6226;font-size:12px}
 .memo-t{white-space:pre-wrap;font-size:12.5px;line-height:1.7}
-.hwr{margin-top:6px}.hwr .small{display:block;color:#5b5e66}.hwr .hwt{width:100%;box-sizing:border-box;min-height:40px;font-size:15px;line-height:1.6;border-left:3px solid #7ec0d0;resize:vertical}
+.hwr{margin-top:6px}.hwh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:3px}.hwr .small{color:#5b5e66}.hwr .hwt{width:100%;box-sizing:border-box;min-height:40px;font-size:15px;line-height:1.6;border-left:3px solid #7ec0d0;resize:vertical}
 /* ---- tablet screens ---- */
 .wrap{max-width:780px;margin:0 auto;padding:24px 20px 150px}
 .wrap.start{padding-top:56px;display:flex;flex-direction:column;gap:18px}
@@ -596,7 +596,7 @@ async function hwReadText(S){
    鍵はこのiPadの中（localStorage）だけ。記録・zip・コードには入れない。お名前・ご住所・お電話番号の欄は送らない（もともと手書きの枠ではない）。
    鍵がないときは何もしない。通信に失敗しても問診は止めない。結果は handwritingRead（Macの正字欄の初期値）。 */
 const AI_KEY_LS='sekine_ai_key', AI_MODEL='claude-opus-5-5', AI_SDK='../lib/anthropic-sdk-1.12.0.mjs';
-const AI_SYS='整体院の問診票で、お客様またはスタッフがApple Pencilで手書きした欄の画像です。書かれている文字だけを、日本語でそのまま書き起こしてください。欄の名前は読み取りの手がかりにだけ使い、書かれていない内容は足さないでください。病名・お薬・地名などは、実在する正しい表記にしてください。読めない文字は「?」にしてください。改行は書かれたとおりにしてください。前置き・説明・かぎかっこは付けず、書き起こした文字だけを返してください。何も書かれていなければ、何も返さないでください。';
+const AI_PROMPT=l=>'これは整体院の問診票の手書き欄「'+l+'」です。書かれている文字だけを、日本語でそのまま書き起こしてください。欄の名前を手がかりに、病名・お薬・地名などは実在する正しい表記にしてください。読めない部分は「?」にしてください。説明や前置きは書かず、書き起こした文だけを出力してください。';
 let aiClient=null, aiClientKey='', aiState={n:0,done:0,err:''};
 function aiKey(){ try{ return (localStorage.getItem(AI_KEY_LS)||'').trim(); }catch(e){ return ''; } }
 async function aiGetClient(){
@@ -612,11 +612,11 @@ function hwLabel(k){
   const other=k.endsWith('_other'), id=other?k.slice(0,-6):k, q=Q.find(q=>q.parts.some(p=>p.id===id)), pt=PARTS[id];
   return ((q&&q.title)||'')+(pt&&pt.label?'（'+pt.label+'）':'')+(other?'（その他の記入）':'');
 }
-async function hwReadAI(S,label){
+async function hwReadAI(S,label,prev){
   const c=await aiGetClient(); if(!c) return null;
   const data=inkPng(S,900).split(',')[1]; if(!data) return '';
-  const body={model:AI_MODEL,max_tokens:4000,output_config:{effort:'low'},system:AI_SYS,
-    messages:[{role:'user',content:[{type:'image',source:{type:'base64',media_type:'image/png',data}},{type:'text',text:'欄の名前：'+label}]}]};
+  const body={model:AI_MODEL,max_tokens:1024,
+    messages:[{role:'user',content:[{type:'image',source:{type:'base64',media_type:'image/png',data}},{type:'text',text:AI_PROMPT(label)}]}]};
   let r;
   try{ r=await c.beta.messages.create(Object.assign({betas:['server-side-fallback-2026-07-01'],fallbacks:'default'},body)); }
   catch(e){ if(e&&e.status===400) r=await c.messages.create(body); else throw e; }   // 予備の仕組みが使えないときは、ふつうに呼ぶ
@@ -641,7 +641,7 @@ function hwHasInk(k){ return hwTargets().some(x=>x[0]===k); }
 function hwBoxHTML(k){
   if(!hwHasInk(k)) return '';
   const r=hwRead[k], t=(r&&r.text)||'';
-  return '<div class="hwr" data-hwbox="'+esc(k)+'"><span class="small">読み取り（直せます）</span><textarea class="inp hwt" rows="'+Math.min(6,Math.max(1,t.split('\n').length))+'" data-hwk="'+esc(k)+'" aria-label="手書きの読み取り結果" placeholder="'+(aiKey()?'読み取り待ち…':'AIの鍵が未設定のため、読み取りません')+'">'+esc(t)+'</textarea></div>';
+  return '<div class="hwr" data-hwbox="'+esc(k)+'"><div class="hwh"><span class="small">読み取り（直せます）</span>'+(aiKey()?'<button type="button" class="btn sm" data-act="hwre" data-k="'+esc(k)+'">手書きをAIで読み直す</button>':'')+'</div><textarea class="inp hwt" rows="'+Math.min(6,Math.max(1,t.split('\n').length))+'" data-hwk="'+esc(k)+'" aria-label="手書きの読み取り結果" placeholder="'+(aiKey()?'読み取り待ち…':'AIの鍵が未設定のため、読み取りません')+'">'+esc(t)+'</textarea></div>';
 }
 function hwBoxPaint(k){ const el=document.querySelector('textarea[data-hwk="'+k+'"]'); if(!el||document.activeElement===el) return; const t=(hwRead[k]&&hwRead[k].text)||''; el.value=t; el.rows=Math.min(6,Math.max(1,t.split('\n').length)); }
 function hwQKeys(q){ return q.parts.flatMap(p=>p.id?[p.id,p.id+'_other']:[]).filter(hwHasInk); }
@@ -975,7 +975,7 @@ function startHTML(){
   '<div class="posejump" style="margin-top:8px;border-top:0;padding-top:0"><a class="btn sm" href="../">姿勢チェックだけ開く</a></div>'+
   '<div class="updbox"><button type="button" class="btn sm" data-act="reloadapp">最新版に更新する</button><div class="small">更新があったときは、このボタンを押すと最新の状態になります。<br><span style="white-space:nowrap">（この版の更新日時：'+APP_VER+'）</span></div></div></main>';
 }
-const APP_VER='2026年12月5日 10:39';
+const APP_VER='2026年12月5日 10:57';
 /* ---------- 2回目以降の来院（スタッフ用）：問診票を飛ばして、録音・姿勢チェック・まとめて送る ---------- */
 function repeatHTML(){
   return '<main class="wrap start"><div class="clinic">スタッフ用</div><h1 class="big">2回目以降の来院</h1>'+
@@ -1500,6 +1500,11 @@ app.addEventListener('click',(ev)=>{
   else if(act==='recend'){ if(recMode==='app') return; recState=(recState==='ended')?'on':'ended'; rerenderKeep(); }
   else if(act==='recfile'){ consent.sent=!consent.sent; rerenderKeep(); }
   else if(act==='airead'){ if(!aiKey()){ staffTab='sv'; render(true); sheets=null; buildReview(); setTimeout(()=>{ const el=document.getElementById('aikey'); if(el) el.scrollIntoView({block:'start'}); },300); } else { hwRead={}; Object.keys(staffLookup).forEach(k=>{ if(staffLookup[k]&&!staffLookup[k].typed) staffLookup[k].ocr=''; }); hwReadAll(); } }
+  else if(act==='hwre'){ const k=t.dataset.k;
+    if(!aiKey()){ staffTab='sv'; render(true); sheets=null; buildReview(); setTimeout(()=>{ const el=document.getElementById('aikey'); if(el) el.scrollIntoView({block:'start'}); },300); }
+    else { const S=(hwTargets().find(x=>x[0]===k)||[])[1]; if(S){ const ta=document.querySelector('textarea[data-hwk="'+k+'"]'); const prev=(ta&&ta.value)||''; if(hwRead[k]&&hwRead[k].edited&&prev.trim()&&!confirm('手で直した文字を、AIの読み直しで置き換えますか？')) return; t.disabled=true; t.textContent='読み取り中…';
+      (async()=>{ let msg=''; try{ const r=await hwReadAI(S,hwLabel(k),prev); if(r!==null){ hwRead[k]={sig:inkSigOf(S),text:r}; hwApplyLookup(k); const ta2=document.querySelector('textarea[data-hwk="'+k+'"]'); if(ta2){ ta2.value=r; ta2.rows=Math.min(6,Math.max(1,r.split('\n').length)); } saveDraftSoon(); } }catch(e){ msg=aiErrMsg(e); }
+        const b=document.querySelector('button[data-act="hwre"][data-k="'+k+'"]'); if(b){ b.disabled=false; b.textContent='手書きをAIで読み直す'; } if(msg){ aiState.err=msg; aiStatusPaint(); } })(); } } }
   else if(act==='aikeysave'){ const el=document.getElementById('aikeyin'); const v=((el&&el.value)||'').trim().replace(/\s+/g,''); const stl=document.getElementById('aikeyst');
     if(!v){ if(stl) stl.textContent='鍵を貼り付けてから押してください。'; }
     else { try{ localStorage.setItem(AI_KEY_LS,v); }catch(e){} aiClient=null; if(el) el.value=''; rerenderKeep(); setTimeout(()=>{ const s2=document.getElementById('aikeyst'); if(s2) s2.textContent='鍵を保存しました（末尾 '+v.slice(-4)+'）。「つながるか確かめる」で確認できます。'; },50); } }
