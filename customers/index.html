@@ -104,7 +104,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月5日 12:53';
+const APP_VER='2026年12月5日 13:26';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -838,7 +838,7 @@ async function customerDeskHtml(c){
   if(!ts.length&&!L.mem)h+=`<p class="muted" style="margin:6px 0 0">使える回数券・会員はありません。</p>`;
   if(ts.length)h+=`<ul style="margin:6px 0">${ts.map(t=>`<li>${esc(ticketText(t))}</li>`).join("")}</ul>`;
   if(L.mem)h+=`<p style="margin:6px 0">${esc(memText(L.mem))}</p>`;
-  h+=`<p style="margin:4px 0 0"><button class="ghost" id="bMember" style="font-size:.85em">会員の入会月・休会・退会を直す</button></p></div>`;
+  h+=`<p style="margin:4px 0 0"><button class="ghost" id="bMember" style="font-size:.85em">会員の入会月・休会・退会・引き落とし失敗を直す</button></p></div>`;
   return h;
 }
 function deskHtml(v){
@@ -918,11 +918,13 @@ async function editMember(c){
     <p>入会月<input type="month" id="m1" value="${esc(m.start||"")}"></p>
     <p>休会した月(例 2027-03,2027-04)<input type="text" id="m2" value="${esc((m.pause||[]).join(","))}"></p>
     <p>退会した月(最後に会員分がある月)<input type="month" id="m3" value="${esc(m.end||"")}"></p>
-    <p style="text-align:right"><button class="ghost" onclick="_done(null)">やめる</button> <button onclick="_done([m1.value,m2.value,m3.value])">保存</button></p>`);
+    <p>引き落としできなかった月(例 2027-05)<input type="text" id="m4" value="${esc((m.fail||[]).join(","))}"></p>
+    <p style="text-align:right"><button class="ghost" onclick="_done(null)">やめる</button> <button onclick="_done([m1.value,m2.value,m3.value,m4.value])">保存</button></p>`);
   if(!v)return;
-  const pause=v[1].normalize("NFKC").split(/[,、\s]+/).map(s=>{const x=s.match(/(\d{4})\D+(\d{1,2})/);return x?`${x[1]}-${p2(+x[2])}`:""}).filter(Boolean);
-  c.member={start:v[0]||"",pause,end:v[2]||""};
-  if(!c.member.start&&!pause.length&&!c.member.end)delete c.member;
+  const months=t=>t.normalize("NFKC").split(/[,、\s]+/).map(s=>{const x=s.match(/(\d{4})\D+(\d{1,2})/);return x?`${x[1]}-${p2(+x[2])}`:""}).filter(Boolean);
+  const pause=months(v[1]),fail=months(v[3]);
+  c.member={start:v[0]||"",pause,end:v[2]||"",fail};
+  if(!c.member.start&&!pause.length&&!c.member.end&&!fail.length)delete c.member;
   await put("customers",c);renderDetail();
 }
 // マネーフォワード クラウド確定申告「仕訳帳のインポート」の列の並び(2026-07時点の使い方ガイド)
@@ -932,7 +934,7 @@ const MF_HEAD=["取引No","取引日","借方勘定科目","借方補助科目",
 const MF_MEMO={cash:"現金売上",airpay:"カード売上(AirPAY)",square:"カード売上(Square)",card:"カード売上",other:"その他売上"};
 // 回数券は前受金(院長 2026-12-05「B」): 購入日は 現金・売掛金/前受金、使った日に1回分(支払額÷回数)を 前受金/売上高、
 // 期限が来て残った分は期限の日に 前受金/売上高
-function mfRows(ds,all,a,b){
+function mfRows(ds,all,a,b,custs=[]){
   const sum=new Map();const add=(d,dr,cr,memo,amt)=>{if(!amt)return;const k=[d,dr,cr,memo].join("|");sum.set(k,(sum.get(k)||0)+amt)};
   for(const r of ds)for(const l of r.lines||[]){const amt=+l.amount||0;if(!amt)continue;
     const m=MF_MEMO[l.method]?l.method:"other",acc=m==="cash"?"現金":"売掛金",tk=!!ITEMS[l.item]?.tk;
@@ -948,6 +950,14 @@ function mfRows(ds,all,a,b){
       const unit=Math.round(paid/t.count);
       t.uses.forEach((u,j)=>{if(u.date>=a&&u.date<=b)add(u.date,"前受金","売上高","回数券使用分",j===t.count-1?paid-unit*(t.count-1):unit)});
       if(t.expiry&&t.left>0&&t.expiry>=a&&t.expiry<=b)add(t.expiry,"前受金","売上高","回数券期限切れ分",paid-unit*t.uses.length);
+    }
+  }
+  // 会員の月額(Squareで毎月1日に自動引き落とし): 入会の翌月から、休会・引き落とし失敗の月を除き、退会月まで
+  for(const c of custs){
+    const L=ledger(c,byC[c.key]||[],b);const m=L.mem;if(!m)continue;
+    const skip=new Set([...(c.member?.pause||[]),...(c.member?.fail||[])]);
+    for(let mo=addM(m.start,1);mo<=ym(b)&&(!m.end||mo<=m.end);mo=addM(mo,1)){
+      const d=mo+"-01";if(d<a||d>b||skip.has(mo))continue;add(d,"売掛金","売上高","会員月額(Square)",8800);
     }
   }
   const out=[MF_HEAD];
@@ -977,7 +987,7 @@ async function exportSales(){
     if(!(r.lines||[]).length)rowsC.push([...base,"","0","",r.note||""]);
     for(const l of r.lines||[]){rowsC.push([...base,ITEMS[l.item]?.n||l.item,l.amount,PAY[l.method]||"",r.note||""]);sum[l.method]=(sum[l.method]||0)+(+l.amount||0)}
   }
-  const rows=kind==="mf"?mfRows(ds,(await getAll("records")).filter(r=>r.kind==="desk"),a,b):rowsC;
+  const rows=kind==="mf"?mfRows(ds,(await getAll("records")).filter(r=>r.kind==="desk"),a,b,await getAll("customers")):rowsC;
   const csv="\ufeff"+rows.map(r=>r.map(q).join(",")).join("\r\n")+"\r\n";
   const el=document.createElement("a");el.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));el.download=kind==="mf"?`仕訳帳_${a}_${b}.csv`:`売上_${a}_${b}.csv`;document.body.append(el);el.click();el.remove();
   alert(`書き出しました(${ds.length}件)。\n`+Object.entries(sum).map(([k,n])=>`${PAY[k]||k} ${yen(n)}`).join("\n")+`\n合計 ${yen(Object.values(sum).reduce((s,n)=>s+n,0))}`);
