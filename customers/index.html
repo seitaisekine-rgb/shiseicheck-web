@@ -143,7 +143,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月6日 21:55';
+const APP_VER='2026年12月6日 22:11';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -1392,11 +1392,12 @@ async function forecastHtml(D,now){
   const fixM=bm.length?Math.round(avg(bm.map(m=>kOf(m,"f")))):(+fin.exp||0),varM=bm.length?Math.round(avg(bm.map(m=>kOf(m,"v")))):0;
   const bmS=avg(bm.map(m=>Math.max(book.months[m]?.sales||0,bizStats(D,m+"-01",lastDayOf(m)).sales)));
   const vr=bmS?Math.min(varM/bmS,.9):0; // 変動費率=変動費÷売上
-  const drawM=fin.draw!==undefined&&fin.draw!==""?+fin.draw:(bm.length?Math.round(avg(bm.map(m=>book.months[m].draw||0))):0);
+  const drawSet=fin.draw!==undefined&&fin.draw!=="",drawM=drawSet?+fin.draw:0;
   const loanM=bm.length?Math.round(avg(bm.map(m=>book.months[m].loan||0))):0;
   const cash=+fin.cash||0;
   let h=`<div class="card" id="fcBox" style="border-top-color:#8b5cf6"><h3>🔮 これからの見通し <small class="muted">このままの売上が続くと…</small></h3>
     <p style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 8px"><button class="ghost" id="fcMf">マネーフォワードの仕訳帳を読み込む</button><input type="file" id="fcFile" accept=".csv,text/csv" hidden><button class="ghost" id="fcFin">手元のお金・生活費を入れる</button></p>
+    ${drawSet?"":`<p style="margin:0 0 8px;color:var(--warn)">✍️ 毎月の生活費がまだ入っていないので、生活費0円で計算しています。「手元のお金・生活費を入れる」で入れてください(帳簿の事業主貸は振替や返済も混ざるので使いません)。</p>`}
     <p class="muted small" style="margin:0 0 8px">${book.at?`読み込み済み: ${esc(Object.keys(book.months).sort()[0].replace("-","年"))}月〜${esc(Object.keys(book.months).sort().slice(-1)[0].replace("-","年"))}月の帳簿(${esc(new Date(book.at).toLocaleDateString("ja-JP"))})。`:"マネーフォワードの「仕訳帳」をCSVで書き出して読み込むと、支出がわかります。"}月に1回、最新の分を読み込むと見通しが正確になります。</p>`;
   if(have.length<2||(!expM&&!drawM)){
     h+=`<div class="weather"><div class="wi">🔭</div><div><div class="wm">見通しを出すには、もう少し材料が必要です</div>
@@ -1463,14 +1464,14 @@ async function forecastHtml(D,now){
     const li=k=>Object.entries(acc).filter(([a,v])=>v>0&&costKind(a,ct)===k).sort((p,q)=>q[1]-p[1]);
     const blk=(t,k,col)=>{const r=li(k);return `<div><h4 style="margin:8px 0 4px">${t} <small class="muted">月平均 ${yen(r.filter(([a])=>a!=="減価償却費").reduce((s,[,v])=>s+v,0))}</small></h4>${r.length?hbars(r.map(([a,v])=>[a+(a==="減価償却費"?"(お金は出ない)":""),Math.round(v),`${a} 月平均 ${yen(Math.round(v))}`,col])):`<p class="muted small">なし</p>`}</div>`};
     h+=`<details open><summary>固定費と変動費の内訳(直近${bm.length}か月の平均) <button class="ghost" id="fcKind" style="font-size:.8em;padding:2px 10px;margin-left:6px">分け方を直す</button></summary><div class="two">${blk("🏠 固定費","f","#6366f1")}${blk("🧴 変動費","v","#f97316")}</div></details>`}
-  h+=`<p class="muted small" style="margin:6px 0 0">見込みは、直近の売上の平均と増減の勢いから出した目安です。固定費・変動費は帳簿の直近6か月の平均(減価償却費は除く)で、変動費は売上に合わせて増減させています。生活費は帳簿の「事業主貸」の平均か、入れた額です。</p></div>`;
+  h+=`<p class="muted small" style="margin:6px 0 0">見込みは、直近の売上の平均と増減の勢いから出した目安です。固定費・変動費は帳簿の直近6か月の平均(減価償却費は除く)で、変動費は売上に合わせて増減させています。生活費は院長が入れた額です(帳簿の事業主貸は振替や返済も混ざるため使いません)。</p></div>`;
   return h;
 }
 async function editFin(){
   const f=(await get("meta","fin"))?.value||{};
   const v=await ask(`<h3>手元のお金・生活費</h3>
     <p>手元のお金(事業用の預金と現金の合計)<br><input type="text" inputmode="numeric" id="f1" value="${f.cash||""}" placeholder="例 1500000"> 円</p>
-    <p>毎月の生活費として事業から引き出す額<br><input type="text" inputmode="numeric" id="f2" value="${f.draw??""}" placeholder="空なら帳簿の事業主貸の平均"> 円</p>
+    <p>毎月の生活費として事業から引き出す額<br><input type="text" inputmode="numeric" id="f2" value="${f.draw??""}" placeholder="例 250000(借金の返済も生活費から払うなら含める)"> 円</p>
     <p>月の支出(帳簿を読み込んでいないときだけ使います)<br><input type="text" inputmode="numeric" id="f3" value="${f.exp||""}" placeholder="例 250000"> 円</p>
     <p class="muted small">このMacの中だけに保存します。手元のお金は、ときどき入れ直してください。</p>
     <p style="text-align:right"><button class="ghost" onclick="_done(null)">やめる</button> <button onclick="_done([f1.value,f2.value,f3.value])">保存</button></p>`);
