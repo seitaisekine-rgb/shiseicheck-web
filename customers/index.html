@@ -92,6 +92,9 @@ table.dt th{width:auto}table.adt td,table.adt th{white-space:nowrap}table.adt td
 .awards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:10px 0}.award{display:flex;gap:10px;align-items:center;padding:10px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line);border-left:5px solid #f59e0b}
 .award .ai{font-size:34px}
 .persona{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.persona span{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 12px;font-size:14px;white-space:nowrap}
+.lvl{display:inline-block;color:#fff;border-radius:999px;padding:1px 12px;font-size:14px;margin-right:6px;vertical-align:2px}
+.meter{display:flex;gap:4px;margin:6px 0 10px}.meter span{flex:1;text-align:center;color:#fff;font-size:12px;font-weight:700;padding:3px 0;border-radius:6px}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;margin:8px 0 2px}.legend i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:4px;vertical-align:middle}
 #tip{position:fixed;display:none;z-index:20;background:var(--fg);color:var(--bg);font-size:12.5px;padding:4px 8px;border-radius:6px;pointer-events:none;max-width:280px}
 </style>
 </head>
@@ -132,7 +135,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月6日 6:31';
+const APP_VER='2026年12月6日 18:25';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -1303,6 +1306,131 @@ function vbars(data,fmt,h=150){
 }
 function niceStep(mx){const r=mx/4,p=10**Math.floor(Math.log10(r)),f=r/p;return (f<=1?1:f<=2?2:f<=5?5:10)*p}
 const yenS=(n,ax)=>ax?(n>=10000?(n/10000)+"万":String(n)):yen(n);
+/* ---------- マネーフォワードの帳簿(仕訳帳CSV)から、月ごとの支出・売上を読み込む ---------- */
+// 費用ではない科目(お金の置き場所・借りたお金・元手・売上など)
+const MF_NOTEXP=new Set(["現金","小口現金","普通預金","当座預金","定期預金","その他の預金","売掛金","未収入金","前払金","前払費用","立替金","仮払金","貸付金","前受金","預り金","未払金","未払費用","買掛金","仮受金","借入金","短期借入金","長期借入金","事業主貸","事業主借","元入金","売上高","雑収入","受取利息","工具器具備品","車両運搬具","建物","建物附属設備","ソフトウェア","敷金","差入保証金","保証金","一括償却資産","商品","貯蔵品","開業費","繰延資産","減価償却累計額"]);
+const MF_LOAN=new Set(["借入金","短期借入金","長期借入金"]);
+async function readCsvFile(f){
+  const buf=await f.arrayBuffer();let t=new TextDecoder("utf-8").decode(buf);
+  if((t.match(/�/g)||[]).length>3){try{t=new TextDecoder("shift_jis").decode(buf)}catch{}}
+  t=t.replace(/^﻿/,"");
+  const rows=[];let row=[],cell="",q=false;
+  for(let i=0;i<t.length;i++){const c=t[i];
+    if(q){if(c==='"'){if(t[i+1]==='"'){cell+='"';i++}else q=false}else cell+=c;continue}
+    if(c==='"')q=true;else if(c===","){row.push(cell);cell=""}else if(c==="\n"||c==="\r"){if(c==="\r"&&t[i+1]==="\n")i++;row.push(cell);rows.push(row);row=[];cell=""}else cell+=c}
+  if(cell||row.length){row.push(cell);rows.push(row)}
+  return rows;
+}
+async function importMfBook(f){
+  const rows=await readCsvFile(f);
+  const hi=rows.findIndex(r=>r.some(x=>x.includes("借方勘定科目")));if(hi<0)throw new Error("マネーフォワードの仕訳帳のファイルではないようです(「借方勘定科目」の列がありません)");
+  const H=rows[hi],col=n=>H.findIndex(x=>x.trim().startsWith(n));
+  const cD=col("取引日"),cDa=col("借方勘定科目"),cDn=col("借方金額"),cCa=col("貸方勘定科目"),cCn=col("貸方金額");
+  if([cD,cDa,cDn,cCa,cCn].some(x=>x<0))throw new Error("必要な列(取引日・借方/貸方の勘定科目と金額)が見つかりません");
+  const months={};let n=0;
+  for(const r of rows.slice(hi+1)){const dm=String(r[cD]||"").match(/(\d{4})\D(\d{1,2})\D(\d{1,2})/);if(!dm)continue;
+    const m=dm[1]+"-"+p2(dm[2]),o=months[m]??={exp:{},sales:0,draw:0,loan:0};n++;
+    const da=(r[cDa]||"").trim(),dn=+String(r[cDn]||"0").replace(/[^\d.-]/g,"")||0,ca=(r[cCa]||"").trim(),cn=+String(r[cCn]||"0").replace(/[^\d.-]/g,"")||0;
+    if(da&&!MF_NOTEXP.has(da))o.exp[da]=(o.exp[da]||0)+dn;
+    if(ca&&!MF_NOTEXP.has(ca))o.exp[ca]=(o.exp[ca]||0)-cn; // 費用の取り消し
+    if(ca==="売上高"||ca==="雑収入")o.sales+=cn;if(da==="売上高")o.sales-=dn;
+    if(da==="事業主貸")o.draw+=dn;if(ca==="事業主貸")o.draw-=cn;
+    if(MF_LOAN.has(da))o.loan+=dn;
+  }
+  if(!n)throw new Error("取引が1件も読めませんでした");
+  const cur=(await get("meta","mfBook"))?.value||{months:{}};
+  Object.assign(cur.months,months);cur.at=new Date().toISOString();cur.file=f.name;
+  await put("meta",{key:"mfBook",value:cur});
+  return {n,ms:Object.keys(months).sort()};
+}
+/* ---------- これからの見通し(このままの売上だと…) ---------- */
+async function forecastHtml(D,now){
+  const book=(await get("meta","mfBook"))?.value||{months:{}};
+  const fin=(await get("meta","fin"))?.value||{};
+  const curM=now.slice(0,7);
+  // 過去12か月(今月を除く)の売上: アプリの記録とマネーフォワードの売上の大きい方
+  const past=Array.from({length:12},(_,i)=>addM(curM,i-12)).map(m=>{const a=bizStats(D,m+"-01",lastDayOf(m)).sales,b=book.months[m]?.sales||0;return {m,sales:Math.max(a,b),src:a||b?"x":""}}); // 途中から記録を始めた月は、帳簿の売上の方が多いので大きい方
+  const have=past.filter(x=>x.src);
+  const expOf=m=>{const e=book.months[m]?.exp||{};return Object.entries(e).filter(([k])=>k!=="減価償却費").reduce((s,[,v])=>s+v,0)};
+  const bm=Object.keys(book.months).filter(m=>m<curM).sort().slice(-6);
+  const avg=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:0;
+  const expM=bm.length?Math.round(avg(bm.map(expOf))):(+fin.exp||0);
+  const drawM=fin.draw!==undefined&&fin.draw!==""?+fin.draw:(bm.length?Math.round(avg(bm.map(m=>book.months[m].draw||0))):0);
+  const loanM=bm.length?Math.round(avg(bm.map(m=>book.months[m].loan||0))):0;
+  const cash=+fin.cash||0;
+  let h=`<div class="card" id="fcBox" style="border-top-color:#8b5cf6"><h3>🔮 これからの見通し <small class="muted">このままの売上が続くと…</small></h3>
+    <p style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 8px"><button class="ghost" id="fcMf">マネーフォワードの仕訳帳を読み込む</button><input type="file" id="fcFile" accept=".csv,text/csv" hidden><button class="ghost" id="fcFin">手元のお金・生活費を入れる</button></p>
+    <p class="muted small" style="margin:0 0 8px">${book.at?`読み込み済み: ${esc(Object.keys(book.months).sort()[0].replace("-","年"))}月〜${esc(Object.keys(book.months).sort().slice(-1)[0].replace("-","年"))}月の帳簿(${esc(new Date(book.at).toLocaleDateString("ja-JP"))})。`:"マネーフォワードの「仕訳帳」をCSVで書き出して読み込むと、支出がわかります。"}月に1回、最新の分を読み込むと見通しが正確になります。</p>`;
+  if(have.length<2||(!expM&&!drawM)){
+    h+=`<div class="weather"><div class="wi">🔭</div><div><div class="wm">見通しを出すには、もう少し材料が必要です</div>
+      ${have.length<2?`<div class="wt">・売上の記録が2か月分以上必要です(仕訳帳を読み込むと、過去の売上も使えます)</div>`:""}
+      ${!expM&&!drawM?`<div class="wt">・支出がわかりません。仕訳帳を読み込むか、「手元のお金・生活費を入れる」で月の支出を入れてください</div>`:""}</div></div></div>`;
+    return h;
+  }
+  // 売上の見込み: 直近3か月の平均に、直近6か月の傾き(1か月あたりの増減)を足していく
+  const last=have.slice(-6),base=avg(have.slice(-3).map(x=>x.sales));
+  const xs=last.map((_,i)=>i),mx=avg(xs),my=avg(last.map(x=>x.sales));
+  let slope=xs.reduce((s,x,i)=>s+(x-mx)*(last[i].sales-my),0)/(xs.reduce((s,x)=>s+(x-mx)**2,0)||1);
+  slope=Math.max(Math.min(slope,base*.08),-base*.08); // 極端な伸び・落ち込みは1か月8%までに抑える
+  const out=expM+drawM+loanM,need=out; // 毎月出ていくお金(支出+生活費+借入の返済)
+  const fut=Array.from({length:12},(_,i)=>{const m=addM(curM,i);return {m,sales:Math.max(0,Math.round(base+slope*(i+1)))}});
+  let bal=cash,zero="";const balA=fut.map(x=>{bal+=x.sales-out;if(bal<0&&!zero)zero=x.m;return bal});
+  const prof=fut[0].sales-out,per=D.visits.length?(()=>{const s=bizStats(D,ymd(Date.now()-364*864e5),now);return s.treated?s.sales/s.treated:11000})():11000;
+  const lack=Math.max(0,out-fut[0].sales);
+  let lv,w,msg;
+  if(prof>=0&&slope>=0){lv="good";w="😊";msg="今のペースなら黒字が続く見込みです。"}
+  else if(prof>=0){lv="ok";w="🙂";msg=`黒字ですが、売上が少しずつ下がっています(1か月に約${yen(Math.round(-slope))})。`}
+  else if(!cash){lv="warn";w="😟";msg=`このままだと毎月 ${yen(-prof)} の赤字です。手元のお金を入れると、いつまで持つかがわかります。`}
+  else if(!zero){lv="warn";w="😟";msg=`毎月 ${yen(-prof)} の赤字ですが、1年以内に手元のお金がなくなることはない見込みです。`}
+  else{const left=fut.findIndex(x=>x.m===zero);lv=left<6?"danger":"alert";w=left<6?"🚨":"⚠️";msg=`このままの売上だと、${ymj(zero)}ごろに手元のお金がなくなる見込みです。`}
+  const LV={good:["#16a34a","安心"],ok:["#65a30d","まずまず"],warn:["#f59e0b","注意"],alert:["#ea580c","警戒"],danger:["#dc2626","閉店の危険"]};
+  h+=`<div class="weather" style="background:linear-gradient(120deg,${LV[lv][0]}33,${LV[lv][0]}11);border-color:${LV[lv][0]}"><div class="wi">${w}</div><div>
+    <div class="wm"><span class="lvl" style="background:${LV[lv][0]}">${LV[lv][1]}</span> ${msg}</div>
+    ${lack?`<div class="wt">💡 黒字にするには、月にあと <b>${yen(lack)}</b>(施術 約${Math.ceil(lack/per)}回分)の売上が必要です。</div>`:""}
+    ${zero?`<div class="wt">💡 回数券のおすすめや、しばらく来ていない方へのお声がけ、広告の見直しを早めに。</div>`:""}</div></div>`;
+  h+=`<div class="meter">${["good","ok","warn","alert","danger"].map(k=>`<span style="background:${LV[k][0]};opacity:${k===lv?1:.25}">${LV[k][1]}</span>`).join("")}</div>`;
+  h+=`<div class="kpis sm">
+    <div class="kpi"><div class="kic">📈</div><div class="kn">来月の売上の見込み</div><div class="kv">${yen(fut[0].sales)}</div><div class="ks">直近3か月の平均 ${yen(Math.round(base))}</div></div>
+    <div class="kpi"><div class="kic">💸</div><div class="kn">毎月出ていくお金</div><div class="kv">${yen(out)}</div><div class="ks">支出 ${yen(expM)}・生活費 ${yen(drawM)}${loanM?`・返済 ${yen(loanM)}`:""}</div></div>
+    <div class="kpi ${prof>=0?"good":"alert"}"><div class="kic">${prof>=0?"🟢":"🔴"}</div><div class="kn">月の残り(見込み)</div><div class="kv">${prof>=0?"+":"−"}${yen(Math.abs(prof))}</div><div class="ks">売上 − 出ていくお金</div></div>
+    <div class="kpi ${zero?"alert":""}"><div class="kic">🏦</div><div class="kn">手元のお金</div><div class="kv">${cash?yen(cash):"未入力"}</div><div class="ks">${cash?(zero?`${ymj(zero)}ごろに0円`:`1年後 ${yen(balA[11])}`):"「手元のお金」を入れてください"}</div></div></div>`;
+  // グラフ: 過去と見込みの売上(棒)と、毎月出ていくお金(線)
+  const all=[...past.slice(-6).map(x=>({...x,f:false})),...fut.map(x=>({...x,f:true}))];
+  const W=640,H=190,P={l:44,r:10,t:16,b:24},iw=W-P.l-P.r,ih=H-P.t-P.b,bw=iw/all.length;
+  const top0=Math.max(out,...all.map(x=>x.sales))*1.1||1,st=niceStep(top0),top=Math.ceil(top0/st)*st,y=v=>P.t+ih-v/top*ih;
+  let g=`<svg viewBox="0 0 ${W} ${H}" class="vb">`;
+  for(let v=0;v<=top;v+=st)g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${y(v)}" y2="${y(v)}" class="gl"/><text x="${P.l-6}" y="${y(v)+4}" text-anchor="end" class="ax">${yenS(v,true)}</text>`;
+  all.forEach((x,i)=>{const bx=P.l+i*bw+bw*.15,w2=bw*.7,yy=y(x.sales);
+    g+=`<rect x="${bx}" y="${yy}" width="${w2}" height="${P.t+ih-yy}" rx="3" fill="${x.f?(x.sales>=out?"#86efac":"#fca5a5"):"#3b82f6"}"${x.f?' stroke-dasharray="3 2" stroke="#64748b"':""}/>`;
+    g+=`<rect x="${P.l+i*bw}" y="${P.t}" width="${bw}" height="${ih}" fill="transparent" data-tip="${esc(ymj(x.m))} ${x.f?"見込み":"実績"} ${yen(x.sales)}(出ていくお金 ${yen(out)})"/>`;
+    g+=`<text x="${bx+w2/2}" y="${H-7}" text-anchor="middle" class="ax">${+x.m.slice(5)}月</text>`});
+  g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${y(out)}" y2="${y(out)}" stroke="#dc2626" stroke-width="2" stroke-dasharray="6 4"/><text x="${W-P.r}" y="${y(out)-5}" text-anchor="end" class="vl" fill="#dc2626">毎月出ていくお金 ${yen(out)}</text>`;
+  g+=`<line x1="${P.l+6*bw}" x2="${P.l+6*bw}" y1="${P.t}" y2="${P.t+ih}" stroke="#64748b" stroke-dasharray="2 3"/><text x="${P.l+6*bw+4}" y="${P.t+10}" class="ax">ここから見込み →</text></svg>`;
+  h+=`<div class="legend"><span><i style="background:#3b82f6"></i>実績の売上</span><span><i style="background:#86efac"></i>見込み(黒字)</span><span><i style="background:#fca5a5"></i>見込み(赤字)</span><span><i style="background:#dc2626;height:2px"></i>毎月出ていくお金</span></div>${g}`;
+  if(cash){const mn=Math.min(0,...balA),mxB=Math.max(cash,...balA),rng=(mxB-mn)||1,yb=v=>P.t+ih-(v-mn)/rng*ih;
+    let b2=`<svg viewBox="0 0 ${W} ${H}" class="vb"><line x1="${P.l}" x2="${W-P.r}" y1="${yb(0)}" y2="${yb(0)}" stroke="#dc2626" stroke-width="1.5"/><text x="${P.l-6}" y="${yb(0)+4}" text-anchor="end" class="ax">0円</text>`;
+    const pts=[cash,...balA].map((v,i)=>[P.l+(i/(balA.length))*iw,yb(v)]);
+    b2+=`<polyline points="${pts.map(p=>p.join(",")).join(" ")}" fill="none" stroke="${zero?"#dc2626":"#16a34a"}" stroke-width="2.5"/>`;
+    pts.forEach((p,i)=>{const v=i?balA[i-1]:cash;b2+=`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${v<0?"#dc2626":"#16a34a"}" stroke="var(--card)" stroke-width="2"/><rect x="${p[0]-iw/26}" y="${P.t}" width="${iw/13}" height="${ih}" fill="transparent" data-tip="${i?ymj(fut[i-1].m)+"末":"いま"} ${yen(v)}"/>`;
+      if(i%2===0)b2+=`<text x="${p[0]}" y="${H-7}" text-anchor="middle" class="ax">${i?+fut[i-1].m.slice(5)+"月":"いま"}</text>`});
+    b2+=`<text x="${pts[pts.length-1][0]}" y="${pts[pts.length-1][1]-8}" text-anchor="end" class="vl">${yen(balA[11])}</text></svg>`;
+    h+=`<h4 style="margin:12px 0 4px">🏦 手元のお金の見込み(1年)</h4>${b2}`}
+  const ex=bm.length?Object.entries(book.months[bm[bm.length-1]].exp).filter(([,v])=>v>0).sort((p,q)=>q[1]-p[1]).slice(0,8):[];
+  if(ex.length)h+=`<details><summary>支出の内訳(${ymj(bm[bm.length-1])})</summary>${hbars(ex.map(([k,v],i)=>[k,v,`${k} ${yen(v)}`,CAT[i%CAT.length]]))}</details>`;
+  h+=`<p class="muted small" style="margin:6px 0 0">見込みは、直近の売上の平均と増減の勢いから出した目安です。支出は帳簿の直近6か月の平均(減価償却費は除く)、生活費は帳簿の「事業主貸」の平均か、入れた額です。</p></div>`;
+  return h;
+}
+async function editFin(){
+  const f=(await get("meta","fin"))?.value||{};
+  const v=await ask(`<h3>手元のお金・生活費</h3>
+    <p>手元のお金(事業用の預金と現金の合計)<br><input type="text" inputmode="numeric" id="f1" value="${f.cash||""}" placeholder="例 1500000"> 円</p>
+    <p>毎月の生活費として事業から引き出す額<br><input type="text" inputmode="numeric" id="f2" value="${f.draw??""}" placeholder="空なら帳簿の事業主貸の平均"> 円</p>
+    <p>月の支出(帳簿を読み込んでいないときだけ使います)<br><input type="text" inputmode="numeric" id="f3" value="${f.exp||""}" placeholder="例 250000"> 円</p>
+    <p class="muted small">このMacの中だけに保存します。手元のお金は、ときどき入れ直してください。</p>
+    <p style="text-align:right"><button class="ghost" onclick="_done(null)">やめる</button> <button onclick="_done([f1.value,f2.value,f3.value])">保存</button></p>`);
+  if(!v)return;const num=x=>String(x).replace(/[^\d]/g,"");
+  await put("meta",{key:"fin",value:{cash:+num(v[0])||0,draw:num(v[1])===""?"":+num(v[1]),exp:+num(v[2])||0,at:new Date().toISOString()}});renderDash();
+}
 async function renderDash(){
   const box=$("detail");selected=null;
   const now=ymd(Date.now());dashP??={mode:"m",v:now.slice(0,7)};
@@ -1338,6 +1466,7 @@ async function renderDash(){
     if(fc)h+=`<p style="margin:6px 0 0">このペースだと、月末の売上は <b>${yen(fc)}</b> くらいの見込みです<span class="muted small">(${elapsed}日間の売上から計算。<wbr>棒の金色の線)</span>${goal?(fc>=goal?`。<b class="up">目標に届くペースです。</b>`:`。<b class="down">目標まで ${yen(goal-fc)} 足りないペースです。</b>`):"。"}</p>`;
     h+=`</div>`;
   }
+  if(isM&&P.v===now.slice(0,7)||!isM&&P.v===now.slice(0,4))h+=await forecastHtml(D,now);
   // 推移(12か月)
   const months=isM?Array.from({length:12},(_,i)=>addM(P.v,i-11)):Array.from({length:12},(_,i)=>P.v+"-"+p2(i+1));
   const ms=months.map(m=>({m,s:bizStats(D,m+"-01",lastDayOf(m))}));
@@ -1437,6 +1566,8 @@ async function renderDash(){
   $("dPrev").onclick=()=>mv(-1);$("dNext").onclick=()=>mv(1);
   $("dM").onclick=()=>{dashP={mode:"m",v:isM?P.v:(P.v===now.slice(0,4)?now.slice(0,7):P.v+"-12")};renderDash()};
   $("dY").onclick=()=>{dashP={mode:"y",v:P.v.slice(0,4)};renderDash()};
+  if($("fcMf")){$("fcMf").onclick=()=>$("fcFile").click();$("fcFin").onclick=()=>editFin();
+    $("fcFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const r=await importMfBook(f);alert(`読み込みました(${r.n}件、${r.ms[0].replace("-","年")}月〜${r.ms[r.ms.length-1].replace("-","年")}月)。`);renderDash()}catch(x){alert(x.message||x)}}}
   if($("dGoal"))$("dGoal").onclick=async()=>{const v=await ask(`<h3>月の売上目標</h3><p><input type="text" inputmode="numeric" id="g1" value="${goalM||""}" placeholder="例 600000"> 円</p><p class="muted small">0か空にすると目標を消します。</p><p style="text-align:right"><button class="ghost" onclick="_done(null)">やめる</button> <button onclick="_done(g1.value)">決める</button></p>`);
     if(v===null)return;await put("meta",{key:"goal",value:+String(v).replace(/[^\d]/g,"")||0});renderDash()};
   box.querySelectorAll("[data-open]").forEach(el=>el.onclick=async e=>{e.preventDefault();selected=el.dataset.open;await renderList();renderDetail()});
