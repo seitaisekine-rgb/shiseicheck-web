@@ -68,7 +68,7 @@ label.opt{display:block;padding:8px;border:1px solid var(--line);border-radius:8
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:10px 0}
 .kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;border-left:4px solid #7ec0d0;word-break:keep-all;overflow-wrap:anywhere}
 .kpis.sm .kpi{border-left-width:3px}
-.kn{font-size:13px;color:var(--mute)}.kv{font-size:24px;font-weight:700;line-height:1.3;font-variant-numeric:tabular-nums}.kpis.sm .kv{font-size:20px}
+.kn{font-size:13px;color:var(--mute)}.kn small{font-size:11px;white-space:nowrap}.kv{font-size:24px;font-weight:700;line-height:1.3;font-variant-numeric:tabular-nums}.kpis.sm .kv{font-size:20px}
 .ks{font-size:12.5px}.kh{font-size:11.5px;color:var(--mute);margin-top:4px}
 .dash{word-break:keep-all;overflow-wrap:anywhere}.dash .card h3 small{font-weight:400;font-size:12px}
 .hb{display:grid;gap:6px}.hbr{display:grid;grid-template-columns:minmax(6em,12em) 1fr auto;gap:8px;align-items:center;font-size:13.5px}
@@ -140,7 +140,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月6日 18:42';
+const APP_VER='2026年12月6日 18:45';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -1284,7 +1284,8 @@ function dashTiles(cur,prev,label){
   return `<div class="kpis">`+
     t("売上",yen(cur.sales),ch(cur.sales,prev.sales,"円"),"回数券は<wbr>使った回、<wbr>会員は<wbr>毎月の月額で<wbr>数えます","💴")+
     t("施術した人数(延べ)",cur.treated+"人",ch(cur.treated,prev.treated,"人"),`実人数 ${cur.uniq}人`,"💆")+
-    t("客単価",yen(per),ch(per,pper,"円"),"売上 ÷ <wbr>施術した人数","🧾")+
+    t("客単価",yen(per),ch(per,pper,"円"),"1回あたりの売上。<wbr>売上 ÷ <wbr>施術した人数","🧾")+
+    t("1人あたりの売上 <small>(ARPU)</small>",yen(cur.uniq?Math.round(cur.sales/cur.uniq):0),ch(cur.uniq?Math.round(cur.sales/cur.uniq):0,prev.uniq?Math.round(prev.sales/prev.uniq):0,"円"),"売上 ÷ <wbr>実人数。<wbr>通う回数が増えると<wbr>上がります","👤")+
     t("新しいお客様",cur.newC+"人",ch(cur.newC,prev.newC,"人"),"はじめて施術した方","🌱")+
     t("お会計で受け取った額",yen(cur.paid),ch(cur.paid,prev.paid,"円"),"回数券の販売を<wbr>含みます。<wbr>未収と<wbr>会員の月額<wbr>(自動引き落とし)は<wbr>含みません","👛")+
   `</div>`;
@@ -1501,7 +1502,7 @@ async function renderDash(){
     if(fc)h+=`<p style="margin:6px 0 0">このペースだと、月末の売上は <b>${yen(fc)}</b> くらいの見込みです<span class="muted small">(${elapsed}日間の売上から計算。<wbr>棒の金色の線)</span>${goal?(fc>=goal?`。<b class="up">目標に届くペースです。</b>`:`。<b class="down">目標まで ${yen(goal-fc)} 足りないペースです。</b>`):"。"}</p>`;
     h+=`</div>`;
   }
-  h+="%%KPI%%%%ABC%%";
+  h+="%%KPI%%";
   if(isM&&P.v===now.slice(0,7)||!isM&&P.v===now.slice(0,4))h+=await forecastHtml(D,now);
   // 推移(12か月)
   const months=isM?Array.from({length:12},(_,i)=>addM(P.v,i-11)):Array.from({length:12},(_,i)=>P.v+"-"+p2(i+1));
@@ -1547,8 +1548,8 @@ async function renderDash(){
   const y1=bizStats(D,ago(364),now),avgN=cohort.length?cohort.reduce((s,[c])=>s+D.nT[c],0)/cohort.length:0;
   const ltvE=y1.treated?Math.round(y1.sales/y1.treated*avgN):0;
   h+=`<div class="card"><h3>🤝 お客様の続き具合</h3><div class="kpis sm">
-    <div class="kpi"><div class="kn">LTV(実績)</div><div class="kv">${ltvC.length?yen(ltvA):"-"}</div><div class="ks">お1人の<wbr>これまでの売上の平均<wbr>(${ltvC.length}人)</div></div>
-    <div class="kpi"><div class="kn">LTV(見込み)</div><div class="kv">${ltvE?yen(ltvE):"-"}</div><div class="ks">客単価 ${y1.treated?yen(Math.round(y1.sales/y1.treated)):"-"} × <wbr>平均来院 ${avgN?avgN.toFixed(1):"-"}回</div></div>
+    <div class="kpi"><div class="kic">💎</div><div class="kn">生涯売上・実績 <small>(LTV)</small></div><div class="kv">${ltvC.length?yen(ltvA):"-"}</div><div class="ks">お1人の<wbr>これまでの売上の平均<wbr>(${ltvC.length}人)</div></div>
+    <div class="kpi"><div class="kic">🔮</div><div class="kn">生涯売上・見込み <small>(LTV)</small></div><div class="kv">${ltvE?yen(ltvE):"-"}</div><div class="ks">客単価 ${y1.treated?yen(Math.round(y1.sales/y1.treated)):"-"} × <wbr>平均来院 ${avgN?avgN.toFixed(1):"-"}回</div></div>
     <div class="kpi"><div class="kn">来院の間隔(平均)</div><div class="kv">${gap?gap+"日":"-"}</div><div class="ks">直近1年</div></div>
     <div class="kpi${sleep.length?" alert":""}"><div class="kn">しばらく来ていない方</div><div class="kv">${sleep.length}人</div><div class="ks">前回から60日以上</div></div></div>
     <h4 style="margin:10px 0 6px">リピート率(何回目まで来たか)</h4>
@@ -1565,7 +1566,11 @@ async function renderDash(){
   }
   const ut=unpaid.reduce((s,x)=>s+x.u.amount,0);
   h+=`<div class="card"><h3>🎟️ 回数券・会員・未収 <small class="muted">今日の時点</small></h3><div class="kpis sm">
-    <div class="kpi"><div class="kn">会員(続けている方)</div><div class="kv">${mc.act}人</div><div class="ks">毎月 ${yen(mc.act*8800)}${mc.pause?`・休会 ${mc.pause}人`:""}${mc.left?`・退会 ${mc.left}人`:""}</div></div>
+    <div class="kpi"><div class="kic">🔄</div><div class="kn">会員(続けている方)</div><div class="kv">${mc.act}人</div><div class="ks">毎月決まって入る売上 <small>(MRR)</small> <b>${yen(mc.act*8800)}</b>${mc.pause?`・休会 ${mc.pause}人`:""}${mc.left?`・退会 ${mc.left}人`:""}</div></div>
+    ${(()=>{const ms2=isM?[P.v]:Array.from({length:12},(_,i)=>P.v+"-"+p2(i+1)),m0=ms2[0],m1=ms2[ms2.length-1];let act0=0,leftN=0;
+      for(const c of custs){const l=L(c).mem;if(!l)continue;if(l.start<m0&&(!l.end||l.end>=m0))act0++;if(l.end&&l.end>=m0&&l.end<=m1)leftN++}
+      const ch2=act0?leftN/act0/ms2.length*100:null;
+      return `<div class="kpi${ch2===null?"":ch2>5?" alert":" good"}"><div class="kic">🚪</div><div class="kn">会員の退会率 <small>(チャーン率)</small></div><div class="kv">${ch2===null?"-":(Math.round(ch2*10)/10)+"%"}</div><div class="ks">${esc(title)}に${leftN}人退会(1か月あたりの割合)</div><div class="kh">5%を超えると<wbr>赤で出ます</div></div>`})()}
     <div class="kpi"><div class="kn">回数券の前受け分</div><div class="kv">${yen(pre)}</div><div class="ks">まだ施術していない回数券の金額</div></div>
     <div class="kpi${ut?" alert":""}"><div class="kn">未収(次回いただく)</div><div class="kv">${yen(ut)}</div><div class="ks">${unpaid.length}件</div></div>
     <div class="kpi${soon.length?" alert":""}"><div class="kn">期限が近い回数券</div><div class="kv">${soon.length}枚</div><div class="ks">30日以内に期限</div></div></div>`;
@@ -1609,7 +1614,7 @@ async function renderDash(){
         {k:"rep2",n:"2回目に来る方の割合",ic:"🔁",u:"%",v:cohort.length?Math.round(repN(2)/cohort.length*100):null,t:+kpiT.rep2||0,hi:true},
         {k:"rep5",n:"5回目まで来る方の割合",ic:"🏆",u:"%",v:cohort.length?Math.round(repN(5)/cohort.length*100):null,t:+kpiT.rep5||0,hi:true},
         {k:"cancel",n:"キャンセル率(当日+無断)",ic:"📅",u:"%",v:cr===null?null:Math.round(cr*10)/10,t:+kpiT.cancel||0,hi:false},
-        {k:"cpa",n:"CPA(1人を集める費用)",ic:"🎯",u:"円",v:cur.newC&&adCost?Math.round(adCost/cur.newC):null,t:+kpiT.cpa||0,hi:false},
+        {k:"cpa",n:"1人を集める広告費(CPA)",ic:"🎯",u:"円",v:cur.newC&&adCost?Math.round(adCost/cur.newC):null,t:+kpiT.cpa||0,hi:false},
         {k:"mem",n:"会員の人数(続けている方)",ic:"🎟️",u:"人",v:mem,t:+kpiT.mem||0,hi:true}];
       const fmt=(x,u)=>x===null||x===undefined?"-":u==="円"?yen(x):x+u;
       // 月・年の途中は、合計の数字(売上・人数・新しいお客様)を「今日までの目安」と比べる
@@ -1625,33 +1630,6 @@ async function renderDash(){
         <div class="ktree">💴 売上 = <span>💆 人数</span> × <span>🧾 客単価</span>　／　💆 人数 = <span>🌱 新しいお客様</span> + <span>🔁 続けて来る方</span></div>${rows}
         <p class="muted small" style="margin:6px 0 0">✅達成 🟡あと少し(8割以上) ❌届いていない ➖目標なし。キャンセル率とCPAは、目標以下なら達成です。月の途中は、売上・人数・新しいお客様を日数で割った「今日までの目安」と比べます。</p></div>`);
       window._kpiDef=K;}
-    // 経営の指標(アルファベット)
-    {const ms2=isM?[P.v]:Array.from({length:12},(_,i)=>P.v+"-"+p2(i+1));
-      const sum2=o=>ms2.reduce((s2,m)=>s2+Object.values(o?.[m]||{}).reduce((x,y)=>x+(+y||0),0),0);
-      const aCost=sum2(adC.cost),aFlow=sum2(adC.flow),aImp=sum2(adC.imp);
-      const flowImp=ms2.reduce((s2,m)=>s2+Object.entries(adC.flow?.[m]||{}).filter(([id])=>adC.imp?.[m]?.[id]).reduce((x,[,y])=>x+(+y||0),0),0);
-      const newIds=custs.filter(c=>D.firstT[c.key]&&D.firstT[c.key]>=a&&D.firstT[c.key]<=b);
-      const newSales=newIds.reduce((s2,c)=>s2+custLtv(c,D.deskBy[c.key]||[]),0);
-      const cpa=aCost&&newIds.length?aCost/newIds.length:0;
-      // 会員のチャーン率: 期間の始めに続けていた会員のうち、期間中に退会した方の割合(1か月あたり)
-      const m0=ms2[0];let act0=0,leftN=0,mrr=0;
-      for(const c of custs){const l=L(c).mem;if(!l)continue;if(l.start<m0&&(!l.end||l.end>=m0))act0++;if(l.end&&l.end>=m0&&l.end<=ms2[ms2.length-1])leftN++;if(!l.left&&!l.paused&&!l.joinMonth)mrr+=8800}
-      const churn=act0?leftN/act0/ms2.length*100:null;
-      // NPS: 問診票などの「おすすめ度」(0〜10)。9〜10=推奨者、0〜6=批判者
-      const np=recs.filter(r=>r.kind==="intake").map(r=>({d:ymd(toMs(r.createdAt)||0),v:r.a?.nps??r.staff?.nps})).filter(x=>x.v!==undefined&&x.v!==""&&x.d>=a&&x.d<=b).map(x=>+x.v);
-      const nps=np.length?Math.round((np.filter(v=>v>=9).length-np.filter(v=>v<=6).length)/np.length*100):null;
-      const arpu=cur.uniq?Math.round(cur.sales/cur.uniq):0;
-      const T2=[["💎","LTV","お客様1人がこれまでに払った売上の平均",ltvC.length?yen(ltvA):"-",""],
-        ["🎯","CPA","新しいお客様1人を集めた広告費",cpa?yen(Math.round(cpa)):"-",""],
-        ["⚖️","LTV÷CPA","集客にかけたお金の何倍を払ってもらえたか(3倍以上で健全)",cpa&&ltvC.length?(Math.round(ltvA/cpa*10)/10)+"倍":"-",cpa&&ltvC.length?(ltvA/cpa>=3?"good":"alert"):""],
-        ["💰","ROAS","広告費に対して返ってきた売上(100%超で元が取れる)",aCost?Math.round(newSales/aCost*100)+"%":"-",aCost?(newSales>=aCost?"good":"alert"):""],
-        ["👆","CTR","チラシ・広告を見た人のうち、QRを読んだ・クリックした割合",aImp?(Math.round(flowImp/aImp*1000)/10)+"%":"-",""],
-        ["🛎️","CVR","ホームページに来た人のうち、来院した割合",aFlow?(Math.round(newIds.length/aFlow*1000)/10)+"%":"-",""],
-        ["👤","ARPU","この期間のお客様1人あたりの売上(客単価は1回あたり)",arpu?yen(arpu):"-",""],
-        ["🔄","MRR","会員の月額で毎月必ず入る売上",yen(mrr),""],
-        ["🚪","チャーン率","会員が1か月にやめる割合",churn===null?"-":(Math.round(churn*10)/10)+"%",churn===null?"":churn>5?"alert":"good"]];
-      h=h.replace("%%ABC%%",`<div class="card" style="border-top-color:#14b8a6"><h3>🔤 経営の指標 <small class="muted">アルファベットの数字</small></h3><div class="kpis sm abc">${T2.map(([ic,n,d,v,c])=>`<div class="kpi ${c}"><div class="kic">${ic}</div><div class="kn"><b>${n}</b></div><div class="kv">${v}</div><div class="kh">${d}</div></div>`).join("")}</div>
-        <p class="muted small" style="margin:6px 0 0">CTR・CVRは「広告の効果」で入れた表示・配布数と流入数から出します。</p></div>`)}
     h=h.replace("%%WEATHER%%",`<div class="weather"><div class="wi">${w}</div><div><div class="wm">${msg}</div>${tips.slice(0,3).map(t=>`<div class="wt">${t}</div>`).join("")}</div></div>`)}
   h+=`<p class="muted small">数字はこのMacの記録だけで計算しています(外には送りません)。</p></div>`;
   box.innerHTML=h;box.scrollTop=0;
@@ -1692,7 +1670,7 @@ async function custSummaryHtml(c){
   return `<div class="kpis sm" style="margin:8px 0">
     <div class="kpi"><div class="kn">前回の来院から</div><div class="kv">${days===null?"-":days===0?"今日":days+"日"}</div><div class="ks">${last?"前回 "+esc(last.replace(/-/g,"/")):"来院の記録なし"}</div></div>
     <div class="kpi"><div class="kn">来院回数</div><div class="kv">${ts.length}回</div><div class="ks">施術した回数</div></div>
-    <div class="kpi"><div class="kn">LTV(これまでの売上)</div><div class="kv">${yen(ltv)}</div><div class="ks">お会計を入れた分だけ</div></div>
+    <div class="kpi"><div class="kn">生涯売上 <small>(LTV)</small></div><div class="kv">${yen(ltv)}</div><div class="ks">お会計を入れた分だけ</div></div>
     <div class="kpi"><div class="kn">きっかけ(広告)</div><div class="kv" style="font-size:16px">${esc(src.name||"未設定")}</div><div class="ks">${src.guess?"問診票から推定・":""}<a href="#" id="bSrc">変える</a></div></div></div>`;
 }
 /* ---------- 広告の種類と、お客様のきっかけ ---------- */
@@ -1844,7 +1822,6 @@ async function renderAds(){
     const x=by[s.id];x.newC.push(c);x.sales+=custLtv(c,D.deskBy[c.key]||[]);if(D.nT[c.key]>=2)x.rep++}
   const T={cost:0,flow:0,n:0,sales:0,imp:0,impFlow:0};rows.forEach(x=>{T.cost+=x.cost;T.flow+=x.flow;T.n+=x.newC.length;T.sales+=x.sales;if(x.imp){T.imp+=x.imp;T.impFlow+=x.flow}});T.n+=none.length;
   const pct1=(a,b)=>b?(Math.round(a/b*1000)/10)+"%":"-";
-  const ltvCpa=x=>x.cost&&x.newC.length?Math.round(x.sales/x.newC.length/(x.cost/x.newC.length)*10)/10:null;
   const cpa=x=>x.newC.length&&x.cost?yen(Math.round(x.cost/x.newC.length)):x.cost?"(新規0人)":"-";
   const title=isM?ymj(P.v):P.v+"年";
   let h=`<div class="dash"><p><button class="ghost" id="dBack">← 受付に戻る</button></p>
@@ -1855,20 +1832,19 @@ async function renderAds(){
     <div class="kpis">
       <div class="kpi"><div class="kic">💸</div><div class="kn">広告費</div><div class="kv">${yen(T.cost)}</div></div>
       <div class="kpi"><div class="kic">🌱</div><div class="kn">新しいお客様</div><div class="kv">${T.n}人</div><div class="ks">${none.length?`うち、きっかけ未設定 ${none.length}人`:""}</div></div>
-      <div class="kpi"><div class="kic">🎯</div><div class="kn">CPA(1人を集める費用)</div><div class="kv">${T.n&&T.cost?yen(Math.round(T.cost/(T.n-none.length||1))):"-"}</div><div class="kh">広告費 ÷ <wbr>きっかけがわかる<wbr>新しいお客様</div></div>
-      <div class="kpi${T.cost?(T.sales>=T.cost?" good":" alert"):""}"><div class="kic">${T.cost?(T.sales>=T.cost?"😊":"😣"):"⚖️"}</div><div class="kn">費用対効果(ROAS)</div><div class="kv">${T.cost?Math.round(T.sales/T.cost*100)+"%":"-"}</div><div class="kh">新しいお客様の<wbr>これまでの売上 ÷ <wbr>広告費。<wbr>100%を超えれば<wbr>元が取れています</div></div>
-      ${(()=>{const n2=T.n-none.length,lc=T.cost&&n2?Math.round(T.sales/T.cost*10)/10:null;return `<div class="kpi${lc===null?"":lc>=3?" good":" alert"}"><div class="kic">⚖️</div><div class="kn">LTV÷CPA</div><div class="kv">${lc===null?"-":lc+"倍"}</div><div class="kh">集客にかけたお金の<wbr>何倍を<wbr>お客様が払ったか。<wbr>3倍以上で健全</div></div>`})()}
-      <div class="kpi"><div class="kic">👆</div><div class="kn">CTR(クリック率)</div><div class="kv">${pct1(T.impFlow,T.imp)}</div><div class="kh">流入数 ÷ <wbr>表示・配布数</div></div>
-      <div class="kpi"><div class="kic">🛎️</div><div class="kn">CVR(来院率)</div><div class="kv">${pct1(rows.filter(x=>x.flow).reduce((s2,x)=>s2+x.newC.length,0),T.flow)}</div><div class="kh">流入した人のうち<wbr>来院した人</div></div></div>`;
-  h+=`<div class="card"><h3>📋 広告ごとの数字</h3><div style="overflow-x:auto"><table class="dt adt"><tr><th>広告</th><th>広告費</th><th>流入数</th><th>新しいお客様</th><th>CPA</th><th>表示・配布数</th><th>CTR</th><th>CVR(流入→来院)</th><th>2回目に来た方</th><th>新しいお客様の売上</th><th>ROAS</th><th>LTV÷CPA</th></tr>`;
+      <div class="kpi"><div class="kic">🎯</div><div class="kn">1人を集める広告費 <small>(CPA)</small></div><div class="kv">${T.n&&T.cost?yen(Math.round(T.cost/(T.n-none.length||1))):"-"}</div><div class="kh">広告費 ÷ <wbr>きっかけがわかる<wbr>新しいお客様</div></div>
+      <div class="kpi${T.cost?(T.sales>=T.cost*3?" good":T.sales>=T.cost?"":" alert"):""}"><div class="kic">${T.cost?(T.sales>=T.cost?"😊":"😣"):"⚖️"}</div><div class="kn">広告費の回収 <small>(ROAS)</small></div><div class="kv">${T.cost?Math.round(T.sales/T.cost*100)+"%":"-"}<small style="font-size:14px;font-weight:400">${T.cost?`(${Math.round(T.sales/T.cost*10)/10}倍)`:""}</small></div><div class="kh">新しいお客様が<wbr>これまでに払った売上 ÷ <wbr>広告費。<wbr>100%(1倍)で元が取れ、<wbr>300%(3倍)以上なら健全。<wbr>生涯売上(LTV)÷<wbr>1人を集める広告費(CPA)と<wbr>同じ数字です</div></div>
+      <div class="kpi"><div class="kic">👆</div><div class="kn">見た人の反応率 <small>(CTR)</small></div><div class="kv">${pct1(T.impFlow,T.imp)}</div><div class="kh">チラシや広告を<wbr>見た人のうち、<wbr>QRを読んだ・<wbr>クリックした割合</div></div>
+      <div class="kpi"><div class="kic">🛎️</div><div class="kn">来院率 <small>(CVR)</small></div><div class="kv">${pct1(rows.filter(x=>x.flow).reduce((s2,x)=>s2+x.newC.length,0),T.flow)}</div><div class="kh">ホームページに<wbr>来た人のうち、<wbr>来院した割合</div></div></div>`;
+  h+=`<div class="card"><h3>📋 広告ごとの数字</h3><div style="overflow-x:auto"><table class="dt adt"><tr><th>広告</th><th>広告費</th><th>流入数</th><th>新しいお客様</th><th>1人を集める<br>広告費(CPA)</th><th>表示・配布数</th><th>反応率<br>(CTR)</th><th>来院率<br>(CVR)</th><th>2回目に<br>来た方</th><th>新しいお客様の<br>これまでの売上</th><th>広告費の回収<br>(ROAS)</th></tr>`;
   for(const t of Object.keys(AD_TYPE)){
     const rs=rows.filter(x=>x.type===t);if(!rs.length)continue;
-    h+=`<tr><td colspan="12" class="grp">${{web:"💻",off:"🖨️",etc:"🤝"}[t]} ${AD_TYPE[t]}</td></tr>`+rs.map(x=>`<tr${!x.cost&&!x.newC.length&&!x.flow?' class="muted"':""}><td>${adIcon(x)} ${esc(x.name)}</td><td>${x.cost?yen(x.cost):"-"}</td><td>${x.flowIn?x.flow+"件":"-"}</td>
+    h+=`<tr><td colspan="11" class="grp">${{web:"💻",off:"🖨️",etc:"🤝"}[t]} ${AD_TYPE[t]}</td></tr>`+rs.map(x=>`<tr${!x.cost&&!x.newC.length&&!x.flow?' class="muted"':""}><td>${adIcon(x)} ${esc(x.name)}</td><td>${x.cost?yen(x.cost):"-"}</td><td>${x.flowIn?x.flow+"件":"-"}</td>
       <td>${x.newC.length?`<a href="#" data-who="${esc(x.id)}">${x.newC.length}人</a>`:"0人"}</td><td class="${x.cost&&!x.newC.length?"ng":""}">${cpa(x)}</td><td>${x.imp?x.imp.toLocaleString("ja-JP"):"-"}</td><td>${x.imp&&x.flowIn?pct1(x.flow,x.imp):"-"}</td><td>${x.flow?pct1(x.newC.length,x.flow):"-"}</td>
-      <td>${x.newC.length?Math.round(x.rep/x.newC.length*100)+"%":"-"}</td><td>${x.sales?yen(x.sales):"-"}</td><td class="${x.cost?(x.sales>=x.cost?"ok":"ng"):""}">${x.cost?Math.round(x.sales/x.cost*100)+"%":"-"}</td><td class="${ltvCpa(x)===null?"":ltvCpa(x)>=3?"ok":"ng"}">${ltvCpa(x)===null?"-":ltvCpa(x)+"倍"}</td></tr>`).join("");
+      <td>${x.newC.length?Math.round(x.rep/x.newC.length*100)+"%":"-"}</td><td>${x.sales?yen(x.sales):"-"}</td><td class="${x.cost?(x.sales>=x.cost?"ok":"ng"):""}">${x.cost?Math.round(x.sales/x.cost*100)+"%"+`(${Math.round(x.sales/x.cost*10)/10}倍)`:"-"}</td></tr>`).join("");
   }
-  h+=`<tr class="tot"><td>合計</td><td>${yen(T.cost)}</td><td>${T.flow}件</td><td>${T.n}人</td><td></td><td>${T.imp?T.imp.toLocaleString("ja-JP"):""}</td><td>${pct1(T.impFlow,T.imp)}</td><td></td><td></td><td>${yen(T.sales)}</td><td>${T.cost?Math.round(T.sales/T.cost*100)+"%":"-"}</td><td></td></tr></table></div>
-    <p class="muted small" style="margin:6px 0 0">新しいお客様=この期間にはじめて施術した方。きっかけはお客様ページで選んだもの、なければ問診票の「当院を知ったきっかけ」から推定します(「Google検索」は自然検索として数えるので、広告からの方はお客様ページで「Google広告」に変えてください)。流入数は、ホームページの解析や各広告の管理画面の数字(QRの読み取り数・クリック数)を入れます。表示・配布数は、チラシの配布枚数や、広告の管理画面の表示回数です。</p>
+  h+=`<tr class="tot"><td>合計</td><td>${yen(T.cost)}</td><td>${T.flow}件</td><td>${T.n}人</td><td></td><td>${T.imp?T.imp.toLocaleString("ja-JP"):""}</td><td>${pct1(T.impFlow,T.imp)}</td><td></td><td></td><td>${yen(T.sales)}</td><td>${T.cost?Math.round(T.sales/T.cost*100)+"%":"-"}</td></tr></table></div>
+    <p class="muted small" style="margin:6px 0 0">新しいお客様=この期間にはじめて施術した方。きっかけはお客様ページで選んだもの、なければ問診票の「当院を知ったきっかけ」から推定します(「Google検索」は自然検索として数えるので、広告からの方はお客様ページで「Google広告」に変えてください)。広告費の回収(ROAS)は「生涯売上(LTV)÷1人を集める広告費(CPA)」と同じ数字です。流入数は、ホームページの解析や各広告の管理画面の数字(QRの読み取り数・クリック数)を入れます。表示・配布数は、チラシの配布枚数や、広告の管理画面の表示回数です。</p>
     <div id="aWho"></div></div>`;
   const withCost=rows.filter(x=>x.cost&&x.newC.length).sort((p,q)=>p.cost/p.newC.length-q.cost/q.newC.length);
   const withN=rows.filter(x=>x.newC.length).sort((p,q)=>q.newC.length-p.newC.length);
@@ -1876,7 +1852,7 @@ async function renderAds(){
     h+=`<div class="awards">${bc?`<div class="award"><div class="ai">🏆</div><div><div class="kn">いちばん安く集客</div><b>${adIcon(bc)} ${esc(bc.name)}</b><div class="ks">1人 ${yen(Math.round(bc.cost/bc.newC.length))}</div></div></div>`:""}
       ${bn?`<div class="award"><div class="ai">👑</div><div><div class="kn">いちばん多く集客</div><b>${adIcon(bn)} ${esc(bn.name)}</b><div class="ks">${bn.newC.length}人</div></div></div>`:""}
       ${br&&br.sales?`<div class="award"><div class="ai">💰</div><div><div class="kn">いちばん元が取れている</div><b>${adIcon(br)} ${esc(br.name)}</b><div class="ks">費用対効果 ${Math.round(br.sales/br.cost*100)}%</div></div></div>`:""}</div>`}
-  h+=`<div class="two"><div class="card"><h3>🏷️ CPAの比較 <small class="muted">短いほど安く集客できています</small></h3>${withCost.length?hbars(withCost.map((x,i)=>[adIcon(x)+" "+x.name,Math.round(x.cost/x.newC.length),`${x.name} CPA ${yen(Math.round(x.cost/x.newC.length))}`,CAT[cfg.ch.findIndex(c=>c.id===x.id)%CAT.length]])):`<p class="muted">広告費と新しいお客様の両方がある広告がまだありません。</p>`}</div>
+  h+=`<div class="two"><div class="card"><h3>🏷️ 1人を集める広告費(CPA)の比較 <small class="muted">短いほど安く集客できています</small></h3>${withCost.length?hbars(withCost.map((x,i)=>[adIcon(x)+" "+x.name,Math.round(x.cost/x.newC.length),`${x.name} CPA ${yen(Math.round(x.cost/x.newC.length))}`,CAT[cfg.ch.findIndex(c=>c.id===x.id)%CAT.length]])):`<p class="muted">広告費と新しいお客様の両方がある広告がまだありません。</p>`}</div>
     <div class="card"><h3>📣 新しいお客様のきっかけ</h3>${withN.length?hbars(withN.map(x=>[adIcon(x)+" "+x.name,x.newC.length,`${x.name} ${x.newC.length}人`,CAT[cfg.ch.findIndex(c=>c.id===x.id)%CAT.length]]).concat(none.length?[["未設定",none.length,`未設定 ${none.length}人`,"#9ca3af"]]:[]),n=>n+"人"):`<p class="muted">この期間の新しいお客様はまだいません。</p>`}</div></div>`;
   // どこから来院しているか: 新しいお客様のお住まいの地域(問診票のご住所)と、その地域のきっかけ
   const ikBy={};recs.forEach(r=>{if(r.kind==="intake"&&r.visitType!=="repeat"&&r.a?.addr&&!ikBy[r.customerId])ikBy[r.customerId]=r.a.addr});
