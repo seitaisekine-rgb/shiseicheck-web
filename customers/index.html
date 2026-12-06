@@ -143,7 +143,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月6日 19:28';
+const APP_VER='2026年12月6日 19:32';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -1724,7 +1724,7 @@ const CONSENT_TEXTS={"2026-11-30-B":[["p","初めてご来院の方は、以下�
 /* ---------- 同意書の保管(署名した同意書を、文面つきのPDFにして年・月のフォルダに整理) ---------- */
 // CONSENT_TEXTS: 問診票アプリの同意書の文面(版ごと)。記録に文面(consent.text)があればそちらを優先
 function consentLines(r){
-  const t=r.consent?.text;if(Array.isArray(t)&&t.length)return t.filter(l=>!/^上記の内容について説明を受け/.test(l[1]||""));
+  const t=r.consent?.text;if(Array.isArray(t)&&t.length)return r.kind==="consent"?t:t.filter(l=>!/^上記の内容について説明を受け/.test(l[1]||""));
   return CONSENT_TEXTS[r.consent?.version]||null;
 }
 function kanaRowOf(k){
@@ -1763,11 +1763,11 @@ async function consentPdf(c,r){
     else{x.font=`23px ${F}`;need(31);x.fillText("－",M+34,y);text(t,23,62,false,8)}
   }else text("(この版の同意書の文面は、このアプリに入っていません。問診票アプリでの版: "+(r.consent?.version||"不明")+")",23);
   need(420);y+=24;x.fillStyle="#efd559";x.fillRect(M,y,W-M*2,3);x.fillStyle="#222";y+=24;
-  text("上記の内容について説明を受け、すべて了承いたします。",25,0,true,10);
+  if(!(lines||[]).some(l=>/^上記の内容/.test(l[1]||"")))text("上記の内容について説明を受け、すべて了承いたします。",25,0,true,10);
   const sd=r.consent.signedAt?new Date(r.consent.signedAt):null;
   text(`署名日時　${sd?`${sd.getFullYear()}年${sd.getMonth()+1}月${sd.getDate()}日 ${p2(sd.getHours())}:${p2(sd.getMinutes())}`:"不明"}`,23);
   text(`お名前　${c.name||""}${c.kana?`(${c.kana})`:""}　顧客番号 ${c.key}`,23);
-  if(r.consent.plan)text(`お申し込み　${r.consent.plan}`,23);
+  if(r.consent.plan&&!(lines||[]).some(l=>/ご購入の回数券/.test(l[1]||"")))text(`お申し込み　${r.consent.plan}`,23);
   if(r.kind!=="consent")text(`施術中の会話の録音　${r.consent.recordingAgreed?(r.consent.recordingAgreedLaterAt?"了承あり(口頭問診の前に署名し直し)":"了承あり"):"了承なし"}`,23);
   text(`文面の版　${r.consent.version||"不明"}`,20);
   const img=async src=>{if(!src)return null;const im=new Image();im.src=src;await im.decode().catch(()=>{});return im.naturalWidth?im:null};
