@@ -95,6 +95,11 @@ table.dt th{width:auto}table.adt td,table.adt th{white-space:nowrap}table.adt td
 .lvl{display:inline-block;color:#fff;border-radius:999px;padding:1px 12px;font-size:14px;margin-right:6px;vertical-align:2px}
 .meter{display:flex;gap:4px;margin:6px 0 10px}.meter span{flex:1;text-align:center;color:#fff;font-size:12px;font-weight:700;padding:3px 0;border-radius:6px}
 .legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;margin:8px 0 2px}.legend i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:4px;vertical-align:middle}
+.kpirow{display:grid;grid-template-columns:28px minmax(8em,14em) 1fr minmax(11em,auto) 26px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.kpirow .ki{font-size:20px}.kpirow .kbar{height:10px;border-radius:5px;background:rgba(148,163,184,.25);overflow:hidden}.kpirow .kbar i{display:block;height:100%;border-radius:5px}
+.kpirow .kval{text-align:right;white-space:nowrap}.kpirow .kst{font-size:18px}
+.ktree{font-size:13px;margin:0 0 6px;padding:6px 10px;border-radius:8px;background:rgba(14,165,233,.08)}.ktree span{display:inline-block;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:0 6px;margin:1px 0}
+@media(max-width:700px){.kpirow{grid-template-columns:24px 1fr auto 22px}.kpirow .kbar{display:none}}
 #tip{position:fixed;display:none;z-index:20;background:var(--fg);color:var(--bg);font-size:12.5px;padding:4px 8px;border-radius:6px;pointer-events:none;max-width:280px}
 </style>
 </head>
@@ -135,7 +140,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月6日 18:29';
+const APP_VER='2026年12月6日 18:35';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -1465,6 +1470,8 @@ async function renderDash(){
   const custs=await getAll("customers"),recs=await getAll("records");
   const D=bizData(custs,recs);
   const goalM=(await get("meta","goal"))?.value||0;
+  const kpiT=(await get("meta","kpi"))?.value||{};
+  const adC=(await get("meta","ads"))?.value||{};
   const P=dashP,isM=P.mode==="m";
   const a=isM?P.v+"-01":P.v+"-01-01",b=isM?lastDayOf(P.v):P.v+"-12-31";
   const pv=isM?addM(P.v,-1):String(+P.v-1);
@@ -1494,6 +1501,7 @@ async function renderDash(){
     if(fc)h+=`<p style="margin:6px 0 0">このペースだと、月末の売上は <b>${yen(fc)}</b> くらいの見込みです<span class="muted small">(${elapsed}日間の売上から計算。<wbr>棒の金色の線)</span>${goal?(fc>=goal?`。<b class="up">目標に届くペースです。</b>`:`。<b class="down">目標まで ${yen(goal-fc)} 足りないペースです。</b>`):"。"}</p>`;
     h+=`</div>`;
   }
+  h+="%%KPI%%";
   if(isM&&P.v===now.slice(0,7)||!isM&&P.v===now.slice(0,4))h+=await forecastHtml(D,now);
   // 推移(12か月)
   const months=isM?Array.from({length:12},(_,i)=>addM(P.v,i-11)):Array.from({length:12},(_,i)=>P.v+"-"+p2(i+1));
@@ -1586,6 +1594,37 @@ async function renderDash(){
     if(cohort.length&&repN(2)/cohort.length<.6)tips.push(`🌱 2回目に来る方が${Math.round(repN(2)/cohort.length*100)}%です。初回の帰りに次のご予約をおすすめすると伸びます。`);
     if(rs&&((cur.st.cancel||0)+(cur.st.noshow||0))/rs>=.1)tips.push("📅 キャンセルが多めです。前日のリマインドが効きます。");
     if(!tips.length&&sleep.length)tips.push(`📨 60日以上いらしていない方が${sleep.length}人います。`);
+    // KPI: 目標と今の数字。売上=人数×客単価、人数=新しいお客様+続けて来る方
+    {const mult=isM?1:12,per=cur.treated?cur.sales/cur.treated:0;
+      const months=isM?[P.v]:Array.from({length:12},(_,i)=>P.v+"-"+p2(i+1));
+      const adCost=months.reduce((s,m)=>s+Object.values(adC.cost?.[m]||{}).reduce((a,b)=>a+(+b||0),0),0);
+      const cr=rs?((cur.st.cancel||0)+(cur.st.noshow||0))/rs*100:null;
+      const mem=custs.filter(c=>{const l=L(c);return l.mem&&!l.mem.left&&!l.mem.paused}).length;
+      const perT=+kpiT.per||0,gT=goalM;
+      const K=[
+        {k:"sales",n:"売上",ic:"💴",u:"円",v:cur.sales,t:gT*mult,hi:true,auto:"「今月の目標」で決めます"},
+        {k:"treated",n:"施術した人数(延べ)",ic:"💆",u:"人",v:cur.treated,t:(+kpiT.treated||(gT&&(perT||per)?Math.ceil(gT/(perT||per)):0))*mult,hi:true,auto:kpiT.treated?"":"売上目標÷客単価で自動"},
+        {k:"per",n:"客単価",ic:"🧾",u:"円",v:Math.round(per),t:perT,hi:true},
+        {k:"newC",n:"新しいお客様",ic:"🌱",u:"人",v:cur.newC,t:(+kpiT.newC||0)*mult,hi:true},
+        {k:"rep2",n:"2回目に来る方の割合",ic:"🔁",u:"%",v:cohort.length?Math.round(repN(2)/cohort.length*100):null,t:+kpiT.rep2||0,hi:true},
+        {k:"rep5",n:"5回目まで来る方の割合",ic:"🏆",u:"%",v:cohort.length?Math.round(repN(5)/cohort.length*100):null,t:+kpiT.rep5||0,hi:true},
+        {k:"cancel",n:"キャンセル率(当日+無断)",ic:"📅",u:"%",v:cr===null?null:Math.round(cr*10)/10,t:+kpiT.cancel||0,hi:false},
+        {k:"cpa",n:"CPA(1人を集める費用)",ic:"🎯",u:"円",v:cur.newC&&adCost?Math.round(adCost/cur.newC):null,t:+kpiT.cpa||0,hi:false},
+        {k:"mem",n:"会員の人数(続けている方)",ic:"🎟️",u:"人",v:mem,t:+kpiT.mem||0,hi:true}];
+      const fmt=(x,u)=>x===null||x===undefined?"-":u==="円"?yen(x):x+u;
+      // 月・年の途中は、合計の数字(売上・人数・新しいお客様)を「今日までの目安」と比べる
+      const sumK=["sales","treated","newC"],a0=dayMs(a),b0=dayMs(b),n0=dayMs(now),frac=n0>=a0&&n0<b0?(n0-a0+864e5)/(b0-a0+864e5):1;
+      K.forEach(x=>{x.tt=x.t&&sumK.includes(x.k)&&frac<1?Math.round(x.t*frac):x.t});
+      const rows=K.map(x=>{const has=x.tt>0&&x.v!==null;const ok=has&&(x.hi?x.v>=x.tt:x.v<=x.tt);const pc=has?Math.min(x.hi?x.v/x.tt:(x.v?x.tt/x.v:1),1)*100:0;
+        return `<div class="kpirow"><span class="ki">${x.ic}</span><span class="kname">${x.n}</span>
+          <span class="kbar">${has?`<i style="width:${pc}%;background:${ok?"#16a34a":pc>=80?"#f59e0b":"#ef4444"}"></i>`:""}</span>
+          <span class="kval"><b class="${has?(ok?"up":"down"):""}">${fmt(x.v,x.u)}</b> <small class="muted">/ 目標 ${x.t?fmt(x.t,x.u)+(x.hi?"":"以下"):"未設定"}${x.tt!==x.t?`<br>今日までの目安 ${fmt(x.tt,x.u)}`:""}</small></span>
+          <span class="kst">${has?(ok?"✅":pc>=80?"🟡":"❌"):"➖"}</span></div>`}).join("");
+      const done=K.filter(x=>x.tt>0&&x.v!==null&&(x.hi?x.v>=x.tt:x.v<=x.tt)).length,set=K.filter(x=>x.tt>0&&x.v!==null).length;
+      h=h.replace("%%KPI%%",`<div class="card" style="border-top-color:#0ea5e9"><h3>🎯 KPI(大事な数字の目標と今) <small class="muted">${set?`${set}個中 ${done}個 達成`:"目標を決めると達成が見えます"}${isM?"":"・年の目標は月の目標×12"}</small><button class="ghost" id="dKpi" style="float:right;font-size:.8em">KPIの目標を決める</button></h3>
+        <div class="ktree">💴 売上 = <span>💆 人数</span> × <span>🧾 客単価</span>　／　💆 人数 = <span>🌱 新しいお客様</span> + <span>🔁 続けて来る方</span></div>${rows}
+        <p class="muted small" style="margin:6px 0 0">✅達成 🟡あと少し(8割以上) ❌届いていない ➖目標なし。キャンセル率とCPAは、目標以下なら達成です。月の途中は、売上・人数・新しいお客様を日数で割った「今日までの目安」と比べます。</p></div>`);
+      window._kpiDef=K;}
     h=h.replace("%%WEATHER%%",`<div class="weather"><div class="wi">${w}</div><div><div class="wm">${msg}</div>${tips.slice(0,3).map(t=>`<div class="wt">${t}</div>`).join("")}</div></div>`)}
   h+=`<p class="muted small">数字はこのMacの記録だけで計算しています(外には送りません)。</p></div>`;
   box.innerHTML=h;box.scrollTop=0;
@@ -1596,6 +1635,11 @@ async function renderDash(){
   $("dY").onclick=()=>{dashP={mode:"y",v:P.v.slice(0,4)};renderDash()};
   if($("fcMf")){$("fcMf").onclick=()=>$("fcFile").click();$("fcFin").onclick=()=>editFin();if($("fcKind"))$("fcKind").onclick=e=>{e.preventDefault();editCostKind()};
     $("fcFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const r=await importMfBook(f);alert(`読み込みました(${r.n}件、${r.ms[0].replace("-","年")}月〜${r.ms[r.ms.length-1].replace("-","年")}月)。`);renderDash()}catch(x){alert(x.message||x)}}}
+  $("dKpi").onclick=async()=>{const K=window._kpiDef.filter(x=>x.k!=="sales");
+    const v=await ask(`<h3>KPIの目標(1か月あたり)</h3><table class="dt">${K.map(x=>`<tr><td>${x.ic} ${x.n}</td><td><input type="text" inputmode="numeric" data-kp="${x.k}" value="${kpiT[x.k]??""}" style="width:7em"> ${x.u}${x.hi?"":"以下"}</td></tr>`).join("")}</table>
+      <p class="muted small">売上の目標は「今月の目標」で決めます。施術した人数を空にすると、売上目標÷客単価で自動で出します。割合(%)は数字だけ入れます。</p>
+      <p style="text-align:right"><button class="ghost" onclick="_done(null)">やめる</button> <button onclick="_done(1)">保存</button></p>`);
+    if(!v)return;const o={};document.querySelectorAll("[data-kp]").forEach(i=>{const n=i.value.replace(/[^\d.]/g,"");if(n)o[i.dataset.kp]=+n});await put("meta",{key:"kpi",value:o});renderDash()};
   if($("dGoal"))$("dGoal").onclick=async()=>{const v=await ask(`<h3>月の売上目標</h3><p><input type="text" inputmode="numeric" id="g1" value="${goalM||""}" placeholder="例 600000"> 円</p><p class="muted small">0か空にすると目標を消します。</p><p style="text-align:right"><button class="ghost" onclick="_done(null)">やめる</button> <button onclick="_done(g1.value)">決める</button></p>`);
     if(v===null)return;await put("meta",{key:"goal",value:+String(v).replace(/[^\d]/g,"")||0});renderDash()};
   box.querySelectorAll("[data-open]").forEach(el=>el.onclick=async e=>{e.preventDefault();selected=el.dataset.open;await renderList();renderDetail()});
