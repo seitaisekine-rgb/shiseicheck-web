@@ -960,7 +960,7 @@ function record(){return {app:'seitai-sekine',kind:'intake',v:1,id:rid,visitId:r
   a:JSON.parse(JSON.stringify(a)),marks:JSON.parse(JSON.stringify(marks)),
   handwritingRead:hwReadClean(),
   staff:{repeatNotes:repeatNotesRec(),notes:cleanNotes(),general:gnote,counseling:JSON.parse(JSON.stringify(counsel)),ink:JSON.parse(JSON.stringify(staffInk)),handwriting:staffHw(),lookup:lkClean()},
-  consent:consent.signed?{version:CONSENT_VER,signed:true,signedAt:consent.signedAt,recordingAgreed:!!consent.rec,recordingAgreedLaterAt:consent.recLaterAt||'',signature:consent.png,guardianSignature:consent.gpng||''}:null,
+  consent:consent.signed?{version:CONSENT_VER,signed:true,signedAt:consent.signedAt,recordingAgreed:!!consent.rec,recordingAgreedLaterAt:consent.recLaterAt||'',text:consentTextArr(),signature:consent.png,guardianSignature:consent.gpng||''}:null,
   recording:{agreed:!!consent.rec||(repeatVisit&&repRec),agreedBy:repeatVisit?'初回の同意書（来院時にスタッフが確認）':'',agreedLaterAt:consent.recLaterAt||'',state:recState,by:recMode==='app'?'app':'voicememo'},
   handwriting:Object.assign({main:inkPng(a.mainInk,900)},...Object.keys(PARTS).filter(k=>Array.isArray(a[k+'__oInk'])&&a[k+'__oInk'].length).map(k=>({[k+'_other']:inkPng(a[k+'__oInk'],900)})),...Object.keys(PARTS).filter(k=>k!=='main'&&Array.isArray(a[k+'Ink'])&&a[k+'Ink'].length).map(k=>({[k]:inkPng(a[k+'Ink'],900)})))};}
 function cleanNotes(){const o={}; Object.keys(staffNotes).forEach(k=>{if((staffNotes[k]||'').trim()) o[k]=staffNotes[k];}); return o;}
@@ -976,7 +976,7 @@ function startHTML(){
   '<div class="posejump" style="margin-top:8px;border-top:0;padding-top:0"><a class="btn sm" href="../">姿勢チェックだけ開く</a></div>'+
   '<div class="updbox"><button type="button" class="btn sm" data-act="reloadapp">最新版に更新する</button><div class="small">更新があったときは、このボタンを押すと最新の状態になります。<br><span style="white-space:nowrap">（この版の更新日時：'+APP_VER+'）</span></div></div></main>';
 }
-const APP_VER='2026年12月6日 19:06';
+const APP_VER='2026年12月6日 19:23';
 /* ---------- 2回目以降の来院（スタッフ用）：問診票を飛ばして、録音・姿勢チェック・まとめて送る ---------- */
 function repeatHTML(){
   return '<main class="wrap start"><div class="clinic">スタッフ用</div><h1 class="big">2回目以降の来院</h1>'+
@@ -1084,6 +1084,21 @@ const CONSENT_HTML=
  '@@REC@@'+
  '<h2>個人情報・18歳未満の方</h2><ul><li><span class="nw">問診票・</span><span class="nw">施術記録などの</span><span class="nw">個人情報は、</span><span class="nw">施術、</span><span class="nw">ご予約の</span><span class="nw">ご連絡、</span><span class="nw">お名前を</span><span class="nw">伏せた</span><span class="nw">院内の</span><span class="nw">集計にのみ</span><span class="nw">使用し、</span><span class="nw">法令に</span><span class="nw">基づく</span><span class="nw">場合を除き</span><span class="nw">第三者に</span><span class="nw">提供しません。</span></li><li><span class="nw">問診票に</span><span class="nw">ご記入いただいた</span><span class="nw">内容</span><span class="nw">（お名前・</span><span class="nw">ご住所・</span><span class="nw">お電話番号を</span><span class="nw">除く）は、</span><span class="nw">手書きを</span><span class="nw">文字に</span><span class="nw">直すためと、</span><span class="nw">お名前を</span><span class="nw">伏せた</span><span class="nw">集計のため、</span><span class="nw">外部の</span><span class="nw">サービスを</span><span class="nw">使う</span><span class="nw">場合があります。</span></li><li><span class="nw">これらに</span><span class="nw">使う</span><span class="nw">外部の</span><span class="nw">サービスは、</span><span class="nw">内容を</span><span class="nw">処理のためだけに</span><span class="nw">使い、</span><span class="nw">学習には</span><span class="nw">使わず、</span><span class="nw">一定期間の</span><span class="nw">あとに</span><span class="nw">消去される</span><span class="nw">ものに</span><span class="nw">限ります。</span><span class="nw">サービス名は</span><span class="nw">お尋ねがあれば</span><span class="nw">お答えします。</span></li><li><span class="nw">18歳未満の</span><span class="nw">方は、</span><span class="nw">保護者の</span><span class="nw">方の</span><span class="nw">同伴と、</span><span class="nw">保護者の</span><span class="nw">方の</span><span class="nw">ご署名が</span><span class="nw">必要です。</span></li></ul>';
 function ymdJP(d){ return d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日'; }
+/* 2026-12-06 同意書の保管用：表示した文面を [種類, 文] の配列で記録に残す（h=見出し p=段落 l=箇条 l2=小箇条） */
+function consentTextArr(){
+  const recTxt='録音にご了承いただけますか？　'+(consent.rec?'☑':'☐')+' 了承します';
+  const doc=new DOMParser().parseFromString('<div>'+CONSENT_HTML.replace('@@REC@@','<p>'+esc(recTxt)+'</p>')+'</div>','text/html');
+  const out=[], tx=el=>el.textContent.replace(/\s+/g,' ').trim();
+  const walk=(el,depth)=>{ for(const c of el.children){ const t=c.tagName;
+    if(/^H[1-6]$/.test(t)) out.push(['h',tx(c)]);
+    else if(t==='P') out.push(['p',tx(c)]);
+    else if(t==='UL'||t==='OL') walk(c,depth+1);
+    else if(t==='LI'){ const own=[...c.childNodes].filter(n=>!(n.nodeType===1&&/^(UL|OL)$/.test(n.tagName))).map(n=>n.textContent).join('').replace(/\s+/g,' ').trim(); if(own) out.push([depth>1?'l2':'l',own]); [...c.children].filter(n=>/^(UL|OL)$/.test(n.tagName)).forEach(n=>walk(n,depth+1)); }
+    else walk(c,depth); } };
+  walk(doc.body.firstChild,0);
+  out.push(['p','上記の内容について説明を受け、すべて了承いたします。']);
+  return out;
+}
 function consentHTML(){
   const nm=(a.name||'').trim(), rec='<button type="button" class="recck'+(consent.rec?' on':'')+'" data-act="crec" aria-pressed="'+consent.rec+'"><span class="rbox"></span><span><b>録音にご了承いただけますか？</b>　了承します<small>タップしてチェックを入れてください</small></span></button>';
   return topHTML('同意書',false)+'<main class="wrap consent"><h1>免責事項同意書</h1><div class="ctext">'+CONSENT_HTML.replace('<h2>施術中の会話の録音について</h2>','<div class="recsec"><p class="rectag">ご確認ください</p><h2>施術中の会話の録音について</h2>').replace('@@REC@@',rec+'</div>')+'</div>'+
