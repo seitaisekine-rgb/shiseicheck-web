@@ -143,7 +143,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月6日 21:53';
+const APP_VER='2026年12月6日 21:55';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -1746,8 +1746,9 @@ const consentTitle=r=>r.kind==="consent"&&r.consent?.title||CONSENT_KIND[consent
 // お客様ページの「同意書」欄(免責・会員・回数券の署名済みを新しい順に)
 async function custConsentHtml(c,recs){
   const rs=[...recs.filter(r=>r.kind==="intake"&&r.consent?.signed),...await getConsentDocs(c.key)].sort((a,b)=>toMs(b.consent.signedAt)-toMs(a.consent.signedAt));
-  if(!rs.length)return "";
+  const has=t=>rs.some(r=>consentType(r)===t),st=(t,nm)=>has(t)?`<span style="color:#2e7d32">✅ ${nm} 署名ずみ</span>`:`<span class="muted">✍️ ${nm} まだ</span>`;
   return `<div class="card" style="padding:10px 14px"><b>📁 署名ずみの同意書</b> <span class="muted small">${rs.length}件</span>
+    <div class="small" style="margin-top:4px;display:flex;gap:14px;flex-wrap:wrap">${st("ticket","回数券購入同意書")}${st("member","会員プラン入会同意書")}</div>
     ${rs.map(r=>{const d=new Date(toMs(r.consent.signedAt)||toMs(r.createdAt));return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><span>${esc(consentTitle(r))}</span><span class="muted small">${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} 署名</span><button class="ghost" data-conspdf="${esc(r.key)}" style="font-size:.85em">PDFで保存</button></div>`}).join("")}</div>`;
 }
 const safeName=s=>String(s||"").replace(/[\\\/:*?"<>|\s]+/g,"").slice(0,30);
