@@ -134,13 +134,16 @@ function openDB(){return new Promise((res,rej)=>{
 });}
 const tx=(s,m="readonly")=>db.transaction(s,m).objectStore(s);
 const req=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
-const getAll=s=>req(tx(s).getAll());
+const getAllRaw=s=>req(tx(s).getAll());
+// 会員プラン・回数券の同意書(kind "consent")は来院ではないので、ふつうの読み出しからは外す
+const getAll=s=>getAllRaw(s).then(a=>s==="records"?a.filter(r=>r.kind!=="consent"):a);
+const getConsentDocs=async cid=>(await getAllRaw("records")).filter(r=>r.kind==="consent"&&r.consent?.signed&&(!cid||r.customerId===cid));
 const get=(s,k)=>req(tx(s).get(k));
 const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月6日 19:24';
+const APP_VER='2026年12月6日 19:28';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -210,7 +213,7 @@ async function importFiles(files){
   let ok=0,skip=zbad.map(n=>n+"(zipを開けません)");
   for(const f of jsons){
     let d;try{d=JSON.parse(await readText(f))}catch{skip.push(f.name+"(読めません)");continue}
-    if(d.app!=="seitai-sekine"||!["intake","posture"].includes(d.kind)){skip.push(f.name+"(対象外)");continue}
+    if(d.app!=="seitai-sekine"||!["intake","posture","consent"].includes(d.kind)){skip.push(f.name+"(対象外)");continue}
     await importRecord(d);ok++;
   }
   let msg=`${ok}件のデータを取り込みました。写真 ${photos.length}枚。`;
@@ -266,7 +269,7 @@ async function importRecord(d){
   }
   d.customerId=cid;d.__imported=new Date().toISOString();
   await put("records",{key,...d});
-  await mergeDesk(cid,d.visitId||d.id,ymd(itemMs(d)||Date.now()));
+  if(d.kind!=="consent")await mergeDesk(cid,d.visitId||d.id,ymd(itemMs(d)||Date.now()));
 }
 // 先に受付だけした来院(問診票・姿勢の取り込み前)を、あとから取り込んだ来院と1つにまとめる
 async function mergeDesk(cid,vid,day){
@@ -496,6 +499,7 @@ async function renderDetail(){
     <button class="danger" id="bDel">このお客様を削除</button></p>`;
   h+=await custSummaryHtml(c);
   h+=await customerDeskHtml(c);
+  h+=await custConsentHtml(c,recs);
   if(list.length>1)h+=`<p class="muted small">来院 ${list.length}回(新しい順):${list.map((v,i)=>`<a href="#" data-jump="v${i}">${esc(vdate(v))}${i===0?"(最新)":""}</a>`).join(" ／ ")}</p>`;
   for(let i=0;i<list.length;i++)h+=`<div id="v${i}">`+(await visitHtml(list[i]))+`</div>`;
   if(list.length>1&&list.filter(v=>v.items.some(i=>i.kind==="posture")).length>1)h+=await compareHtml(list);
@@ -509,7 +513,7 @@ async function renderDetail(){
   box.querySelectorAll("[data-tkext]").forEach(b=>b.onclick=async()=>{if(await confirmLeave())extendTicket(c,b.dataset.tkext)});
   box.querySelectorAll("[data-tkref]").forEach(b=>b.onclick=async()=>{if(await confirmLeave())refundTicket(c,b.dataset.tkref)});
   $("bDel").onclick=async()=>{if(!await confirmLeave())return;if(confirm(`${c.name}さんの記録をすべて削除します。元に戻せません。よろしいですか?`)){
-    for(const r of recs)await del("records",r.key);await del("customers",c.key);selected=null;box.innerHTML="";renderList();}};
+    for(const r of [...recs,...await getConsentDocs(c.key)])await del("records",r.key);await del("customers",c.key);selected=null;box.innerHTML="";renderList();}};
   box.querySelectorAll("[data-delvisit]").forEach(b=>b.onclick=async()=>{
     const vs=recs.filter(r=>(r.visitId||r.id)===b.dataset.delvisit);if(!vs.length)return;
     if(!await confirmLeave())return;
@@ -1729,19 +1733,29 @@ function kanaRowOf(k){
   const c=k.charAt(0).replace(/[ぁぃぅぇぉ]/,x=>String.fromCharCode(x.charCodeAt(0)+1));const i=R.findIndex(r=>r.includes(c));
   return i<0?"他":"あかさたなはまやらわ"[i]+"行";
 }
+const CONSENT_KIND={intake:"免責事項同意書",member:"定期メンテナンス会員同意書",ticket:"回数券購入同意書"};
+const consentType=r=>r.kind==="consent"?(r.consent?.type==="ticket"?"ticket":"member"):"intake";
+const consentTitle=r=>r.kind==="consent"&&r.consent?.title||CONSENT_KIND[consentType(r)];
+// お客様ページの「同意書」欄(免責・会員・回数券の署名済みを新しい順に)
+async function custConsentHtml(c,recs){
+  const rs=[...recs.filter(r=>r.kind==="intake"&&r.consent?.signed),...await getConsentDocs(c.key)].sort((a,b)=>toMs(b.consent.signedAt)-toMs(a.consent.signedAt));
+  if(!rs.length)return "";
+  return `<div class="card" style="padding:10px 14px"><b>📁 署名ずみの同意書</b> <span class="muted small">${rs.length}件</span>
+    ${rs.map(r=>{const d=new Date(toMs(r.consent.signedAt)||toMs(r.createdAt));return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><span>${esc(consentTitle(r))}${r.consent.plan?`(${esc(r.consent.plan)})`:""}</span><span class="muted small">${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} 署名</span><button class="ghost" data-conspdf="${esc(r.key)}" style="font-size:.85em">PDFで保存</button></div>`}).join("")}</div>`;
+}
 const safeName=s=>String(s||"").replace(/[\\\/:*?"<>|\s]+/g,"").slice(0,30);
 async function consentPdf(c,r){
-  const lines=consentLines(r),W=1240,H=1754,M=110,pages=[];
+  const lines=consentLines(r),TT=consentTitle(r),W=1240,H=1754,M=110,pages=[];
   let cv,x,y;
   const F='"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif';
   const newPage=()=>{cv=document.createElement("canvas");cv.width=W;cv.height=H;x=cv.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,W,H);x.fillStyle="#222";x.textBaseline="top";pages.push(cv);y=M;
-    x.font=`20px ${F}`;x.fillStyle="#777";x.fillText(`整体セキネ 免責事項同意書　顧客番号 ${c.key}　${pages.length}ページ`,M,40);x.fillStyle="#222"};
+    x.font=`20px ${F}`;x.fillStyle="#777";x.fillText(`整体セキネ ${TT}　顧客番号 ${c.key}　${pages.length}ページ`,M,40);x.fillStyle="#222"};
   const need=h=>{if(y+h>H-M)newPage()};
   // 1文字ずつ折り返す(句読点・閉じかっこは行頭に来ないように前の行へ)
   const wrap=(t,w)=>{const out=[];let cur="";for(const ch of t){if(x.measureText(cur+ch).width>w&&cur){if(/^[、。）」』，．・ー]/.test(ch)){cur+=ch;continue}out.push(cur);cur=ch}else cur+=ch}if(cur)out.push(cur);return out};
   const text=(t,size,ind=0,bold=false,gap=6)=>{x.font=`${bold?"bold ":""}${size}px ${F}`;for(const ln of wrap(t,W-M*2-ind)){need(size+gap);x.fillText(ln,M+ind,y);y+=size+gap}};
   newPage();
-  x.font=`bold 44px ${F}`;x.fillText("免責事項同意書",M,y);y+=70;
+  x.font=`bold 44px ${F}`;x.fillText(TT,M,y);y+=70;
   if(lines)for(const [k,t] of lines){
     if(k==="h"){y+=14;need(40);x.fillStyle="#7ec0d0";x.fillRect(M,y+2,6,28);x.fillStyle="#222";text(t,28,18,true,10)}
     else if(k==="p")text(t,23,0,false,8);
@@ -1753,7 +1767,8 @@ async function consentPdf(c,r){
   const sd=r.consent.signedAt?new Date(r.consent.signedAt):null;
   text(`署名日時　${sd?`${sd.getFullYear()}年${sd.getMonth()+1}月${sd.getDate()}日 ${p2(sd.getHours())}:${p2(sd.getMinutes())}`:"不明"}`,23);
   text(`お名前　${c.name||""}${c.kana?`(${c.kana})`:""}　顧客番号 ${c.key}`,23);
-  text(`施術中の会話の録音　${r.consent.recordingAgreed?(r.consent.recordingAgreedLaterAt?"了承あり(口頭問診の前に署名し直し)":"了承あり"):"了承なし"}`,23);
+  if(r.consent.plan)text(`お申し込み　${r.consent.plan}`,23);
+  if(r.kind!=="consent")text(`施術中の会話の録音　${r.consent.recordingAgreed?(r.consent.recordingAgreedLaterAt?"了承あり(口頭問診の前に署名し直し)":"了承あり"):"了承なし"}`,23);
   text(`文面の版　${r.consent.version||"不明"}`,20);
   const img=async src=>{if(!src)return null;const im=new Image();im.src=src;await im.decode().catch(()=>{});return im.naturalWidth?im:null};
   for(const [lab,src] of [["ご署名",r.consent.signature],["保護者ご署名",r.consent.guardianSignature]]){const im=await img(src);if(!im)continue;
@@ -1777,15 +1792,15 @@ function pdfFromJpegs(imgs){
 }
 // フォルダの中の置き場所: 整体セキネ_同意書/免責事項同意書/2026年/12月/か行_かな_10001_お名前_2026-12-05.pdf
 function consentPath(c,r){const d=new Date(r.consent.signedAt||r.createdAt||Date.now());
-  return `免責事項同意書/${d.getFullYear()}年/${p2(d.getMonth()+1)}月/${kanaRowOf(c.kana||c.name)}_${safeName(String(c.kana||"").replace(/[\u30a1-\u30f6]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0x60)))||"かな未入力"}_${c.key}_${safeName(c.name)}_${ymd(d.getTime())}.pdf`}
+  return `${CONSENT_KIND[consentType(r)]}/${d.getFullYear()}年/${p2(d.getMonth()+1)}月/${kanaRowOf(c.kana||c.name)}_${safeName(String(c.kana||"").replace(/[\u30a1-\u30f6]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0x60)))||"かな未入力"}_${c.key}_${safeName(c.name)}_${ymd(d.getTime())}.pdf`}
 const dlBlob=(b,name)=>{const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)};
 async function saveConsents(){
   const custs=await getAll("customers"),cm=Object.fromEntries(custs.map(c=>[c.key,c]));
-  const rs=(await getAll("records")).filter(r=>r.kind==="intake"&&r.consent?.signed&&cm[r.customerId]).sort((a,b)=>toMs(a.consent.signedAt)-toMs(b.consent.signedAt));
+  const rs=[...(await getAll("records")).filter(r=>r.kind==="intake"&&r.consent?.signed),...await getConsentDocs()].filter(r=>cm[r.customerId]).sort((a,b)=>toMs(a.consent.signedAt)-toMs(b.consent.signedAt));
   const done=new Set((await get("meta","consentSaved"))?.value||[]),fresh=rs.filter(r=>!done.has(r.key));
   if(!rs.length)return alert("署名済みの同意書は、まだありません。");
   const v=await ask(`<h3>📁 同意書の保管</h3><p>署名済みの同意書 <b>${rs.length}件</b>(まだ保管していない分 <b>${fresh.length}件</b>)を、文面とご署名つきのPDFにして、フォルダに整理します。</p>
-    <p class="muted small" style="word-break:keep-all">フォルダの形:<br>整体セキネ_同意書 ＞ 免責事項同意書 ＞ 2026年 ＞ 12月 ＞<br>「さ行_せきねはなこ_10001_関根花子_2026-12-05.pdf」<br>(月の中は五十音順に並びます)</p>
+    <p class="muted small" style="word-break:keep-all">フォルダの形:<br>整体セキネ_同意書 ＞ 免責事項同意書(会員・回数券も別のフォルダ) ＞ 2026年 ＞ 12月 ＞<br>「さ行_せきねはなこ_10001_関根花子_2026-12-05.pdf」<br>(月の中は五十音順に並びます)</p>
     <p class="muted small" style="word-break:keep-all"><b>おすすめは「すべてを保管」</b>です。毎回すべてが入った1つのフォルダになるので、前の「整体セキネ_同意書」フォルダは新しいものと入れ替えるだけで済みます。</p>
     <p style="text-align:right"><button class="ghost" onclick="_done(null)">やめる</button> ${fresh.length&&fresh.length<rs.length?`<button class="ghost" onclick="_done('new')">まだの${fresh.length}件だけ</button> `:""}<button onclick="_done('all')">すべてを保管(${rs.length}件)</button></p>`);
   if(!v)return;
@@ -1794,8 +1809,8 @@ async function saveConsents(){
   const box=$("mbox");$("modal").style.display="flex";
   for(let i=0;i<tgt.length;i++){box.innerHTML=`<p>同意書をPDFにしています… ${i+1} / ${tgt.length}</p>`;const r=tgt[i],c=cm[r.customerId];
     files.push({name:root+consentPath(c,r),data:new Uint8Array(await (await consentPdf(c,r)).arrayBuffer())})}
-  files.push({name:root+"はじめにお読みください.txt",data:enc.encode(`整体セキネ 同意書の保管フォルダ\r\n作成日: ${new Date().toLocaleString("ja-JP")}\r\n件数: ${tgt.length}件\r\n\r\n・免責事項同意書は、問診票アプリ(iPad)で署名したものを、顧客管理アプリでPDFにしたものです。\r\n・年 > 月 > 五十音(ふりがな) の順に並んでいます。ファイル名の数字は顧客番号です。\r\n・会員プラン・回数券の同意書(紙やPDFで署名したもの)は、このフォルダの「会員プラン同意書」「回数券購入同意書」に、同じ名前のつけ方で入れてください。\r\n`)});
-  if(v==="all")for(const d of ["会員プラン同意書","回数券購入同意書"])files.push({name:root+d+"/ここに入れてください.txt",data:enc.encode("会員プラン・回数券の同意書(署名済みのPDFや紙をスキャンしたもの)を、年/月のフォルダに分けて入れてください。\r\n例: 2026年/12月/さ行_せきねはなこ_10001_関根花子_2026-12-05.pdf\r\n")});
+  files.push({name:root+"はじめにお読みください.txt",data:enc.encode(`整体セキネ 同意書の保管フォルダ\r\n作成日: ${new Date().toLocaleString("ja-JP")}\r\n件数: ${tgt.length}件\r\n\r\n・免責事項同意書は、問診票アプリ(iPad)で署名したものを、顧客管理アプリでPDFにしたものです。\r\n・年 > 月 > 五十音(ふりがな) の順に並んでいます。ファイル名の数字は顧客番号です。\r\n・定期メンテナンス会員・回数券の同意書は、iPadで署名したものがそれぞれ「定期メンテナンス会員同意書」「回数券購入同意書」に入ります。紙で署名したものは、スキャンして同じ名前のつけ方で入れてください。\r\n`)});
+  if(v==="all")for(const d of ["定期メンテナンス会員同意書","回数券購入同意書"])if(!files.some(f=>f.name.startsWith(root+d+"/")))files.push({name:root+d+"/ここに入れてください.txt",data:enc.encode("iPadで署名した同意書は、ここに年/月のフォルダで入ります。紙で署名したものはスキャンして、年/月のフォルダに分けて入れてください。\r\n例: 2026年/12月/さ行_せきねはなこ_10001_関根花子_2026-12-05.pdf\r\n")});
   $("modal").style.display="none";
   dlBlob(makeZip(files),(v==="new"?`整体セキネ_同意書_追加分_${ymd(Date.now())}`:`整体セキネ_同意書_${ymd(Date.now())}`)+".zip");
   await put("meta",{key:"consentSaved",value:[...new Set([...done,...tgt.map(r=>r.key)])]});
@@ -2043,7 +2058,7 @@ $("bSales").onclick=()=>exportSales();
 $("bHome").onclick=async()=>{if(!await confirmLeave())return;selected=null;homeDay=ymd(Date.now());await renderList();renderHome()};
 $("bBackup").onclick=async()=>{
   const dump={app:"seitai-sekine-backup",v:1,at:new Date().toISOString()};
-  for(const s of STORES)dump[s]=(await getAll(s)).filter(o=>!(s==="meta"&&String(o.key).startsWith("d:")));
+  for(const s of STORES)dump[s]=(await getAllRaw(s)).filter(o=>!(s==="meta"&&String(o.key).startsWith("d:")));
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(dump)],{type:"application/json"}));
   a.download=`顧客管理バックアップ_${new Date().toISOString().slice(0,10)}.json`;a.click();
 };
