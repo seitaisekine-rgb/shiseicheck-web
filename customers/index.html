@@ -143,7 +143,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月6日 22:13';
+const APP_VER='2026年12月6日 22:17';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -1398,7 +1398,7 @@ async function forecastHtml(D,now){
   const cash=+fin.cash||0;
   let h=`<div class="card" id="fcBox" style="border-top-color:#8b5cf6"><h3>🔮 これからの見通し <small class="muted">このままの売上が続くと…</small></h3>
     <p style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 8px"><button class="ghost" id="fcMf">マネーフォワードの仕訳帳を読み込む</button><input type="file" id="fcFile" accept=".csv,text/csv" hidden><button class="ghost" id="fcFin">手元のお金・生活費を入れる</button></p>
-    ${drawSet?"":`<p style="margin:0 0 8px;color:var(--warn)">✍️ 毎月の生活費がまだ入っていないので、生活費0円で計算しています。「手元のお金・生活費を入れる」で入れてください(帳簿の事業主貸は振替や返済も混ざるので使いません)。</p>`}
+    ${drawSet?"":`<p style="margin:0 0 8px;color:var(--warn)">✍️ 毎月の生活費がまだ入っていません。「手元のお金・生活費を入れる」で入れてください(帳簿の事業主貸は振替や返済も混ざるので使いません)。</p>`}
     <p class="muted small" style="margin:0 0 8px">${book.at?`読み込み済み: ${esc(Object.keys(book.months).sort()[0].replace("-","年"))}月〜${esc(Object.keys(book.months).sort().slice(-1)[0].replace("-","年"))}月の帳簿(${esc(new Date(book.at).toLocaleDateString("ja-JP"))})。`:"マネーフォワードの「仕訳帳」をCSVで書き出して読み込むと、支出がわかります。"}月に1回、最新の分を読み込むと見通しが正確になります。</p>`;
   if(have.length<2||(!expM&&!drawM)){
     h+=`<div class="weather"><div class="wi">🔭</div><div><div class="wm">見通しを出すには、もう少し材料が必要です</div>
@@ -1414,11 +1414,13 @@ async function forecastHtml(D,now){
   const fixOut=fixM+drawM+loanM; // 売上に関係なく毎月出ていくお金
   const need=Math.round(fixOut/(1-vr)); // 黒字に必要な売上(生活費・返済を含む損益分岐点)
   const beBiz=Math.round(fixM/(1-vr)); // 事業としての損益分岐点(生活費を除く)
-  const outOf=sales=>Math.round(fixOut+sales*vr);const out=outOf(base);
+  // 生活費は、事業の利益が出た分からだけ受け取る(足りない分は院長の生活防衛資金から。事業のお金からは出さない)
+  const bizOut=sales=>Math.round(fixM+loanM+sales*vr),payDraw=sales=>Math.min(drawM,Math.max(0,sales-bizOut(sales)));
+  const outOf=sales=>bizOut(sales)+payDraw(sales);const out=outOf(base);
   const fut=Array.from({length:12},(_,i)=>{const m=addM(curM,i);return {m,sales:Math.max(0,Math.round(base+slope*(i+1)))}});
   let bal=cash,zero="";const balA=fut.map(x=>{bal+=x.sales-outOf(x.sales);if(bal<0&&!zero)zero=x.m;return bal});
-  const prof=fut[0].sales-outOf(fut[0].sales),per=D.visits.length?(()=>{const s=bizStats(D,ymd(Date.now()-364*864e5),now);return s.treated?s.sales/s.treated:11000})():11000;
-  const lack=Math.max(0,need-fut[0].sales);
+  const prof=fut[0].sales-bizOut(fut[0].sales),short=Math.max(0,drawM-payDraw(fut[0].sales)),per=D.visits.length?(()=>{const s=bizStats(D,ymd(Date.now()-364*864e5),now);return s.treated?s.sales/s.treated:11000})():11000;
+  const lack=Math.max(0,need-fut[0].sales); // 生活費まで事業でまかなうのに足りない売上
   let lv,w,msg;
   if(prof>=0&&slope>=0){lv="good";w="😊";msg="今のペースなら黒字が続く見込みです。"}
   else if(prof>=0){lv="ok";w="🙂";msg=`黒字ですが、売上が少しずつ下がっています(1か月に約${yen(Math.round(-slope))})。`}
@@ -1428,13 +1430,14 @@ async function forecastHtml(D,now){
   const LV={good:["#16a34a","安心"],ok:["#65a30d","まずまず"],warn:["#f59e0b","注意"],alert:["#ea580c","警戒"],danger:["#dc2626","閉店の危険"]};
   h+=`<div class="weather" style="background:linear-gradient(120deg,${LV[lv][0]}33,${LV[lv][0]}11);border-color:${LV[lv][0]}"><div class="wi">${w}</div><div>
     <div class="wm"><span class="lvl" style="background:${LV[lv][0]}">${LV[lv][1]}</span> ${msg}</div>
-    ${lack?`<div class="wt">💡 黒字にするには、月にあと <b>${yen(lack)}</b>(施術 約${Math.ceil(lack/per)}回分)の売上が必要です。</div>`:""}
+    ${short?`<div class="wt">🛟 生活費 ${yen(drawM)} のうち <b>${yen(short)}</b> は、事業の利益が足りないので生活防衛資金から出す見込みです。</div>`:drawM?`<div class="wt">🎉 生活費 ${yen(drawM)} を事業の利益から受け取れる見込みです。</div>`:""}
+    ${lack?`<div class="wt">💡 生活費まで事業でまかなうには、月にあと <b>${yen(lack)}</b>(施術 約${Math.ceil(lack/per)}回分)の売上が必要です。</div>`:""}
     ${zero?`<div class="wt">💡 回数券のおすすめや、しばらく来ていない方へのお声がけ、広告の見直しを早めに。</div>`:""}</div></div>`;
   h+=`<div class="meter">${["good","ok","warn","alert","danger"].map(k=>`<span style="background:${LV[k][0]};opacity:${k===lv?1:.25}">${LV[k][1]}</span>`).join("")}</div>`;
   h+=`<div class="kpis sm">
     <div class="kpi"><div class="kic">📈</div><div class="kn">来月の売上の見込み</div><div class="kv">${yen(fut[0].sales)}</div><div class="ks">直近3か月の平均 ${yen(Math.round(base))}</div></div>
-    <div class="kpi"><div class="kic">💸</div><div class="kn">毎月出ていくお金(来月)</div><div class="kv">${yen(outOf(fut[0].sales))}</div><div class="ks">固定費 ${yen(fixM)}・変動費 ${yen(Math.round(fut[0].sales*vr))}・生活費 ${yen(drawM)}${loanM?`・返済 ${yen(loanM)}`:""}</div></div>
-    <div class="kpi ${prof>=0?"good":"alert"}"><div class="kic">${prof>=0?"🟢":"🔴"}</div><div class="kn">月の残り(見込み)</div><div class="kv">${prof>=0?"+":"−"}${yen(Math.abs(prof))}</div><div class="ks">売上 − 出ていくお金</div></div>
+    <div class="kpi"><div class="kic">💸</div><div class="kn">毎月出ていくお金(来月)</div><div class="kv">${yen(outOf(fut[0].sales))}</div><div class="ks">固定費 ${yen(fixM)}・変動費 ${yen(Math.round(fut[0].sales*vr))}・生活費 ${yen(payDraw(fut[0].sales))}${loanM?`・返済 ${yen(loanM)}`:""}</div></div>
+    <div class="kpi ${prof>=0?"good":"alert"}"><div class="kic">${prof>=0?"🟢":"🔴"}</div><div class="kn">事業の利益(見込み)</div><div class="kv">${prof>=0?"+":"−"}${yen(Math.abs(prof))}</div><div class="ks">売上 − 固定費・変動費${loanM?"・返済":""}(生活費はここから)</div></div>
     <div class="kpi"><div class="kic">🏠</div><div class="kn">固定費(月)</div><div class="kv">${yen(fixM)}</div><div class="ks">売上に関係なくかかる費用</div></div>
     <div class="kpi"><div class="kic">🧴</div><div class="kn">変動費率</div><div class="kv">${Math.round(vr*1000)/10}%</div><div class="ks">売上1万円ごとに ${yen(Math.round(vr*10000))}(月 約${yen(varM)})</div></div>
     <div class="kpi"><div class="kic">⚖️</div><div class="kn">損益分岐点の売上</div><div class="kv">${yen(beBiz)}</div><div class="ks">生活費${loanM?"・返済":""}も含めると <b>${yen(need)}</b>(施術 約${Math.ceil(need/per)}回)</div></div>
@@ -1465,7 +1468,7 @@ async function forecastHtml(D,now){
     const li=k=>Object.entries(acc).filter(([a,v])=>v>0&&costKind(a,ct)===k).sort((p,q)=>q[1]-p[1]);
     const blk=(t,k,col)=>{const r=li(k);return `<div><h4 style="margin:8px 0 4px">${t} <small class="muted">月平均 ${yen(r.filter(([a])=>a!=="減価償却費").reduce((s,[,v])=>s+v,0))}</small></h4>${r.length?hbars(r.map(([a,v])=>[a+(a==="減価償却費"?"(お金は出ない)":""),Math.round(v),`${a} 月平均 ${yen(Math.round(v))}`,col])):`<p class="muted small">なし</p>`}</div>`};
     h+=`<details open><summary>固定費と変動費の内訳(直近${bm.length}か月の平均) <button class="ghost" id="fcKind" style="font-size:.8em;padding:2px 10px;margin-left:6px">分け方を直す</button></summary><div class="two">${blk("🏠 固定費","f","#6366f1")}${blk("🧴 変動費","v","#f97316")}</div></details>`}
-  h+=`<p class="muted small" style="margin:6px 0 0">見込みは、直近の売上の平均と増減の勢いから出した目安です。固定費・変動費は帳簿の直近6か月の平均(減価償却費は除く)で、変動費は売上に合わせて増減させています。生活費は院長が入れた額です(帳簿の事業主貸は振替や返済も混ざるため使いません)。</p></div>`;
+  h+=`<p class="muted small" style="margin:6px 0 0">見込みは、直近の売上の平均と増減の勢いから出した目安です。固定費・変動費は帳簿の直近6か月の平均(減価償却費は除く)で、変動費は売上に合わせて増減させています。生活費は院長が入れた額を、事業の利益が出た分からだけ受け取る計算です(足りない分は生活防衛資金から出すので、手元のお金の線には入れません。帳簿の事業主貸は使いません)。</p></div>`;
   return h;
 }
 async function editFin(){
