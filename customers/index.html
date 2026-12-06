@@ -143,7 +143,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月6日 19:32';
+const APP_VER='2026年12月6日 21:53';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -964,6 +964,13 @@ async function editDesk(c,visitId,dDef,tDef){
   if(use&&!useOpts.some(o=>o[0]===use))useOpts.push([use,cur?.useName||"(前に選んだ回数券)"]);
   const opt=(o,v)=>Object.entries(o).map(([k,t])=>`<option value="${k}" ${k===v?"selected":""}>${esc(t)}</option>`).join("");
   const uf=unpaidFees(all).filter(x=>!cur||x.src!==cur.key);
+  // 回数券・会員の同意書は1人1回の署名。お会計に回数券の購入や入会金があるとき、署名ずみかを出す
+  const cdocs=await getConsentDocs(c.key),sgn=t=>cdocs.filter(r=>consentType(r)===t).sort((a,b)=>toMs(a.consent.signedAt)-toMs(b.consent.signedAt))[0];
+  const signNote=()=>{const its=[...B.querySelectorAll(".dl [data-f=item]")].map(x=>x.value),out=[];
+    for(const [t,on,nm] of [["ticket",its.some(k=>ITEMS[k]?.tk),"回数券購入同意書"],["member",its.includes("join"),"会員プラン入会同意書"]]){if(!on)continue;const r=sgn(t);
+      out.push(r?`<span style="color:var(--ok,#2e7d32)">✅ ${nm}は署名ずみです(${new Date(toMs(r.consent.signedAt)).toLocaleDateString("ja-JP")})。もう一度の署名はいりません。</span>`
+        :`<span style="color:var(--warn)">✍️ ${nm}がまだです。iPadの問診票アプリのトップ画面で署名をお願いします(1人1回だけ)。</span>`)}
+    $("dSign").innerHTML=out.join("<br>")};
   const lineRow=l=>`<div class="dl" ${l.feeFor?`data-fee="${esc(l.feeFor)}"`:""} style="display:flex;gap:6px;margin:4px 0;align-items:center">
     <select data-f="item" style="flex:2">${opt(Object.fromEntries(Object.entries(ITEMS).filter(([k,x])=>!x.hide||k===l.item).map(([k,x])=>[k,x.n])),l.item)}</select>
     <input type="number" data-f="amount" value="${+l.amount||0}" step="100" style="width:96px">
@@ -979,11 +986,11 @@ async function editDesk(c,visitId,dDef,tDef){
     ${uf.length?`<div style="margin:0 0 8px;padding:6px 10px;border-left:6px solid var(--warn);background:rgba(192,87,43,.1);border-radius:6px"><b>前回の分をまだいただいていません</b>${uf.map(x=>`<div>${esc(feeText(x))} <button class="ghost" data-addfee="${esc(x.key)}" data-it="${x.item}" data-amt="${+x.amount}" style="font-size:.8em;padding:2px 8px">お会計に足す</button></div>`).join("")}</div>`:""}
     <p>回数券・会員分から1回使う <select id="dU" style="max-width:100%">${useOpts.map(([k,t])=>`<option value="${esc(k)}" ${k===use?"selected":""}>${esc(t)}</option>`).join("")}</select></p>
     <div><b>お会計</b><div id="dLines">${lines.map(lineRow).join("")}</div>
-      <button class="ghost" id="dAdd" style="font-size:.85em">＋ 行を足す</button> <b id="dTot" style="float:right"></b></div>
+      <button class="ghost" id="dAdd" style="font-size:.85em">＋ 行を足す</button> <b id="dTot" style="float:right"></b><p id="dSign" class="small" style="margin:6px 0 0"></p></div>
     <p>メモ<input type="text" id="dN" value="${esc(cur?.note||"")}" placeholder="例 電話で連絡あり・次回の予約 など(任意)"></p>
     <p style="text-align:right">${cur?`<button class="danger" onclick="_done('del')" style="float:left">この受付を消す</button>`:""}<button class="ghost" onclick="_done(null)">やめる</button> <button id="dOk">保存</button></p>`);
   const B=$("mbox");
-  const tot=()=>{$("dTot").textContent="合計 "+yen([...B.querySelectorAll(".dl [data-f=amount]")].reduce((s,x)=>s+(+x.value||0),0))};
+  const tot=()=>{$("dTot").textContent="合計 "+yen([...B.querySelectorAll(".dl [data-f=amount]")].reduce((s,x)=>s+(+x.value||0),0));signNote()};
   const wire=()=>{B.querySelectorAll(".dl").forEach(d=>{
     d.querySelector("[data-f=item]").onchange=e=>{d.querySelector("[data-f=amount]").value=ITEMS[e.target.value]?.p||0;const m=d.querySelector("[data-f=method]");if(m.value!=="cash")m.value=payDef(e.target.value);tot()};
     d.querySelector("[data-f=amount]").oninput=tot;
@@ -1741,7 +1748,7 @@ async function custConsentHtml(c,recs){
   const rs=[...recs.filter(r=>r.kind==="intake"&&r.consent?.signed),...await getConsentDocs(c.key)].sort((a,b)=>toMs(b.consent.signedAt)-toMs(a.consent.signedAt));
   if(!rs.length)return "";
   return `<div class="card" style="padding:10px 14px"><b>📁 署名ずみの同意書</b> <span class="muted small">${rs.length}件</span>
-    ${rs.map(r=>{const d=new Date(toMs(r.consent.signedAt)||toMs(r.createdAt));return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><span>${esc(consentTitle(r))}${r.consent.plan?`(${esc(r.consent.plan)})`:""}</span><span class="muted small">${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} 署名</span><button class="ghost" data-conspdf="${esc(r.key)}" style="font-size:.85em">PDFで保存</button></div>`}).join("")}</div>`;
+    ${rs.map(r=>{const d=new Date(toMs(r.consent.signedAt)||toMs(r.createdAt));return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><span>${esc(consentTitle(r))}</span><span class="muted small">${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} 署名</span><button class="ghost" data-conspdf="${esc(r.key)}" style="font-size:.85em">PDFで保存</button></div>`}).join("")}</div>`;
 }
 const safeName=s=>String(s||"").replace(/[\\\/:*?"<>|\s]+/g,"").slice(0,30);
 async function consentPdf(c,r){
@@ -1767,7 +1774,6 @@ async function consentPdf(c,r){
   const sd=r.consent.signedAt?new Date(r.consent.signedAt):null;
   text(`署名日時　${sd?`${sd.getFullYear()}年${sd.getMonth()+1}月${sd.getDate()}日 ${p2(sd.getHours())}:${p2(sd.getMinutes())}`:"不明"}`,23);
   text(`お名前　${c.name||""}${c.kana?`(${c.kana})`:""}　顧客番号 ${c.key}`,23);
-  if(r.consent.plan&&!(lines||[]).some(l=>/ご購入の回数券/.test(l[1]||"")))text(`お申し込み　${r.consent.plan}`,23);
   if(r.kind!=="consent")text(`施術中の会話の録音　${r.consent.recordingAgreed?(r.consent.recordingAgreedLaterAt?"了承あり(口頭問診の前に署名し直し)":"了承あり"):"了承なし"}`,23);
   text(`文面の版　${r.consent.version||"不明"}`,20);
   const img=async src=>{if(!src)return null;const im=new Image();im.src=src;await im.decode().catch(()=>{});return im.naturalWidth?im:null};
