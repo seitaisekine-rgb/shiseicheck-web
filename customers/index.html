@@ -1777,7 +1777,7 @@ function pdfFromJpegs(imgs){
 }
 // フォルダの中の置き場所: 整体セキネ_同意書/免責事項同意書/2026年/12月/か行_かな_10001_お名前_2026-12-05.pdf
 function consentPath(c,r){const d=new Date(r.consent.signedAt||r.createdAt||Date.now());
-  return `免責事項同意書/${d.getFullYear()}年/${p2(d.getMonth()+1)}月/${kanaRowOf(c.kana||c.name)}_${safeName(c.kana)||"かな未入力"}_${c.key}_${safeName(c.name)}_${ymd(d.getTime())}.pdf`}
+  return `免責事項同意書/${d.getFullYear()}年/${p2(d.getMonth()+1)}月/${kanaRowOf(c.kana||c.name)}_${safeName(String(c.kana||"").replace(/[\u30a1-\u30f6]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0x60)))||"かな未入力"}_${c.key}_${safeName(c.name)}_${ymd(d.getTime())}.pdf`}
 const dlBlob=(b,name)=>{const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)};
 async function saveConsents(){
   const custs=await getAll("customers"),cm=Object.fromEntries(custs.map(c=>[c.key,c]));
@@ -1785,7 +1785,7 @@ async function saveConsents(){
   const done=new Set((await get("meta","consentSaved"))?.value||[]),fresh=rs.filter(r=>!done.has(r.key));
   if(!rs.length)return alert("署名済みの同意書は、まだありません。");
   const v=await ask(`<h3>📁 同意書の保管</h3><p>署名済みの同意書 <b>${rs.length}件</b>(まだ保管していない分 <b>${fresh.length}件</b>)を、文面とご署名つきのPDFにして、フォルダに整理します。</p>
-    <p class="muted small" style="word-break:keep-all">フォルダの形:<br>整体セキネ_同意書 ＞ 免責事項同意書 ＞ 2026年 ＞ 12月 ＞<br>「か行_せきねはなこ_10001_関根花子_2026-12-05.pdf」<br>(月の中は五十音順に並びます)</p>
+    <p class="muted small" style="word-break:keep-all">フォルダの形:<br>整体セキネ_同意書 ＞ 免責事項同意書 ＞ 2026年 ＞ 12月 ＞<br>「さ行_せきねはなこ_10001_関根花子_2026-12-05.pdf」<br>(月の中は五十音順に並びます)</p>
     <p class="muted small" style="word-break:keep-all"><b>おすすめは「すべてを保管」</b>です。毎回すべてが入った1つのフォルダになるので、前の「整体セキネ_同意書」フォルダは新しいものと入れ替えるだけで済みます。</p>
     <p style="text-align:right"><button class="ghost" onclick="_done(null)">やめる</button> ${fresh.length&&fresh.length<rs.length?`<button class="ghost" onclick="_done('new')">まだの${fresh.length}件だけ</button> `:""}<button onclick="_done('all')">すべてを保管(${rs.length}件)</button></p>`);
   if(!v)return;
@@ -1795,7 +1795,7 @@ async function saveConsents(){
   for(let i=0;i<tgt.length;i++){box.innerHTML=`<p>同意書をPDFにしています… ${i+1} / ${tgt.length}</p>`;const r=tgt[i],c=cm[r.customerId];
     files.push({name:root+consentPath(c,r),data:new Uint8Array(await (await consentPdf(c,r)).arrayBuffer())})}
   files.push({name:root+"はじめにお読みください.txt",data:enc.encode(`整体セキネ 同意書の保管フォルダ\r\n作成日: ${new Date().toLocaleString("ja-JP")}\r\n件数: ${tgt.length}件\r\n\r\n・免責事項同意書は、問診票アプリ(iPad)で署名したものを、顧客管理アプリでPDFにしたものです。\r\n・年 > 月 > 五十音(ふりがな) の順に並んでいます。ファイル名の数字は顧客番号です。\r\n・会員プラン・回数券の同意書(紙やPDFで署名したもの)は、このフォルダの「会員プラン同意書」「回数券購入同意書」に、同じ名前のつけ方で入れてください。\r\n`)});
-  if(v==="all")for(const d of ["会員プラン同意書","回数券購入同意書"])files.push({name:root+d+"/ここに入れてください.txt",data:enc.encode("会員プラン・回数券の同意書(署名済みのPDFや紙をスキャンしたもの)を、年/月のフォルダに分けて入れてください。\r\n例: 2026年/12月/か行_せきねはなこ_10001_関根花子_2026-12-05.pdf\r\n")});
+  if(v==="all")for(const d of ["会員プラン同意書","回数券購入同意書"])files.push({name:root+d+"/ここに入れてください.txt",data:enc.encode("会員プラン・回数券の同意書(署名済みのPDFや紙をスキャンしたもの)を、年/月のフォルダに分けて入れてください。\r\n例: 2026年/12月/さ行_せきねはなこ_10001_関根花子_2026-12-05.pdf\r\n")});
   $("modal").style.display="none";
   dlBlob(makeZip(files),(v==="new"?`整体セキネ_同意書_追加分_${ymd(Date.now())}`:`整体セキネ_同意書_${ymd(Date.now())}`)+".zip");
   await put("meta",{key:"consentSaved",value:[...new Set([...done,...tgt.map(r=>r.key)])]});
