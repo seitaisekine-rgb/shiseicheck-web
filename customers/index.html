@@ -143,7 +143,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月6日 22:11';
+const APP_VER='2026年12月6日 22:13';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -1393,7 +1393,8 @@ async function forecastHtml(D,now){
   const bmS=avg(bm.map(m=>Math.max(book.months[m]?.sales||0,bizStats(D,m+"-01",lastDayOf(m)).sales)));
   const vr=bmS?Math.min(varM/bmS,.9):0; // 変動費率=変動費÷売上
   const drawSet=fin.draw!==undefined&&fin.draw!=="",drawM=drawSet?+fin.draw:0;
-  const loanM=bm.length?Math.round(avg(bm.map(m=>book.months[m].loan||0))):0;
+  // 返済は、いちばん新しい月にも返済があるときだけ続くと見る(完済したら0)
+  const loanM=bm.length&&(book.months[bm[bm.length-1]].loan||0)>0?Math.round(avg(bm.map(m=>book.months[m].loan||0))):0;
   const cash=+fin.cash||0;
   let h=`<div class="card" id="fcBox" style="border-top-color:#8b5cf6"><h3>🔮 これからの見通し <small class="muted">このままの売上が続くと…</small></h3>
     <p style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 8px"><button class="ghost" id="fcMf">マネーフォワードの仕訳帳を読み込む</button><input type="file" id="fcFile" accept=".csv,text/csv" hidden><button class="ghost" id="fcFin">手元のお金・生活費を入れる</button></p>
@@ -1471,7 +1472,7 @@ async function editFin(){
   const f=(await get("meta","fin"))?.value||{};
   const v=await ask(`<h3>手元のお金・生活費</h3>
     <p>手元のお金(事業用の預金と現金の合計)<br><input type="text" inputmode="numeric" id="f1" value="${f.cash||""}" placeholder="例 1500000"> 円</p>
-    <p>毎月の生活費として事業から引き出す額<br><input type="text" inputmode="numeric" id="f2" value="${f.draw??""}" placeholder="例 250000(借金の返済も生活費から払うなら含める)"> 円</p>
+    <p>毎月の生活費として事業から引き出す額<br><input type="text" inputmode="numeric" id="f2" value="${f.draw??""}" placeholder="例 150000"> 円</p>
     <p>月の支出(帳簿を読み込んでいないときだけ使います)<br><input type="text" inputmode="numeric" id="f3" value="${f.exp||""}" placeholder="例 250000"> 円</p>
     <p class="muted small">このMacの中だけに保存します。手元のお金は、ときどき入れ直してください。</p>
     <p style="text-align:right"><button class="ghost" onclick="_done(null)">やめる</button> <button onclick="_done([f1.value,f2.value,f3.value])">保存</button></p>`);
