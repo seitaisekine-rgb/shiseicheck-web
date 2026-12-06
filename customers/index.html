@@ -143,7 +143,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月6日 22:17';
+const APP_VER='2026年12月6日 22:33';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -1411,15 +1411,21 @@ async function forecastHtml(D,now){
   const xs=last.map((_,i)=>i),mx=avg(xs),my=avg(last.map(x=>x.sales));
   let slope=xs.reduce((s,x,i)=>s+(x-mx)*(last[i].sales-my),0)/(xs.reduce((s,x)=>s+(x-mx)**2,0)||1);
   slope=Math.max(Math.min(slope,base*.08),-base*.08); // 極端な伸び・落ち込みは1か月8%までに抑える
-  const fixOut=fixM+drawM+loanM; // 売上に関係なく毎月出ていくお金
-  const need=Math.round(fixOut/(1-vr)); // 黒字に必要な売上(生活費・返済を含む損益分岐点)
+  // 利益の配分(帳簿管理チャットの回答 2026-12-06): ①運転資金を目標(固定費の◯か月分)まで ②税金・保険料の取り分け(利益の◯%) ③生活費 ④使った生活防衛資金の補てん ⑤広告・設備 ⑥共済・iDeCo
+  const taxR=(fin.taxR===undefined||fin.taxR===""?25:+fin.taxR)/100,runM=fin.runM===undefined||fin.runM===""?3:+fin.runM;
+  const runTarget=Math.round((fixM+loanM)*runM);
+  const need=Math.round((fixM+loanM+drawM/(1-taxR))/(1-vr)); // 税金の取り分けのあと、生活費まで受け取れる売上
   const beBiz=Math.round(fixM/(1-vr)); // 事業としての損益分岐点(生活費を除く)
   // 生活費は、事業の利益が出た分からだけ受け取る(足りない分は院長の生活防衛資金から。事業のお金からは出さない)
-  const bizOut=sales=>Math.round(fixM+loanM+sales*vr),payDraw=sales=>Math.min(drawM,Math.max(0,sales-bizOut(sales)));
-  const outOf=sales=>bizOut(sales)+payDraw(sales);const out=outOf(base);
+  const bizOut=sales=>Math.round(fixM+loanM+sales*vr);
+  // b=その月の初めの手元のお金。手元のお金が未入力なら運転資金の積み増しは計算しない
+  const alloc=(sales,b)=>{const pf=sales-bizOut(sales),pos=Math.max(0,pf);let rest=pos;
+    const run=cash?Math.min(rest,Math.max(0,runTarget-b)):0;rest-=run;const tax=Math.min(rest,Math.round(pos*taxR));rest-=tax;const draw=Math.min(drawM,rest);rest-=draw;return {pf,tax,run,draw,rest}};
   const fut=Array.from({length:12},(_,i)=>{const m=addM(curM,i);return {m,sales:Math.max(0,Math.round(base+slope*(i+1)))}});
-  let bal=cash,zero="";const balA=fut.map(x=>{bal+=x.sales-outOf(x.sales);if(bal<0&&!zero)zero=x.m;return bal});
-  const prof=fut[0].sales-bizOut(fut[0].sales),short=Math.max(0,drawM-payDraw(fut[0].sales)),per=D.visits.length?(()=>{const s=bizStats(D,ymd(Date.now()-364*864e5),now);return s.treated?s.sales/s.treated:11000})():11000;
+  // 手元のお金(事業用)の線: 税金・保険料の取り分けと生活費は事業から出ていく。運転資金の積み増しと残りは手元に残る
+  let bal=cash,zero="";const balA=fut.map(x=>{const a=alloc(x.sales,bal);bal+=a.pf-a.tax-a.draw;if(bal<0&&!zero)zero=x.m;return bal});
+  const a0=alloc(fut[0].sales,cash),outNext=bizOut(fut[0].sales)+a0.tax+a0.draw;
+  const prof=a0.pf,short=Math.max(0,drawM-a0.draw),per=D.visits.length?(()=>{const s=bizStats(D,ymd(Date.now()-364*864e5),now);return s.treated?s.sales/s.treated:11000})():11000;
   const lack=Math.max(0,need-fut[0].sales); // 生活費まで事業でまかなうのに足りない売上
   let lv,w,msg;
   if(prof>=0&&slope>=0){lv="good";w="😊";msg="今のペースなら黒字が続く見込みです。"}
@@ -1430,18 +1436,26 @@ async function forecastHtml(D,now){
   const LV={good:["#16a34a","安心"],ok:["#65a30d","まずまず"],warn:["#f59e0b","注意"],alert:["#ea580c","警戒"],danger:["#dc2626","閉店の危険"]};
   h+=`<div class="weather" style="background:linear-gradient(120deg,${LV[lv][0]}33,${LV[lv][0]}11);border-color:${LV[lv][0]}"><div class="wi">${w}</div><div>
     <div class="wm"><span class="lvl" style="background:${LV[lv][0]}">${LV[lv][1]}</span> ${msg}</div>
-    ${short?`<div class="wt">🛟 生活費 ${yen(drawM)} のうち <b>${yen(short)}</b> は、事業の利益が足りないので生活防衛資金から出す見込みです。</div>`:drawM?`<div class="wt">🎉 生活費 ${yen(drawM)} を事業の利益から受け取れる見込みです。</div>`:""}
+    ${short?`<div class="wt">🛟 生活費 ${yen(drawM)} のうち <b>${yen(short)}</b> は、${a0.run?"運転資金と税金の取り分けを先にするため":"事業の利益が足りないので"}生活防衛資金から出す見込みです。</div>`:drawM?`<div class="wt">🎉 生活費 ${yen(drawM)} を事業の利益から受け取れる見込みです。</div>`:""}
     ${lack?`<div class="wt">💡 生活費まで事業でまかなうには、月にあと <b>${yen(lack)}</b>(施術 約${Math.ceil(lack/per)}回分)の売上が必要です。</div>`:""}
     ${zero?`<div class="wt">💡 回数券のおすすめや、しばらく来ていない方へのお声がけ、広告の見直しを早めに。</div>`:""}</div></div>`;
   h+=`<div class="meter">${["good","ok","warn","alert","danger"].map(k=>`<span style="background:${LV[k][0]};opacity:${k===lv?1:.25}">${LV[k][1]}</span>`).join("")}</div>`;
   h+=`<div class="kpis sm">
     <div class="kpi"><div class="kic">📈</div><div class="kn">来月の売上の見込み</div><div class="kv">${yen(fut[0].sales)}</div><div class="ks">直近3か月の平均 ${yen(Math.round(base))}</div></div>
-    <div class="kpi"><div class="kic">💸</div><div class="kn">毎月出ていくお金(来月)</div><div class="kv">${yen(outOf(fut[0].sales))}</div><div class="ks">固定費 ${yen(fixM)}・変動費 ${yen(Math.round(fut[0].sales*vr))}・生活費 ${yen(payDraw(fut[0].sales))}${loanM?`・返済 ${yen(loanM)}`:""}</div></div>
+    <div class="kpi"><div class="kic">💸</div><div class="kn">毎月出ていくお金(来月)</div><div class="kv">${yen(outNext)}</div><div class="ks">固定費 ${yen(fixM)}・変動費 ${yen(Math.round(fut[0].sales*vr))}・税金の取り分け ${yen(a0.tax)}・生活費 ${yen(a0.draw)}${loanM?`・返済 ${yen(loanM)}`:""}</div></div>
     <div class="kpi ${prof>=0?"good":"alert"}"><div class="kic">${prof>=0?"🟢":"🔴"}</div><div class="kn">事業の利益(見込み)</div><div class="kv">${prof>=0?"+":"−"}${yen(Math.abs(prof))}</div><div class="ks">売上 − 固定費・変動費${loanM?"・返済":""}(生活費はここから)</div></div>
     <div class="kpi"><div class="kic">🏠</div><div class="kn">固定費(月)</div><div class="kv">${yen(fixM)}</div><div class="ks">売上に関係なくかかる費用</div></div>
     <div class="kpi"><div class="kic">🧴</div><div class="kn">変動費率</div><div class="kv">${Math.round(vr*1000)/10}%</div><div class="ks">売上1万円ごとに ${yen(Math.round(vr*10000))}(月 約${yen(varM)})</div></div>
-    <div class="kpi"><div class="kic">⚖️</div><div class="kn">損益分岐点の売上</div><div class="kv">${yen(beBiz)}</div><div class="ks">生活費${loanM?"・返済":""}も含めると <b>${yen(need)}</b>(施術 約${Math.ceil(need/per)}回)</div></div>
+    <div class="kpi"><div class="kic">⚖️</div><div class="kn">損益分岐点の売上</div><div class="kv">${yen(beBiz)}</div><div class="ks">税金の取り分け・生活費${loanM?"・返済":""}も含めると <b>${yen(need)}</b>(施術 約${Math.ceil(need/per)}回)</div></div>
     <div class="kpi ${zero?"alert":""}"><div class="kic">🏦</div><div class="kn">手元のお金</div><div class="kv">${cash?yen(cash):"未入力"}</div><div class="ks">${cash?(zero?`${ymj(zero)}ごろに0円`:`1年後 ${yen(balA[11])}`):"「手元のお金」を入れてください"}</div></div></div>`;
+  // 利益の配分(来月の見込み)
+  {const steps=[["🏦","運転資金を貯める",a0.run,cash?(cash>=runTarget?`目標 ${yen(runTarget)}(固定費の${runM}か月分)に届いています`:`目標 ${yen(runTarget)}(固定費の${runM}か月分)まであと ${yen(runTarget-cash)}`):"手元のお金を入れると計算します"],
+      ["🧾","税金・保険料の取り分け",a0.tax,`利益の${Math.round(taxR*100)}%(所得税・住民税・国保・年金。国保と住民税は翌年に請求)`],
+      ["🏠","生活費",a0.draw,drawM?(short?`${yen(drawM)}のうち ${yen(short)} は生活防衛資金から`:`${yen(drawM)} 受け取れます`):"生活費を入れると計算します"],
+      ["🛟","使った生活防衛資金の補てん → 📣広告・設備 → 🌱共済・iDeCo",a0.rest,a0.rest?"この順番で回します(共済・iDeCoはすぐ引き出せないので、利益が安定してから少額で)":"今月は回せる分がありません"]];
+    h+=`<div class="card" style="margin-top:10px;border-top-color:#0ea5e9"><h3>🧺 利益の配分(来月の見込み) <small class="muted">事業の利益 ${prof>=0?"+":"−"}${yen(Math.abs(prof))} をこの順番で</small></h3>
+      ${steps.map(([ic,nm,v,ex],i)=>`<div style="display:flex;gap:10px;align-items:center;padding:6px 0;border-top:${i?"1px solid var(--line,#e5e7eb)":"0"}"><div style="font-size:1.4em">${ic}</div><div style="flex:1"><b>${i+1}. ${nm}</b><div class="muted small">${ex}</div></div><div style="font-weight:700;font-size:1.1em;${v?"":"opacity:.4"}">${yen(v)}</div></div>`).join("")}
+      <p class="muted small" style="margin:6px 0 0">目安です。帳簿管理の回答(一般的な整理)にもとづく並べ方で、税金・保険料の割合や運転資金の月数は「手元のお金・生活費を入れる」で変えられます。最終的な判断は税理士さんに確認してください。</p></div>`}
   // グラフ: 過去と見込みの売上(棒)と、毎月出ていくお金(線)
   const all=[...past.slice(-6).map(x=>({...x,f:false})),...fut.map(x=>({...x,f:true}))];
   const W=640,H=190,P={l:44,r:10,t:16,b:24},iw=W-P.l-P.r,ih=H-P.t-P.b,bw=iw/all.length;
@@ -1477,10 +1491,12 @@ async function editFin(){
     <p>手元のお金(事業用の預金と現金の合計)<br><input type="text" inputmode="numeric" id="f1" value="${f.cash||""}" placeholder="例 1500000"> 円</p>
     <p>毎月の生活費として事業から引き出す額<br><input type="text" inputmode="numeric" id="f2" value="${f.draw??""}" placeholder="例 150000"> 円</p>
     <p>月の支出(帳簿を読み込んでいないときだけ使います)<br><input type="text" inputmode="numeric" id="f3" value="${f.exp||""}" placeholder="例 250000"> 円</p>
+    <p>運転資金の目標(固定費の何か月分)<br><input type="text" inputmode="numeric" id="f4" value="${f.runM??3}" style="width:80px"> か月分 <span class="muted small">(3〜6か月が目安。売上が安定しないうちは多めに)</span></p>
+    <p>税金・保険料として取り分ける割合<br><input type="text" inputmode="numeric" id="f5" value="${f.taxR??25}" style="width:80px"> % <span class="muted small">(所得の2〜3割が目安)</span></p>
     <p class="muted small">このMacの中だけに保存します。手元のお金は、ときどき入れ直してください。</p>
-    <p style="text-align:right"><button class="ghost" onclick="_done(null)">やめる</button> <button onclick="_done([f1.value,f2.value,f3.value])">保存</button></p>`);
+    <p style="text-align:right"><button class="ghost" onclick="_done(null)">やめる</button> <button onclick="_done([f1.value,f2.value,f3.value,f4.value,f5.value])">保存</button></p>`);
   if(!v)return;const num=x=>String(x).replace(/[^\d]/g,"");
-  await put("meta",{key:"fin",value:{cash:+num(v[0])||0,draw:num(v[1])===""?"":+num(v[1]),exp:+num(v[2])||0,at:new Date().toISOString()}});renderDash();
+  await put("meta",{key:"fin",value:{cash:+num(v[0])||0,draw:num(v[1])===""?"":+num(v[1]),exp:+num(v[2])||0,runM:num(v[3])===""?3:+num(v[3]),taxR:num(v[4])===""?25:Math.min(+num(v[4]),90),at:new Date().toISOString()}});renderDash();
 }
 async function renderDash(){
   const box=$("detail");selected=null;
