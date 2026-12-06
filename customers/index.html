@@ -140,7 +140,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月6日 18:41';
+const APP_VER='2026年12月6日 18:42';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -1649,10 +1649,9 @@ async function renderDash(){
         ["🛎️","CVR","ホームページに来た人のうち、来院した割合",aFlow?(Math.round(newIds.length/aFlow*1000)/10)+"%":"-",""],
         ["👤","ARPU","この期間のお客様1人あたりの売上(客単価は1回あたり)",arpu?yen(arpu):"-",""],
         ["🔄","MRR","会員の月額で毎月必ず入る売上",yen(mrr),""],
-        ["🚪","チャーン率","会員が1か月にやめる割合",churn===null?"-":(Math.round(churn*10)/10)+"%",churn===null?"":churn>5?"alert":"good"],
-        ["📣","NPS","「人にすすめたいか」の点数(−100〜100、プラスなら良い)",nps===null?"-":(nps>0?"+":"")+nps,nps===null?"":nps>0?"good":"alert"]];
+        ["🚪","チャーン率","会員が1か月にやめる割合",churn===null?"-":(Math.round(churn*10)/10)+"%",churn===null?"":churn>5?"alert":"good"]];
       h=h.replace("%%ABC%%",`<div class="card" style="border-top-color:#14b8a6"><h3>🔤 経営の指標 <small class="muted">アルファベットの数字</small></h3><div class="kpis sm abc">${T2.map(([ic,n,d,v,c])=>`<div class="kpi ${c}"><div class="kic">${ic}</div><div class="kn"><b>${n}</b></div><div class="kv">${v}</div><div class="kh">${d}</div></div>`).join("")}</div>
-        <p class="muted small" style="margin:6px 0 0">CTR・CVRは「広告の効果」で入れた表示・配布数と流入数から出します。NPSは、お客様の「おすすめ度」の回答がたまると出ます。</p></div>`)}
+        <p class="muted small" style="margin:6px 0 0">CTR・CVRは「広告の効果」で入れた表示・配布数と流入数から出します。</p></div>`)}
     h=h.replace("%%WEATHER%%",`<div class="weather"><div class="wi">${w}</div><div><div class="wm">${msg}</div>${tips.slice(0,3).map(t=>`<div class="wt">${t}</div>`).join("")}</div></div>`)}
   h+=`<p class="muted small">数字はこのMacの記録だけで計算しています(外には送りません)。</p></div>`;
   box.innerHTML=h;box.scrollTop=0;
