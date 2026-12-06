@@ -976,7 +976,7 @@ function startHTML(){
   '<div class="posejump" style="margin-top:8px;border-top:0;padding-top:0"><a class="btn sm" href="../">姿勢チェックだけ開く</a></div>'+
   '<div class="updbox"><button type="button" class="btn sm" data-act="reloadapp">最新版に更新する</button><div class="small">更新があったときは、このボタンを押すと最新の状態になります。<br><span style="white-space:nowrap">（この版の更新日時：'+APP_VER+'）</span></div></div></main>';
 }
-const APP_VER='2026年12月6日 06:33';
+const APP_VER='2026年12月6日 19:06';
 /* ---------- 2回目以降の来院（スタッフ用）：問診票を飛ばして、録音・姿勢チェック・まとめて送る ---------- */
 function repeatHTML(){
   return '<main class="wrap start"><div class="clinic">スタッフ用</div><h1 class="big">2回目以降の来院</h1>'+
@@ -1306,19 +1306,30 @@ async function prepBundle(){
     // 前回までの来院の測定（同じお客様）。あれば、LINE資料を「前回と今回」で作れる
     const cid=mine.length?mine[0].customerID:null, t0=mine.length?mine[0].date:0;
     const prev=cid?allP.filter(r=>r.customerID===cid&&r.visitId!==rid&&r.date<t0).sort((x,y)=>x.date-y.date):[];
-    const prevLast=prev.length?prev[prev.length-1]:null;
-    if(!prevLast) cmpMode='today'; else if(!cmpMode) cmpMode='prev';
-    const rs=(prevLast&&cmpMode==='prev')?[prevLast].concat(mine):mine;
+    // 2026-12-06 院長：初期値は「最初の撮影と今回」。前回・施術前後・日付を選ぶ、も選べる
+    const vmap=new Map(); prev.forEach(r=>{ const k=r.visitId||('d'+new Date(r.date).toDateString()); if(!vmap.has(k)) vmap.set(k,[]); vmap.get(k).push(r); });
+    const visits=[...vmap.entries()].map(([k,rs])=>({k,first:rs[0],last:rs[rs.length-1],date:rs[0].date})).sort((x,y)=>x.date-y.date);
+    const prevLast=visits.length?visits[visits.length-1].last:null;
+    const valid=m=>m==='first'||m==='prev'||(m==='today'&&mine.length>=2)||(m.startsWith('pick:')&&visits.some(v=>'pick:'+v.k===m));
+    if(!visits.length) cmpMode='today'; else { if(cmpMode==='prev'&&visits.length===1) cmpMode='first'; if(!cmpMode||!valid(cmpMode)) cmpMode='first'; }
+    let base=null;
+    if(visits.length){ if(cmpMode==='first') base=visits[0].first; else if(cmpMode==='prev') base=prevLast; else if(cmpMode.startsWith('pick:')){ const v=visits.find(v=>'pick:'+v.k===cmpMode); base=v?v.first:null; } }
+    const rs=base?[base].concat(mine):mine;
     let files=[];
     if(mine.length){ const w=await poseFrame(); if(typeof w.customerFilesAll==='function'){ const fs=await w.customerFilesAll(rs); files=files.concat(fs.map(x=>new File([x],x.name,{type:x.type}))); }
       else for(const r of mine){ const fs=await w.customerFiles(r); files=files.concat(fs.map(x=>new File([x],x.name,{type:x.type}))); } }
-    bundle={rid:rid,files:files,n:mine.length,busy:false,prev:prevLast?prevLast.date:0,mineN:mine.length};
+    bundle={rid:rid,files:files,n:mine.length,busy:false,prev:prevLast?prevLast.date:0,mineN:mine.length,visits:visits.map(v=>({k:v.k,date:v.date}))};
   }catch(e){ bundle={rid:null,files:[],n:0,busy:false}; }
   const cb=document.getElementById('cmpbox');
-  if(cb){ if(bundle.prev){ const d=new Date(bundle.prev), ds=(d.getMonth()+1)+'月'+d.getDate()+'日';
+  if(cb){ const V=bundle.visits||[]; if(V.length&&bundle.mineN){ const md=t=>{ const d=new Date(t); return (d.getMonth()+1)+'月'+d.getDate()+'日'; };
+      const ch=(m,t)=>'<button type="button" class="chip'+(cmpMode===m?' on':'')+'" data-act="cmpmode" data-m="'+m+'">'+t+'</button>';
+      const picking=cmpMode.startsWith('pick:');
       cb.innerHTML='<div class="small"><b>LINE資料の比較</b></div><div class="chips">'+
-        '<button type="button" class="chip'+(cmpMode==='prev'?' on':'')+'" data-act="cmpmode" data-m="prev">前回（'+ds+'）と今回</button>'+
-        (bundle.mineN>=2?'<button type="button" class="chip'+(cmpMode==='today'?' on':'')+'" data-act="cmpmode" data-m="today">今回の施術前と施術後</button>':'')+'</div>';
+        ch('first',(V.length===1?'前回':'最初の撮影')+'（'+md(V[0].date)+'）と今回')+
+        (V.length>=2?ch('prev','前回（'+md(V[V.length-1].date)+'）と今回'):'')+
+        (bundle.mineN>=2?ch('today','今回の施術前と施術後'):'')+
+        (V.length>=3?'<button type="button" class="chip'+(picking?' on':'')+'" data-act="cmppick">日付を選ぶ</button>':'')+'</div>'+
+        ((V.length>=3&&picking)?'<div class="inrow"><select id="cmpsel" class="inp" aria-label="比べる日">'+V.map(v=>'<option value="pick:'+esc(v.k)+'"'+(cmpMode==='pick:'+v.k?' selected':'')+'>'+md(v.date)+'と今回</option>').join('')+'</select></div>':'');
     } else cb.innerHTML=''; }
   const el=document.getElementById('bundleinfo');
   if(el) el.textContent=bundle.rid===rid?(bundle.n?'問診票のデータと、姿勢の測定'+bundle.n+'件（写真'+bundle.files.filter(f=>/\.jpg$/.test(f.name)).length+'枚）を、1回のAirDropで送ります。':'問診票のデータを送ります。（この来院の姿勢の測定は、まだありません）'):'姿勢の測定を準備できませんでした。問診票のデータだけ送ります。';
@@ -1517,6 +1528,7 @@ app.addEventListener('click',(ev)=>{
   else if(act==='data') saveFile('data');
   else if(act==='sendall') sendAll();
   else if(act==='cmpmode'){ cmpMode=t.dataset.m; bundle={rid:null,files:[],n:0,busy:false}; prepBundle(); }
+  else if(act==='cmppick'){ const V=bundle.visits||[]; if(V.length){ cmpMode='pick:'+V[0].k; bundle={rid:null,files:[],n:0,busy:false}; saveDraftSoon(); prepBundle(); } }
   else if(act==='copy') copyText();
   else if(act==='edit'){ st='q'; idx=PG().length-1; render(true); }
   else if(act==='reset'){ if(recState==='on'||recState==='todo') return; if(resetArmed){ clearTimeout(resetTimer); resetAll(); } else { resetArmed=true; t.textContent='もう一度押すと、回答を消して終了します'; resetTimer=setTimeout(()=>{resetArmed=false; const b=document.querySelector('[data-act=reset]'); if(b&&!(recState==='on'||recState==='todo')) b.textContent='回答を消して終了';},5000); } }
@@ -1527,6 +1539,7 @@ function rerenderKeep(){ const y=window.scrollY; render(false); if(staffTab==='s
 function toKata(s){ return s.replace(/[\u3041-\u3096]/g,(ch)=>String.fromCharCode(ch.charCodeAt(0)+0x60)); }
 function kataFix(el){ const p=PARTS[el.dataset.bind]; if(!p||!p.kata) return; const pos=el.selectionStart, nv=toKata(el.value); if(nv!==el.value){ el.value=nv; try{el.setSelectionRange(pos,pos);}catch(e){} } }
 app.addEventListener('compositionend',(ev)=>{ if(ev.target.dataset&&ev.target.dataset.bind){ if(ev.target.dataset.bind==='zip'){ onZipInput(ev.target); return; } kataFix(ev.target); a[ev.target.dataset.bind]=ev.target.value; } });
+app.addEventListener('change',(ev)=>{ if(ev.target&&ev.target.id==='cmpsel'){ cmpMode=ev.target.value; bundle={rid:null,files:[],n:0,busy:false}; saveDraftSoon(); prepBundle(); } });
 app.addEventListener('input',(ev)=>{ saveDraftSoon(); const ds=ev.target.dataset||{}; if(ds.hwk!==undefined){ const k=ds.hwk; hwRead[k]=Object.assign({},hwRead[k]||{},{text:ev.target.value,edited:true}); return; } if(ds.cn!==undefined){ counsel[ds.cn]=ev.target.value; return; } if(ds.memo!==undefined){ staffNotes[ds.memo]=ev.target.value; return; } if(ds.lk!==undefined){ staffLookup[ds.lk]=staffLookup[ds.lk]||{}; staffLookup[ds.lk].word=ev.target.value; staffLookup[ds.lk].typed=true; return; } if(ds.gn!==undefined){ gnote=ev.target.value; return; } if(ds.cn!==undefined){ counsel[ds.cn]=ev.target.value; return; } const id=ev.target.dataset&&ev.target.dataset.bind; if(id==='zip'){ if(!ev.isComposing) onZipInput(ev.target); else a.zip=ev.target.value; updNext(); return; } if(id){ if(!ev.isComposing) kataFix(ev.target); a[id]=ev.target.value; if(id==='by'||id==='bm'){ if(+a.bd>maxDay()) a.bd=''; render(false); } updNext(); } });
 app.addEventListener('keydown',(ev)=>{ if(ev.key==='Enter'&&ev.target.dataset&&ev.target.dataset.lk!==undefined&&!ev.isComposing){ ev.preventDefault(); staffLookup[ev.target.dataset.lk]=staffLookup[ev.target.dataset.lk]||{}; staffLookup[ev.target.dataset.lk].word=ev.target.value; doLookup(ev.target.dataset.lk); return; } if(ev.key==='Enter'&&ev.target.tagName==='INPUT'&&st==='q'){ ev.preventDefault(); next(); } });
 
