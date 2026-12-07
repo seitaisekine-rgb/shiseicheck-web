@@ -143,7 +143,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月7日 20:31';
+const APP_VER='2026年12月7日 20:34';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -1341,7 +1341,12 @@ async function readCsvFile(f){
 }
 async function importMfBook(f){
   const rows=await readCsvFile(f);
-  const hi=rows.findIndex(r=>r.some(x=>x.includes("借方勘定科目")));if(hi<0)throw new Error("マネーフォワードの仕訳帳のファイルではないようです(「借方勘定科目」の列がありません)");
+  // Claudeが作るCSVには「#手元のお金,金額,日付」の行が入る。読み込むと手元のお金も自動で入れ替わる
+  const cr=rows.find(r=>String(r[0]||"").replace(/^\ufeff/,"").trim()==="#手元のお金");let cashSet=null;
+  if(cr){const v=+String(cr[1]||"").replace(/[^\d-]/g,"");if(v){const fin=(await get("meta","fin"))?.value||{};const at=cr[2]?new Date(String(cr[2]).replace(/\//g,"-")+"T21:00:00+09:00").toISOString():new Date().toISOString();
+    await put("meta",{key:"fin",value:{...fin,cash:v,at}});cashSet=v}}
+  const hi=rows.findIndex(r=>r.some(x=>x.includes("借方勘定科目")));
+  if(hi<0&&cashSet)return {n:0,ms:[],cashSet};if(hi<0)throw new Error("マネーフォワードの仕訳帳のファイルではないようです(「借方勘定科目」の列がありません)");
   const H=rows[hi],col=n=>H.findIndex(x=>x.trim().startsWith(n));
   const cD=col("取引日"),cDa=col("借方勘定科目"),cDn=col("借方金額"),cCa=col("貸方勘定科目"),cCn=col("貸方金額");
   if([cD,cDa,cDn,cCa,cCn].some(x=>x<0))throw new Error("必要な列(取引日・借方/貸方の勘定科目と金額)が見つかりません");
@@ -1359,7 +1364,7 @@ async function importMfBook(f){
   const cur=(await get("meta","mfBook"))?.value||{months:{}};
   Object.assign(cur.months,months);cur.at=new Date().toISOString();cur.file=f.name;
   await put("meta",{key:"mfBook",value:cur});
-  return {n,ms:Object.keys(months).sort()};
+  return {n,ms:Object.keys(months).sort(),cashSet};
 }
 // 固定費か変動費か(売上が増えると増える費用=変動費)。科目ごとに「分け方を直す」で変えられる
 const VAR_DEF=new Set(["仕入高","売上原価","期首商品棚卸高","支払手数料","外注費","荷造運賃","消耗品費","材料費"]);
@@ -1672,7 +1677,7 @@ async function renderDash(){
   $("dM").onclick=()=>{dashP={mode:"m",v:isM?P.v:(P.v===now.slice(0,4)?now.slice(0,7):P.v+"-12")};renderDash()};
   $("dY").onclick=()=>{dashP={mode:"y",v:P.v.slice(0,4)};renderDash()};
   if($("fcMf")){$("fcMf").onclick=()=>$("fcFile").click();$("fcFin").onclick=()=>editFin();if($("fcKind"))$("fcKind").onclick=e=>{e.preventDefault();editCostKind()};
-    $("fcFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const r=await importMfBook(f);alert(`読み込みました(${r.n}件、${r.ms[0].replace("-","年")}月〜${r.ms[r.ms.length-1].replace("-","年")}月)。`);renderDash()}catch(x){alert(x.message||x)}}}
+    $("fcFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const r=await importMfBook(f);alert((r.n?`読み込みました(${r.n}件、${r.ms[0].replace("-","年")}月〜${r.ms[r.ms.length-1].replace("-","年")}月)。`:"")+(r.cashSet?`\n手元のお金を ${yen(r.cashSet)} に入れ替えました。`:""));renderDash()}catch(x){alert(x.message||x)}}}
   $("dKpi").onclick=async()=>{const K=window._kpiDef.filter(x=>x.k!=="sales");
     const v=await ask(`<h3>KPIの目標(1か月あたり)</h3><table class="dt">${K.map(x=>`<tr><td>${x.ic} ${x.n}</td><td><input type="text" inputmode="numeric" data-kp="${x.k}" value="${kpiT[x.k]??""}" style="width:7em"> ${x.u}${x.hi?"":"以下"}</td></tr>`).join("")}</table>
       <p class="muted small">売上の目標は「今月の目標」で決めます。施術した人数を空にすると、売上目標÷客単価で自動で出します。割合(%)は数字だけ入れます。</p>
