@@ -143,7 +143,7 @@ const put=(s,o)=>req(tx(s,"readwrite").put(o));
 const del=(s,k)=>req(tx(s,"readwrite").delete(k));
 
 /* ---------- ユーティリティ ---------- */
-const APP_VER='2026年12月6日 22:33';
+const APP_VER='2026年12月7日 20:31';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFKC").replace(/[\s　]/g,"");
@@ -1447,7 +1447,7 @@ async function forecastHtml(D,now){
     <div class="kpi"><div class="kic">🏠</div><div class="kn">固定費(月)</div><div class="kv">${yen(fixM)}</div><div class="ks">売上に関係なくかかる費用</div></div>
     <div class="kpi"><div class="kic">🧴</div><div class="kn">変動費率</div><div class="kv">${Math.round(vr*1000)/10}%</div><div class="ks">売上1万円ごとに ${yen(Math.round(vr*10000))}(月 約${yen(varM)})</div></div>
     <div class="kpi"><div class="kic">⚖️</div><div class="kn">損益分岐点の売上</div><div class="kv">${yen(beBiz)}</div><div class="ks">税金の取り分け・生活費${loanM?"・返済":""}も含めると <b>${yen(need)}</b>(施術 約${Math.ceil(need/per)}回)</div></div>
-    <div class="kpi ${zero?"alert":""}"><div class="kic">🏦</div><div class="kn">手元のお金</div><div class="kv">${cash?yen(cash):"未入力"}</div><div class="ks">${cash?(zero?`${ymj(zero)}ごろに0円`:`1年後 ${yen(balA[11])}`):"「手元のお金」を入れてください"}</div></div></div>`;
+    <div class="kpi ${zero?"alert":""}"><div class="kic">🏦</div><div class="kn">手元のお金</div><div class="kv">${cash?yen(cash):"未入力"}</div><div class="ks">${cash?(zero?`${ymj(zero)}ごろに0円`:`1年後 ${yen(balA[11])}`):"「手元のお金」を入れてください"}</div>${cash&&fin.at?(()=>{const d=Math.floor((Date.now()-toMs(fin.at))/864e5),dt=new Date(toMs(fin.at));return `<div class="ks" style="${d>31?"color:var(--warn);font-weight:700":""}">${dt.getMonth()+1}/${dt.getDate()}に入れた額${d>31?"・1か月以上前なので入れ直してください":""}</div>`})():""}</div></div>`;
   // 利益の配分(来月の見込み)
   {const steps=[["🏦","運転資金を貯める",a0.run,cash?(cash>=runTarget?`目標 ${yen(runTarget)}(固定費の${runM}か月分)に届いています`:`目標 ${yen(runTarget)}(固定費の${runM}か月分)まであと ${yen(runTarget-cash)}`):"手元のお金を入れると計算します"],
       ["🧾","税金・保険料の取り分け",a0.tax,`利益の${Math.round(taxR*100)}%(所得税・住民税・国保・年金。国保と住民税は翌年に請求)`],
