@@ -1071,7 +1071,7 @@ function mealPage(rec,shellFn){
 .page .meal .small{font-size:22px}
 `; document.head.append(st); })();
 
-const APP_VER='2026年12月21日 09:05';
+const APP_VER='2026年12月21日 10:47';
 // ===== 画面 =====
 const $ = id => document.getElementById(id);
 function h(tag, attrs, ...kids){
@@ -1594,11 +1594,25 @@ async function customerFiles(r,reportNames){
     const data={measuredAt:dateTimeStr(r.date),facingRight:r.facingRight,metrics,levels,views,
       comment:planItems(vals).filter(Boolean).map(t=>'・'+t).join('\n')+'\n'+SAFETY};
     if(Object.keys(scores).length) data.scores=scores;
+    const tg=mealTarget(r); if(r.height||r.weight||r.sex) data.body={height:r.height||null,weight:r.weight||null,sex:r.sex||'',activity:+r.act||1,age:tg?tg.age:null,bmr:tg?tg.bmr:null,kcal:tg?tg.kcal:null};   // 身長・体重・基礎代謝・摂取カロリーの目安（顧客管理へ渡す）
     if(reportNames&&reportNames.length) data.reportImages=reportNames;   // LINE用の資料画像（同じ送信に入るjpgのファイル名）
     const top={app:'seitai-sekine',kind:'posture',v:1,id:String(r.id).toLowerCase(),visitId:vid,customerId:'',createdAt:new Date().toISOString(),
       patient:{name:r.customerName||'',kana:r.kana||'',birth:r.birth||'',tel:r.tel||''},data};
     const jf=new File([JSON.stringify(top,null,1)],base+'.json',{type:'application/json'});
     return [jf,...files];
+}
+// 1回だけの測定でも、身長・体重があれば「からだの目安と食事の例」をLINE用の画像1枚にして渡す
+async function mealImageFiles(r,base){
+  const keep=S.cmp;
+  try{
+    S.cmp={a:r,b:r};
+    const host=$('pages'); host.replaceChildren(); const pg=mealPage(r,pageShell); host.append(pg);
+    await new Promise(x=>setTimeout(x,120));
+    const cv=await html2canvas(pg,{scale:1,backgroundColor:'#ffffff',useCORS:true,logging:false,windowWidth:1180});
+    const blob=await new Promise(x=>cv.toBlob(x,'image/jpeg',0.88));
+    host.replaceChildren();
+    return [new File([blob],`${base}_meal.jpg`,{type:'image/jpeg'})];
+  } finally { S.cmp=keep; }
 }
 // LINE用の資料画像（ビフォー→アフターのレポート）を、顧客管理へ渡すためのjpgファイルにする
 async function reportImageFiles(b,a,base){
@@ -1628,6 +1642,10 @@ async function customerFilesAll(rs){
       try{ const d=new Date(a.date), p2=n=>String(n).padStart(2,'0');
         rep=await reportImageFiles(b,a,'posture_'+(a.visitId||a.id)+'_'+p2(d.getHours())+p2(d.getMinutes())+p2(d.getSeconds())); }catch(e){ console.error('report images',e); rep=[]; }
     }
+  }
+  if(!rep.length && mealTarget(rs[rs.length-1])){
+    try{ const a=rs[rs.length-1], d=new Date(a.date), p2=n=>String(n).padStart(2,'0');
+      rep=await mealImageFiles(a,'posture_'+(a.visitId||a.id)+'_'+p2(d.getHours())+p2(d.getMinutes())+p2(d.getSeconds())); }catch(e){ console.error('meal image',e); rep=[]; }
   }
   let all=[]; for(let i=0;i<rs.length;i++) all=all.concat(await customerFiles(rs[i], i===rs.length-1?rep.map(f=>f.name):null));
   return all.concat(rep);
