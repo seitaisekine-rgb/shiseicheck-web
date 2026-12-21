@@ -1044,6 +1044,9 @@ function inheritBody(rec,intakeSex){
   if(intakeSex) rec.sex=intakeSex;
   if(!rec.act) rec.act=1;
 }
+// LINEで送る食事の目安は、そのお客様の初回の来院だけ（それより前の日の記録がなければ初回）
+function isFirstVisit(r){ const d0=new Date(r.date); d0.setHours(0,0,0,0);
+  return !ALL.some(x=>x.customerID===r.customerID&&x.id!==r.id&&x.date<d0.getTime()); }
 // LINE用の画像1枚（身長・体重が入っているときだけ）
 function mealPage(rec,shellFn){
   const p=shellFn('からだの目安と食事の例','目安');
@@ -1071,7 +1074,7 @@ function mealPage(rec,shellFn){
 .page .meal .small{font-size:22px}
 `; document.head.append(st); })();
 
-const APP_VER='2026年12月21日 10:47';
+const APP_VER='2026年12月21日 10:55';
 // ===== 画面 =====
 const $ = id => document.getElementById(id);
 function h(tag, attrs, ...kids){
@@ -1523,7 +1526,7 @@ function buildPages(){
   } else {
     const p3=pageShell('からだの変化レポート','ひとことレポート'); p3.append(full); pages.push(p3);
   }
-  if(mealTarget(C.a)) pages.push(mealPage(C.a,pageShell));
+  if(mealTarget(C.a)&&isFirstVisit(C.a)) pages.push(mealPage(C.a,pageShell));
   return pages;
 }
 async function makeImages(){
@@ -1643,7 +1646,7 @@ async function customerFilesAll(rs){
         rep=await reportImageFiles(b,a,'posture_'+(a.visitId||a.id)+'_'+p2(d.getHours())+p2(d.getMinutes())+p2(d.getSeconds())); }catch(e){ console.error('report images',e); rep=[]; }
     }
   }
-  if(!rep.length && mealTarget(rs[rs.length-1])){
+  if(!rep.length && mealTarget(rs[rs.length-1]) && isFirstVisit(rs[rs.length-1])){
     try{ const a=rs[rs.length-1], d=new Date(a.date), p2=n=>String(n).padStart(2,'0');
       rep=await mealImageFiles(a,'posture_'+(a.visitId||a.id)+'_'+p2(d.getHours())+p2(d.getMinutes())+p2(d.getSeconds())); }catch(e){ console.error('meal image',e); rep=[]; }
   }
