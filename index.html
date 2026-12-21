@@ -910,7 +910,168 @@ async function makePlanImage(){
   }catch(e){ console.error(e); modal.replaceChildren(h('div',{class:'in'},h('b',null,'画像を作れませんでした'),h('div',{class:'small'},String(e&&e.message||e)),h('button',{class:'btn',onclick:()=>modal.remove()},'閉じる'))); }
 }
 
-const APP_VER='2026年12月4日 22:42';
+// ===== からだの目安（基礎代謝・摂取カロリーの目安・食事のイラスト） =====
+// 身長・体重・年齢・性別から基礎代謝を出し、「多すぎも少なすぎもない」1日の量の目安と、
+// それに合わせた食事の一例をイラストで見せる。良し悪しの評価は書かない（多い・少ないは見る人が判断）。
+// 基礎代謝: 国立健康・栄養研究所の式。個人情報は端末の中だけで計算し、外には送らない。
+const ACT_LV=[{k:1,t:'座り仕事が中心',f:1.50},{k:2,t:'ふつう（立つ・歩くも少し）',f:1.75},{k:3,t:'立ち仕事・運動が多め',f:2.00}];
+function ageOf(birth,at){
+  const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(birth||''); if(!m) return null;
+  const t=new Date(at||Date.now()); let a=t.getFullYear()-(+m[1]);
+  if(t.getMonth()+1<+m[2]||(t.getMonth()+1===+m[2]&&t.getDate()<+m[3])) a--;
+  return a>=0&&a<120?a:null;
+}
+// 性別: 'm'男性 'f'女性 'x'その他・答えない（定数は男女の中間）
+function sexFromIntake(s){ return s==='男性'?'m':(s==='女性'?'f':(s?'x':'')); }
+function bmrOf(rec){
+  const W=+rec.weight, H=+rec.height, A=ageOf(rec.birth,rec.date);
+  if(!(W>=20&&W<=250&&H>=100&&H<=230&&A!=null&&rec.sex)) return null;
+  const c=rec.sex==='m'?0.4235:(rec.sex==='f'?0.9708:(0.4235+0.9708)/2);
+  const v=(0.0481*W+0.0234*H-0.0138*A-c)*1000/4.186;
+  return v>0?v:null;
+}
+function mealTarget(rec){
+  const b=bmrOf(rec); if(b==null) return null;
+  const lv=ACT_LV.find(x=>x.k===(+rec.act||1))||ACT_LV[0];
+  const kcal=Math.round(b*lv.f/10)*10;
+  return {bmr:Math.round(b/10)*10,kcal,lo:Math.round(kcal*0.95/10)*10,hi:Math.round(kcal*1.05/10)*10,age:ageOf(rec.birth,rec.date),lv};
+}
+const phr=(...a)=>h('div',{class:'small'},a.map(x=>h('span',{style:'white-space:nowrap'},x)));
+const fmtK=n=>Math.round(n).toLocaleString('ja-JP');
+
+// ---- 料理のイラスト（アプリ内で描く簡単な図。外部画像は使わない） ----
+const DISH_SVG={
+  rice:'<ellipse cx="40" cy="44" rx="30" ry="6" fill="#d9dfe6"/><path d="M12 30h56a28 20 0 0 1-56 0z" fill="#7ec0d0"/><path d="M16 30a24 18 0 0 1 48 0z" fill="#fff" stroke="#c9d1d9" stroke-width="1.5"/><path d="M30 24l3 3M42 20l3 3M50 26l3 3" stroke="#e5e9ee" stroke-width="2" stroke-linecap="round"/>',
+  soup:'<path d="M14 26h52a26 20 0 0 1-52 0z" fill="#b4543a"/><ellipse cx="40" cy="26" rx="26" ry="5" fill="#c98a4b"/><rect x="30" y="22" width="7" height="6" rx="1" fill="#fff"/><rect x="42" y="23" width="7" height="5" rx="1" fill="#fff"/><circle cx="54" cy="25" r="2" fill="#3e9b5a"/>',
+  egg:'<ellipse cx="40" cy="44" rx="32" ry="8" fill="#e9eef3"/><rect x="16" y="22" width="48" height="22" rx="8" fill="#efd559"/><path d="M22 26c8 6 28 6 36 0" stroke="#e0b93a" stroke-width="2" fill="none"/>',
+  natto:'<path d="M18 28h44a22 16 0 0 1-44 0z" fill="#efd559"/><ellipse cx="40" cy="28" rx="22" ry="4" fill="#a8743a"/><g fill="#8a5a2b"><circle cx="30" cy="27" r="2.4"/><circle cx="38" cy="29" r="2.4"/><circle cx="46" cy="27" r="2.4"/><circle cx="52" cy="29" r="2.2"/></g><circle cx="40" cy="26" r="2" fill="#3e9b5a"/>',
+  greens:'<ellipse cx="40" cy="46" rx="26" ry="7" fill="#e9eef3"/><path d="M18 40c4-16 14-18 22-18s18 2 22 18z" fill="#3e9b5a"/><path d="M26 38c2-8 6-10 10-11M44 27c5 1 9 4 11 11" stroke="#8fd1a3" stroke-width="2" fill="none"/>',
+  fish:'<ellipse cx="40" cy="46" rx="34" ry="8" fill="#e9eef3"/><path d="M10 34c10-14 30-16 46-6l12-6v24l-12-6C40 50 20 48 10 34z" fill="#f0875f"/><circle cx="22" cy="31" r="2" fill="#fff"/><path d="M30 28c3 5 3 10 0 15M40 27c3 5 3 11 0 16" stroke="#d96a42" stroke-width="2" fill="none"/>',
+  stew:'<ellipse cx="40" cy="46" rx="30" ry="8" fill="#e9eef3"/><rect x="18" y="26" width="20" height="16" rx="6" fill="#e8873a"/><rect x="40" y="24" width="20" height="18" rx="6" fill="#b9854e"/><circle cx="34" cy="22" r="5" fill="#fff" stroke="#d6dbe0"/><circle cx="52" cy="22" r="3" fill="#3e9b5a"/>',
+  salad:'<ellipse cx="40" cy="46" rx="30" ry="8" fill="#e9eef3"/><path d="M14 34c2-14 14-16 26-16s24 2 26 16z" fill="#6cc18a"/><circle cx="30" cy="30" r="5" fill="#e5483f"/><circle cx="48" cy="28" r="5" fill="#e5483f"/><path d="M38 34l6-6 4 6z" fill="#efd559"/>',
+  meat:'<ellipse cx="40" cy="46" rx="34" ry="8" fill="#e9eef3"/><path d="M12 36c4-12 18-14 28-10s20 0 28 10c-8 8-22 8-28 4s-20 6-28-4z" fill="#c9774c"/><circle cx="26" cy="30" r="4" fill="#3e9b5a"/><circle cx="52" cy="29" r="4" fill="#e8873a"/><circle cx="40" cy="26" r="3" fill="#6cc18a"/>',
+  tofu:'<ellipse cx="40" cy="46" rx="28" ry="7" fill="#e9eef3"/><path d="M20 28l20-8 20 8v14l-20 6-20-6z" fill="#fff" stroke="#c9d1d9" stroke-width="1.5"/><path d="M20 28l20 6 20-6M40 34v14" stroke="#e1e6eb" stroke-width="1.5" fill="none"/><circle cx="40" cy="26" r="2.4" fill="#3e9b5a"/><circle cx="34" cy="28" r="1.6" fill="#3e9b5a"/>',
+  fruit:'<path d="M20 30c8 16 28 18 42-4-2 8-6 14-16 18-12 4-24 0-26-14z" fill="#efd559"/><path d="M20 30l-3-5M62 26l4-3" stroke="#8a6a2b" stroke-width="3" stroke-linecap="round"/>',
+  yogurt:'<path d="M24 22h32l-3 26H27z" fill="#fff" stroke="#c9d1d9" stroke-width="1.5"/><path d="M24 22h32" stroke="#7ec0d0" stroke-width="4"/><ellipse cx="40" cy="22" rx="16" ry="3" fill="#f6d3dc"/><circle cx="36" cy="20" r="2" fill="#e5483f"/>'
+};
+function dishEl(kind,scale){
+  const s=Math.max(0.78,Math.min(1.22,scale||1));
+  return h('div',{class:'dishsvg',html:`<svg viewBox="0 0 80 60" xmlns="http://www.w3.org/2000/svg"><g transform="translate(40 36) scale(${s.toFixed(2)}) translate(-40 -36)">${DISH_SVG[kind]}</g></svg>`});
+}
+
+// ---- 1日の食事の一例 ----
+// 各食の予算(目安カロリーに対する割合)に合わせて、ごはんの量と、おかずの大きさを調整する
+const MEALS=[
+  {name:'朝食',share:0.25,rice:true,dishes:[['egg','卵焼き',100],['natto','納豆',90],['soup','みそ汁',40],['greens','青菜のおひたし',30]]},
+  {name:'昼食',share:0.35,rice:true,dishes:[['fish','焼き魚',160],['stew','野菜の煮物',90],['salad','サラダ',50],['soup','みそ汁',40]]},
+  {name:'夕食',share:0.30,rice:true,dishes:[['meat','肉と野菜の炒め物',230],['tofu','冷ややっこ',80],['greens','青菜のおひたし',30],['soup','みそ汁',40]]},
+  {name:'間食',share:0.10,rice:false,dishes:[['fruit','バナナ',90],['yogurt','ヨーグルト',60]]}
+];
+const RICE_KCAL_G=1.68, RICE_STD_G=150;
+function planMeals(kcal){
+  return MEALS.map(m=>{
+    const B=kcal*m.share, F=m.dishes.reduce((a,d)=>a+d[2],0), items=[];
+    if(m.rice){
+      const f=Math.max(0.75,Math.min(1.4,B/(F+RICE_STD_G*RICE_KCAL_G)));
+      const fixed=F*f, g=Math.max(70,Math.min(320,Math.round((B-fixed)/RICE_KCAL_G/10)*10));
+      items.push({kind:'rice',label:'ごはん',kcal:g*RICE_KCAL_G,note:[`${g}g`,`茶碗${(g/RICE_STD_G).toFixed(1).replace('.0','')}杯ぶん`],scale:Math.sqrt(g/RICE_STD_G)});
+      m.dishes.forEach(d=>items.push({kind:d[0],label:d[1],kcal:d[2]*f,scale:f}));
+    } else {
+      const f=Math.max(0.5,Math.min(1.6,B/F));
+      m.dishes.forEach(d=>items.push({kind:d[0],label:d[1],kcal:d[2]*f,scale:f}));
+    }
+    return {name:m.name,items,total:items.reduce((a,i)=>a+i.kcal,0)};
+  });
+}
+
+function mealBody(rec,big){
+  const t=mealTarget(rec), box=h('div',{class:'meal'+(big?' big':'')});
+  if(!t){ box.append(h('div',{class:'small'},'身長・体重・生年月日・性別が入ると、目安が表示されます。')); return box; }
+  box.append(
+    h('div',{class:'mtop'},
+      h('div',{class:'mk'},h('div',{class:'ml'},'基礎代謝（目安）'),h('div',{class:'mv'},fmtK(t.bmr),h('span',null,' kcal'))),
+      h('div',{class:'mk gold'},h('div',{class:'ml'},'1日の摂取カロリー（目安）'),h('div',{class:'mv'},fmtK(t.kcal),h('span',null,' kcal')),
+        h('div',{class:'ms'},`${fmtK(t.lo)}〜${fmtK(t.hi)} kcal ほど`))),
+    phr(`${t.age}歳・身長${+rec.height}cm・体重${+rec.weight}kg・`,`活動量「${t.lv.t}」から計算した、`,'多すぎも少なすぎもない量の目安です。'));
+  const plan=planMeals(t.kcal);
+  for(const m of plan){
+    box.append(h('div',{class:'mealrow'},
+      h('div',{class:'mh'},h('b',null,m.name),h('span',null,`約${fmtK(Math.round(m.total/10)*10)} kcal`)),
+      h('div',{class:'tray'},m.items.map(i=>h('div',{class:'dish'},dishEl(i.kind,i.scale),h('div',{class:'dn'},i.label),
+        h('div',{class:'dk'},i.note?i.note.map(n=>h('div',{style:'white-space:nowrap'},n)):null,h('div',null,'約'+fmtK(Math.round(i.kcal/10)*10)+' kcal')))))));
+  }
+  box.append(phr('食事は一例です。','お好みの食材や献立に置きかえて大丈夫です。','普段の食事と見くらべて、','どう感じるかはその方しだいです。'),
+    phr('基礎代謝は国立健康・栄養研究所の式で計算した目安で、','体質や日による差があります。','医療上の判断をするものではありません。'));
+  return box;
+}
+
+// ---- 入力カード（測定画面） ----
+function bodyCard(r){
+  const sum=h('div',{id:'mealSum'});
+  const refresh=()=>{ const s=sum; const t=mealTarget(r);
+    s.replaceChildren(t? h('div',{class:'small'},`基礎代謝 約${fmtK(t.bmr)} kcal／1日の目安 約${fmtK(t.kcal)} kcal（${t.age}歳）`)
+      : h('div',{class:'small'},r.birth?'身長・体重・性別を入れると目安が出ます。':'生年月日が入っていません。上の「生年月日」を入れてください。')); };
+  const num=(key,ph,min,max)=>h('input',{type:'text',inputmode:'decimal',value:r[key]||'',placeholder:ph,style:'width:110px;min-width:0',
+    oninput:e=>{ const v=parseFloat(e.target.value.replace(/[０-９．]/g,c=>c==='．'?'.':String.fromCharCode(c.charCodeAt(0)-65248))); r[key]=(v>=min&&v<=max)?v:''; refresh(); }});
+  const seg=(key,opts)=>{ const box=h('div',{class:'seg'});
+    const paint=()=>[...box.children].forEach((b,i)=>b.className=String(r[key])===String(opts[i][0])?'on':'');
+    opts.forEach(([v,t])=>box.append(h('button',{type:'button',onclick:()=>{r[key]=v;paint();refresh();}},t))); paint(); return box; };
+  refresh();
+  return h('div',{class:'card'},
+    h('h2',null,'からだの目安（任意）'),
+    h('div',{class:'row'},
+      h('label',null,'身長　',num('height','例：165',100,230),' cm'),
+      h('label',null,'体重　',num('weight','例：58',20,250),' kg'),
+      seg('sex',[['f','女性'],['m','男性'],['x','その他・答えない']])),
+    h('div',{class:'row',style:'margin-top:8px'},h('span',{class:'small'},'1日の活動量'),
+      seg('act',ACT_LV.map(a=>[a.k,a.t]))),
+    h('div',{style:'margin-top:8px'},sum),
+    h('div',{class:'row',style:'margin-top:8px'},
+      h('button',{class:'btn',onclick:()=>{ S.mealRec=r; goto('meal',{mealBack:'measure'}); }},'食事の目安を見る')),
+    h('div',{class:'small',style:'margin-top:6px'},'年齢は生年月日から、性別は問診票の回答から引き継ぎます。身長・体重はこの端末の中だけに保存され、外には送られません。'));
+}
+function renderMeal(){
+  const r=S.mealRec||S.rec;
+  app().replaceChildren(
+    h('div',{class:'top'},h('button',{class:'btn s',onclick:()=>goto(S.mealBack||'home')},'← もどる'),
+      h('h1',null,'からだの目安と食事の例'),h('div',{class:'sp'}),h('div',{class:'small'},(r.customerName?r.customerName+'さん':''))),
+    h('div',{class:'card'},mealBody(r)));
+}
+// 問診票から引き継ぐ／前回の記録から身長・体重・性別を引き継ぐ
+function inheritBody(rec,intakeSex){
+  const prev=ALL.filter(x=>x.customerID===rec.customerID&&(x.height||x.weight||x.sex)).sort((a,b)=>b.date-a.date)[0];
+  if(prev){ rec.height=prev.height||''; rec.weight=prev.weight||''; rec.sex=prev.sex||''; rec.act=prev.act||1; }
+  if(intakeSex) rec.sex=intakeSex;
+  if(!rec.act) rec.act=1;
+}
+// LINE用の画像1枚（身長・体重が入っているときだけ）
+function mealPage(rec,shellFn){
+  const p=shellFn('からだの目安と食事の例','目安');
+  const sm=p.querySelector('.band small'); if(sm) sm.textContent=(rec.customerName?rec.customerName+'さん　':'')+dateStr(rec.date||Date.now());
+  p.append(mealBody(rec,true)); return p;
+}
+(function(){ const st=document.createElement('style'); st.textContent=`
+.meal{display:flex;flex-direction:column;gap:12px}
+.meal .mtop{display:flex;gap:12px;flex-wrap:wrap}
+.meal .mk{flex:1;min-width:200px;border:2px solid #7ec0d0;border-radius:14px;padding:10px 14px;background:rgba(126,192,208,.12)}
+.meal .mk.gold{border-color:#efd559;background:rgba(239,213,89,.16)}
+.meal .ml{font-size:.9rem;color:var(--muted);font-weight:700}
+.meal .mv{font-size:2rem;font-weight:800;font-variant-numeric:tabular-nums}.meal .mv span{font-size:1rem;font-weight:700}
+.meal .ms{font-size:.9rem;color:var(--muted)}
+.meal .mealrow{border:1.5px solid var(--line);border-radius:14px;padding:10px 12px}
+.meal .mh{display:flex;justify-content:space-between;border-bottom:3px solid #efd559;padding-bottom:4px;margin-bottom:8px}
+.meal .tray{display:flex;gap:10px;flex-wrap:wrap}
+.meal .dish{width:128px;text-align:center}
+.meal .dishsvg svg{width:100%;height:auto;display:block}
+.meal .dn,.meal .dk,.meal .small{word-break:auto-phrase;overflow-wrap:anywhere;line-break:strict}
+.meal .dn{font-weight:700;font-size:.92rem;line-height:1.35}
+.meal .dk{font-size:.8rem;color:var(--muted);line-height:1.35}
+.page .meal .ml{font-size:24px}.page .meal .mv{font-size:56px}.page .meal .mv span{font-size:26px}.page .meal .ms{font-size:24px}
+.page .meal .mh{font-size:30px}.page .meal .dish{width:176px}.page .meal .tray{gap:8px}.page .meal .dn{font-size:25px}.page .meal .dk{font-size:20px}
+.page .meal .small{font-size:22px}
+`; document.head.append(st); })();
+
+const APP_VER='2026年12月21日 09:05';
 // ===== 画面 =====
 const $ = id => document.getElementById(id);
 function h(tag, attrs, ...kids){
@@ -955,6 +1116,7 @@ function render(){
   else if(s==='history') renderHistory();
   else if(s==='compare') renderCompare();
   else if(s==='plan') renderPlan();
+  else if(s==='meal') renderMeal();
 }
 
 // ---------- ホーム ----------
@@ -989,6 +1151,7 @@ function startMeasure(c){
   // 同じ方を同じ日に測るとき（初回の施術前・施術後など）は、問診票から引き継いだ来院の番号をそのまま使う
   if(c){ const d0=new Date(); d0.setHours(0,0,0,0); const same=ALL.filter(r=>r.customerID===c.id&&r.visitId&&r.date>=d0.getTime()).sort((a,b)=>b.date-a.date)[0];
     if(same){ S.rec.visitId=same.visitId; S.rec.kana=same.kana||''; S.rec.tel=same.tel||''; } }
+  inheritBody(S.rec);
   S.view='front'; S.bm={front:null,side:null}; S.vis={front:[],side:[]}; S.msg=''; S.err=false;
   goto('measure');
 }
@@ -1010,6 +1173,7 @@ function renderMeasure(){
       h('div',{class:'row'},
         h('label',null,'お名前　',h('input',{type:'text',id:'inName',value:r.customerName,placeholder:'例：関根 健太',oninput:e=>{r.customerName=e.target.value;}})),
         h('label',null,'生年月日　',h('input',{type:'date',id:'inBirth',value:r.birth,oninput:e=>{r.birth=e.target.value;}})))),
+    bodyCard(r),
     h('div',{class:'row'},
       h('div',{class:'seg'},
         h('button',{class:isFront?'on':'',onclick:()=>{S.view='front';render();}},'正面'),
@@ -1203,6 +1367,7 @@ function renderHistory(){
         h('div',{class:'grow'}, h('b',null,dateTimeStr(r.date)), h('div',{class:'small'},(r.front.blob?'正面あり　':'')+(r.side.blob?'側面あり':'')+(sc.total!=null?`　${sc.total}点`:''))),
         h('button',{class:'btn s',onclick:()=>openRec(r)},'開く'),
         h('button',{class:'btn s',onclick:async()=>{await openRec(r); openPlan(S.rec);}},'計画シート'),
+        (r.height&&r.weight)?h('button',{class:'btn s',onclick:()=>{ S.mealRec=r; goto('meal',{mealBack:'history'}); }},'食事の目安'):null,
         h('button',{class:'btn s',onclick:()=>exportForCustomerApp(r)},'顧客管理へ渡す'),
         h('button',{class:'btn s d',onclick:async()=>{ if(confirm('この測定を削除します。元に戻せません。よろしいですか？')){ await DB.del(r.id); await loadAll(); renderHistory(); } }},'削除'));
     })),
@@ -1358,6 +1523,7 @@ function buildPages(){
   } else {
     const p3=pageShell('からだの変化レポート','ひとことレポート'); p3.append(full); pages.push(p3);
   }
+  if(mealTarget(C.a)) pages.push(mealPage(C.a,pageShell));
   return pages;
 }
 async function makeImages(){
@@ -1408,6 +1574,7 @@ async function exportBackup(){
 function startFromIntake(j){
   const p=j.patient||{};
   S.rec=newRec((p.name||'').trim(),p.birth||''); S.rec.kana=p.kana||''; S.rec.tel=p.tel||''; S.rec.visitId=j.visitId||j.id||null;
+  inheritBody(S.rec,sexFromIntake((j.a&&j.a.sex)||''));
   S.view='front'; S.bm={front:null,side:null}; S.vis={front:[],side:[]}; S.msg=''; S.err=false;
   goto('measure');
 }
