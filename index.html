@@ -1430,6 +1430,22 @@ function rowEl(r){
     h('div',{class:'st',style:'color:'+col},faceEl(moodFor(r.status),44),h('div',null,STATUS_TEXT[r.status])),
     h('div',{class:'num',style:'color:'+col},deltaText(r)));
 }
+// 2026-12-25 院長：よくなった所の言葉を、点数や数値より先に出す（採点と判定は変えない。よくなった項目がないときは出さない）
+function goodEl(){
+  const C=S.cmp, words=cmpWords(C.b,C.a);
+  const imp=compareRows(recordValues(C.b),recordValues(C.a)).filter(r=>r.status==='improve').sort((x,y)=>y.gain-x.gain);
+  if(!imp.length) return null;
+  const box=h('div',{class:'cm'}, h('div',{class:'hd',style:'background:var(--green)'},(words.kind==='visits'?'前回（'+md(C.b.date)+'）より':'施術のあと')+'、よくなった所'));
+  for(const r of imp.slice(0,3)){
+    const how=r.la<r.lb?(r.la===0?'目安の範囲に入りました':'偏りが軽くなりました'):'目安に近づきました';
+    box.append(h('div',{class:'mrow good'},faceEl(1,44),
+      h('div',{style:'flex:1;min-width:0'},h('b',null,r.m.label),
+        h('div',{class:'term',style:'color:var(--green)'},how),
+        h('div',{style:'font-size:.95em'},meaningFor(r)))));
+  }
+  if(imp.length>3) box.append(h('div',null,`ほかにも${imp.length-3}項目、よくなっています。`));
+  return box;
+}
 function reportEl(){
   const C=S.cmp, rows=compareRows(recordValues(C.b),recordValues(C.a)), rep=compareReport(rows,C.a.customerName,cmpWords(C.b,C.a));
   const cm=h('div',{class:'cm'});
@@ -1485,6 +1501,7 @@ function renderCompare(){
     } else card.append(buildSideBySide(C.view));
     body.push(card);
   } else body.push(h('div',{class:'note'},'ビフォーとアフターの両方に写真と点がある向き（正面か側面）がありません。'));
+  const good=goodEl(); if(good) body.unshift(h('div',{class:'card'},good));
   const sb=scoreBlock(); if(sb) body.push(h('div',{class:'card'},h('h2',null,'バランス点の変化'),sb));
   body.push(h('div',{class:'card'},h('h2',null,'数値の変化'),h('div',{class:'small',style:'margin-bottom:6px'},'数字は「まっすぐ・水平からのズレ」です。小さいほど良い姿勢です。'),h('div',{class:'mlist'},rows.map(rowEl))));
   body.push(h('div',{class:'card'},h('h2',null,'ひとことレポート'),reportEl()));
@@ -1504,6 +1521,7 @@ function pageShell(title,sub){
 function buildPages(){
   const C=S.cmp, rows=compareRows(recordValues(C.b),recordValues(C.a)), pages=[];
   const p1=pageShell('からだの変化レポート','写真で比べる');
+  const good=goodEl(); if(good) p1.append(good);
   for(const v of ['front','side']) if(cmpHas(v)) p1.append(h('div',{style:'font-size:28px;font-weight:800'},v==='front'?'■ 正面':'■ 側面'),buildSideBySide(v));
   pages.push(p1);
   const p2=pageShell('からだの変化レポート','重ねて見くらべ');
