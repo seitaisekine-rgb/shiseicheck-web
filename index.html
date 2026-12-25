@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="姿勢チェック">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#7ec0d0">
+<meta name="theme-color" content="#7bb8c7">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="pwa/apple-touch-icon.png">
 <title>姿勢チェック Web版</title>
@@ -63,7 +63,7 @@ canvas.fit{width:100%;height:auto;display:block;border-radius:12px;background:va
 .cm{display:flex;flex-direction:column;gap:9px;font-size:1.05rem;word-break:auto-phrase;overflow-wrap:anywhere;line-break:strict}
 .hd{display:flex;align-items:center;gap:8px;color:#fff;border-radius:999px;padding:6px 18px;font-weight:800;align-self:flex-start}
 .item{font-weight:800;color:var(--red);margin-top:4px}
-.nowone{background:rgba(126,192,208,.22);border-left:6px solid #7ec0d0;border-radius:10px;padding:8px 12px}
+.nowone{background:rgba(123,184,199,.22);border-left:6px solid #7bb8c7;border-radius:10px;padding:8px 12px}
 .nowone b{color:#2a7f93}
 .nowrow{border-radius:10px;padding:7px 12px;font-weight:700;border-left:6px solid #e06100;background:rgba(224,97,0,.12)}
 .nowrow.lv2{border-left-color:#d93840;background:rgba(217,56,64,.13)}
@@ -81,7 +81,7 @@ canvas.fit{width:100%;height:auto;display:block;border-radius:12px;background:va
 .modal img{width:100%;border-radius:8px;border:1px solid var(--line)}
 .pages{position:fixed;left:-99999px;top:0}
 .page{width:1080px;background:#fff;color:#1b2430;font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;padding:30px 34px;line-height:1.6;display:flex;flex-direction:column;gap:18px}
-.page .band{background:linear-gradient(120deg,#4fa9bf,#7ec0d0);color:#fff;border-bottom:8px solid #efd559;border-radius:18px;padding:18px 26px;font-size:34px;font-weight:800}
+.page .band{background:linear-gradient(120deg,#4fa9bf,#7bb8c7);color:#fff;border-bottom:8px solid #efd45a;border-radius:18px;padding:18px 26px;font-size:34px;font-weight:800}
 .page .band small{display:block;font-size:22px;font-weight:600;opacity:.95}
 .page .cm{font-size:28px;gap:14px}
 .page .hd{font-size:28px;padding:8px 24px}
@@ -103,7 +103,7 @@ canvas.fit{width:100%;height:auto;display:block;border-radius:12px;background:va
 .plansheet{width:1560px;height:1084px;background:#fff;padding:56px 72px;box-sizing:border-box;display:flex;flex-direction:column;gap:24px;color:#2e3035;
   font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;line-height:1.5;text-align:left}
 .plansheet .min{font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif}
-.plansheet .ph-head{display:flex;align-items:flex-end;padding-bottom:14px;border-bottom:3px solid #7ec0d0}
+.plansheet .ph-head{display:flex;align-items:flex-end;padding-bottom:14px;border-bottom:3px solid #7bb8c7}
 .plansheet .ph-title{flex:1}
 .plansheet .ph-clinic{font-size:24px;letter-spacing:1px;color:#a07e2e}
 .plansheet .ph-main{font-size:40px;line-height:1.3}
@@ -128,14 +128,14 @@ canvas.fit{width:100%;height:auto;display:block;border-radius:12px;background:va
 .plansheet .dots{height:60px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;padding-bottom:6px;border-bottom:1px solid #d5d8de;box-sizing:border-box}
 .plansheet .clab{font-size:24px;color:#5d6068;text-align:center;white-space:nowrap;padding-top:2px}
 .plansheet .dot1{width:18px;height:18px;border-radius:50%;background:#fff;border:2px solid #a07e2e;box-sizing:border-box}
-.plansheet .dot2{width:22px;height:22px;border-radius:50%;background:#efd559;box-shadow:0 0 0 2px #c9a24a}
-.plansheet .dot3{width:18px;height:18px;border-radius:50%;background:#fff;border:2px dashed #7ec0d0;box-sizing:border-box}
+.plansheet .dot2{width:22px;height:22px;border-radius:50%;background:#efd45a;box-shadow:0 0 0 2px #c9a24a}
+.plansheet .dot3{width:18px;height:18px;border-radius:50%;background:#fff;border:2px dashed #7bb8c7;box-sizing:border-box}
 .plansheet .phases{display:flex;gap:6px;margin-top:8px}
 .plansheet .phase{padding-top:8px;font-size:24px;white-space:nowrap;border-top:2px solid #c9a24a}
 .plansheet .phase.dashed{border-top-style:dashed}
 .plansheet .phase .st{color:#a07e2e;font-family:Georgia,"Times New Roman",serif}
 .plansheet .cards{display:flex;gap:14px;align-items:stretch}
-.plansheet .pc{flex:1;background:#fff;padding:14px 18px;border-top:4px solid #efd559}
+.plansheet .pc{flex:1;background:#fff;padding:14px 18px;border-top:4px solid #efd45a}
 .plansheet .pc.maint{border-top-style:dashed}
 .plansheet .pc .t{font-size:28px;color:#a07e2e}
 .plansheet .pc .b{font-size:24px;color:#4a4d54;line-height:1.7;margin-top:4px}
@@ -941,18 +941,18 @@ const fmtK=n=>Math.round(n).toLocaleString('ja-JP');
 
 // ---- 料理のイラスト（アプリ内で描く簡単な図。外部画像は使わない） ----
 const DISH_SVG={
-  rice:'<ellipse cx="40" cy="44" rx="30" ry="6" fill="#d9dfe6"/><path d="M12 30h56a28 20 0 0 1-56 0z" fill="#7ec0d0"/><path d="M16 30a24 18 0 0 1 48 0z" fill="#fff" stroke="#c9d1d9" stroke-width="1.5"/><path d="M30 24l3 3M42 20l3 3M50 26l3 3" stroke="#e5e9ee" stroke-width="2" stroke-linecap="round"/>',
+  rice:'<ellipse cx="40" cy="44" rx="30" ry="6" fill="#d9dfe6"/><path d="M12 30h56a28 20 0 0 1-56 0z" fill="#7bb8c7"/><path d="M16 30a24 18 0 0 1 48 0z" fill="#fff" stroke="#c9d1d9" stroke-width="1.5"/><path d="M30 24l3 3M42 20l3 3M50 26l3 3" stroke="#e5e9ee" stroke-width="2" stroke-linecap="round"/>',
   soup:'<path d="M14 26h52a26 20 0 0 1-52 0z" fill="#b4543a"/><ellipse cx="40" cy="26" rx="26" ry="5" fill="#c98a4b"/><rect x="30" y="22" width="7" height="6" rx="1" fill="#fff"/><rect x="42" y="23" width="7" height="5" rx="1" fill="#fff"/><circle cx="54" cy="25" r="2" fill="#3e9b5a"/>',
-  egg:'<ellipse cx="40" cy="44" rx="32" ry="8" fill="#e9eef3"/><rect x="16" y="22" width="48" height="22" rx="8" fill="#efd559"/><path d="M22 26c8 6 28 6 36 0" stroke="#e0b93a" stroke-width="2" fill="none"/>',
-  natto:'<path d="M18 28h44a22 16 0 0 1-44 0z" fill="#efd559"/><ellipse cx="40" cy="28" rx="22" ry="4" fill="#a8743a"/><g fill="#8a5a2b"><circle cx="30" cy="27" r="2.4"/><circle cx="38" cy="29" r="2.4"/><circle cx="46" cy="27" r="2.4"/><circle cx="52" cy="29" r="2.2"/></g><circle cx="40" cy="26" r="2" fill="#3e9b5a"/>',
+  egg:'<ellipse cx="40" cy="44" rx="32" ry="8" fill="#e9eef3"/><rect x="16" y="22" width="48" height="22" rx="8" fill="#efd45a"/><path d="M22 26c8 6 28 6 36 0" stroke="#e0b93a" stroke-width="2" fill="none"/>',
+  natto:'<path d="M18 28h44a22 16 0 0 1-44 0z" fill="#efd45a"/><ellipse cx="40" cy="28" rx="22" ry="4" fill="#a8743a"/><g fill="#8a5a2b"><circle cx="30" cy="27" r="2.4"/><circle cx="38" cy="29" r="2.4"/><circle cx="46" cy="27" r="2.4"/><circle cx="52" cy="29" r="2.2"/></g><circle cx="40" cy="26" r="2" fill="#3e9b5a"/>',
   greens:'<ellipse cx="40" cy="46" rx="26" ry="7" fill="#e9eef3"/><path d="M18 40c4-16 14-18 22-18s18 2 22 18z" fill="#3e9b5a"/><path d="M26 38c2-8 6-10 10-11M44 27c5 1 9 4 11 11" stroke="#8fd1a3" stroke-width="2" fill="none"/>',
   fish:'<ellipse cx="40" cy="46" rx="34" ry="8" fill="#e9eef3"/><path d="M10 34c10-14 30-16 46-6l12-6v24l-12-6C40 50 20 48 10 34z" fill="#f0875f"/><circle cx="22" cy="31" r="2" fill="#fff"/><path d="M30 28c3 5 3 10 0 15M40 27c3 5 3 11 0 16" stroke="#d96a42" stroke-width="2" fill="none"/>',
   stew:'<ellipse cx="40" cy="46" rx="30" ry="8" fill="#e9eef3"/><rect x="18" y="26" width="20" height="16" rx="6" fill="#e8873a"/><rect x="40" y="24" width="20" height="18" rx="6" fill="#b9854e"/><circle cx="34" cy="22" r="5" fill="#fff" stroke="#d6dbe0"/><circle cx="52" cy="22" r="3" fill="#3e9b5a"/>',
-  salad:'<ellipse cx="40" cy="46" rx="30" ry="8" fill="#e9eef3"/><path d="M14 34c2-14 14-16 26-16s24 2 26 16z" fill="#6cc18a"/><circle cx="30" cy="30" r="5" fill="#e5483f"/><circle cx="48" cy="28" r="5" fill="#e5483f"/><path d="M38 34l6-6 4 6z" fill="#efd559"/>',
+  salad:'<ellipse cx="40" cy="46" rx="30" ry="8" fill="#e9eef3"/><path d="M14 34c2-14 14-16 26-16s24 2 26 16z" fill="#6cc18a"/><circle cx="30" cy="30" r="5" fill="#e5483f"/><circle cx="48" cy="28" r="5" fill="#e5483f"/><path d="M38 34l6-6 4 6z" fill="#efd45a"/>',
   meat:'<ellipse cx="40" cy="46" rx="34" ry="8" fill="#e9eef3"/><path d="M12 36c4-12 18-14 28-10s20 0 28 10c-8 8-22 8-28 4s-20 6-28-4z" fill="#c9774c"/><circle cx="26" cy="30" r="4" fill="#3e9b5a"/><circle cx="52" cy="29" r="4" fill="#e8873a"/><circle cx="40" cy="26" r="3" fill="#6cc18a"/>',
   tofu:'<ellipse cx="40" cy="46" rx="28" ry="7" fill="#e9eef3"/><path d="M20 28l20-8 20 8v14l-20 6-20-6z" fill="#fff" stroke="#c9d1d9" stroke-width="1.5"/><path d="M20 28l20 6 20-6M40 34v14" stroke="#e1e6eb" stroke-width="1.5" fill="none"/><circle cx="40" cy="26" r="2.4" fill="#3e9b5a"/><circle cx="34" cy="28" r="1.6" fill="#3e9b5a"/>',
-  fruit:'<path d="M20 30c8 16 28 18 42-4-2 8-6 14-16 18-12 4-24 0-26-14z" fill="#efd559"/><path d="M20 30l-3-5M62 26l4-3" stroke="#8a6a2b" stroke-width="3" stroke-linecap="round"/>',
-  yogurt:'<path d="M24 22h32l-3 26H27z" fill="#fff" stroke="#c9d1d9" stroke-width="1.5"/><path d="M24 22h32" stroke="#7ec0d0" stroke-width="4"/><ellipse cx="40" cy="22" rx="16" ry="3" fill="#f6d3dc"/><circle cx="36" cy="20" r="2" fill="#e5483f"/>'
+  fruit:'<path d="M20 30c8 16 28 18 42-4-2 8-6 14-16 18-12 4-24 0-26-14z" fill="#efd45a"/><path d="M20 30l-3-5M62 26l4-3" stroke="#8a6a2b" stroke-width="3" stroke-linecap="round"/>',
+  yogurt:'<path d="M24 22h32l-3 26H27z" fill="#fff" stroke="#c9d1d9" stroke-width="1.5"/><path d="M24 22h32" stroke="#7bb8c7" stroke-width="4"/><ellipse cx="40" cy="22" rx="16" ry="3" fill="#f6d3dc"/><circle cx="36" cy="20" r="2" fill="#e5483f"/>'
 };
 function dishEl(kind,scale){
   const s=Math.max(0.78,Math.min(1.22,scale||1));
@@ -1056,13 +1056,13 @@ function mealPage(rec,shellFn){
 (function(){ const st=document.createElement('style'); st.textContent=`
 .meal{display:flex;flex-direction:column;gap:12px}
 .meal .mtop{display:flex;gap:12px;flex-wrap:wrap}
-.meal .mk{flex:1;min-width:200px;border:2px solid #7ec0d0;border-radius:14px;padding:10px 14px;background:rgba(126,192,208,.12)}
-.meal .mk.gold{border-color:#efd559;background:rgba(239,213,89,.16)}
+.meal .mk{flex:1;min-width:200px;border:2px solid #7bb8c7;border-radius:14px;padding:10px 14px;background:rgba(123,184,199,.12)}
+.meal .mk.gold{border-color:#efd45a;background:rgba(239,212,90,.16)}
 .meal .ml{font-size:.9rem;color:var(--muted);font-weight:700}
 .meal .mv{font-size:2rem;font-weight:800;font-variant-numeric:tabular-nums}.meal .mv span{font-size:1rem;font-weight:700}
 .meal .ms{font-size:.9rem;color:var(--muted)}
 .meal .mealrow{border:1.5px solid var(--line);border-radius:14px;padding:10px 12px}
-.meal .mh{display:flex;justify-content:space-between;border-bottom:3px solid #efd559;padding-bottom:4px;margin-bottom:8px}
+.meal .mh{display:flex;justify-content:space-between;border-bottom:3px solid #efd45a;padding-bottom:4px;margin-bottom:8px}
 .meal .tray{display:flex;gap:10px;flex-wrap:wrap}
 .meal .dish{width:128px;text-align:center}
 .meal .dishsvg svg{width:100%;height:auto;display:block}
@@ -1074,7 +1074,7 @@ function mealPage(rec,shellFn){
 .page .meal .small{font-size:22px}
 `; document.head.append(st); })();
 
-const APP_VER='2026年12月21日 10:55';
+const APP_VER='2026年12月25日 23:00';
 // ===== 画面 =====
 const $ = id => document.getElementById(id);
 function h(tag, attrs, ...kids){
