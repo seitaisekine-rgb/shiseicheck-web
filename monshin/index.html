@@ -49,6 +49,7 @@ button{font-family:inherit}
 .hs{font-size:12px;letter-spacing:.1em;color:#7d6226}
 .hn{font-family:var(--serif);font-size:18px;font-weight:600;letter-spacing:.06em}
 .ht{font-family:var(--serif);font-size:32px;font-weight:600;letter-spacing:.3em}
+.ht small{display:block;font-size:12px;letter-spacing:.1em;text-align:center;color:#7d6226}
 .hd{font-size:12.5px;text-align:right;line-height:1.6}
 .blk h2{margin:0 0 2px;background:#f4f5f7;padding:5px 10px;font-size:14px;font-weight:700;border-radius:2px;color:#2e3035}
 .row{display:flex;gap:10px;padding:4px 2px;border-bottom:1px dotted #c3c7cf;font-size:12.5px;line-height:1.6}
@@ -206,6 +207,12 @@ canvas.ink.memoink{height:64px}
 .docl{display:flex;flex-direction:column;gap:4px;padding:14px 16px;border:1px solid var(--line);border-left:4px solid #7ec0d0;border-radius:8px;text-decoration:none;color:inherit;background:#fff}
 .docl b{font-size:17px}
 .docl span{font-size:14px;opacity:.75}
+.forms{display:flex;flex-wrap:wrap;gap:14px;margin-top:6px}
+.forms-h{flex:1 0 100%;font-weight:700}
+.formbtn{flex:1 1 240px;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;padding:22px 16px;font-family:inherit;color:var(--ink);text-align:center;background:#fff;border:2px solid #7ec0d0;border-radius:10px;cursor:pointer;touch-action:manipulation}
+.formbtn b{font-family:var(--serif);font-size:23px;font-weight:700}
+.formbtn span{font-size:16px;line-height:1.6}
+.formbtn .len{font-size:14px;color:var(--sub);margin-top:auto}
 .posejump{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:28px;padding-top:16px;border-top:1px dotted var(--line)}
 .posejump a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .poser{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px dotted var(--line)}
@@ -382,7 +389,17 @@ const Q=[
 {id:'kw',pg:'srv',sec:'アンケート',label:'検索した言葉',title:'どんな言葉で検索しましたか？',hint:'覚えている範囲で大丈夫です。検索していない方は、そのまま次へ進んでください。',parts:[T('kw','',{ph:'例：尾山台 頭痛 整体'})]},
 {id:'why',pg:'srv',sec:'アンケート',label:'当院に決めた理由',title:'最後に、当院に決めた理由を教えてください',hint:'当てはまるものすべてをタップしてください。',parts:[M('why',['近かった','頭痛専門だから','症状の説明が自分に当てはまった','院長の写真や文章に安心した','返金保証があった','紹介・口コミを聞いた'],{other:true}),T('whyText','よければ、ひと言で',{ph:''})]}
 ];
-function activeQ(a){return Q.filter(q=>!q.when||q.when(a));}
+/* かんたん問診票（軽くほぐしてほしい方向け）。質問のidは詳しい版と同じなので、顧客管理にはそのまま入ります。
+   お客様の情報は詳しい版と同じ。既往（病気・ケガ・手術・通院・お薬）は聞きません（2026-12-25 院長の希望）。
+   受診を優先したい症状と、今の状態（体内の金属・妊娠）は残しています。 */
+const LIGHT_Q={warn:{},name:{},birth:{},sex:{},addr:{},tel:{},job:{},
+  conc:{pg:'map',title:'気になる場所を教えてください',hint:'当てはまるものすべてをタップしてください。'},map:{},
+  now:{pg:'jnt',sec:'施術について'},avd:{pg:'jnt'},jnt:{},how:{},why:{}};
+function isLight(a){return a.form==='light';}
+function activeQ(a){
+  if(isLight(a)) return Q.filter(q=>LIGHT_Q[q.id]).map(q=>Object.assign({},q,LIGHT_Q[q.id]));
+  return Q.filter(q=>!q.when||q.when(a));
+}
 function pagesOf(a){const out=[]; activeQ(a).forEach(q=>{const l=out[out.length-1]; if(l&&l.id===q.pg) l.qs.push(q); else out.push({id:q.pg,sec:q.sec,qs:[q]});}); return out;}
 const PARTS={}; Q.forEach(q=>q.parts.forEach(p=>{if(p.id)PARTS[p.id]=p;}));
 
@@ -457,7 +474,7 @@ function lkPdf(d,k){ const L=((d.staff&&d.staff.lookup)||{})[k]; if(!L||!L.resul
 function buildBlocks(d){
   const a=d.a,marks=d.marks||[],now=nowOf(d),blocks=[];
   const nm=(a.name||'').trim();
-  blocks.push('<div class="hdr"><div><div class="hs">頭痛専門</div><div class="hn">整体セキネ尾山台</div></div><div class="ht">問診票</div><div class="hd">ご記入日<br>'+fmtDateJP(now)+'</div></div>');
+  blocks.push('<div class="hdr"><div><div class="hs">頭痛専門</div><div class="hn">整体セキネ尾山台</div></div><div class="ht">問診票'+(isLight(a)?'<small>かんたん版</small>':'')+'</div><div class="hd">ご記入日<br>'+fmtDateJP(now)+'</div></div>');
   const w=warnList(a);
   if(w.length) blocks.push('<div class="warnb"><b>確認してください：受診を優先したい症状の申告があります</b><br>'+esc(w.join('、'))+'</div>');
   const secs=[]; activeQ(a).forEach(q=>{let s=secs.find(x=>x.t===q.sec); if(!s){s={t:q.sec,qs:[]};secs.push(s);} s.qs.push(q);});
@@ -499,7 +516,7 @@ async function paginate(d){
   return pages.map((pg,i)=>'<div class="sheet"><div class="sbody">'+pg.join('')+'</div><div class="pno">'+(i+1)+' / '+pages.length+'</div></div>');
 }
 function plainText(d){
-  const a=d.a,now=nowOf(d); const L=['整体セキネ尾山台　問診票','ご記入日：'+fmtDateJP(now),''];
+  const a=d.a,now=nowOf(d); const L=['整体セキネ尾山台　問診票'+(isLight(a)?'（かんたん版）':''),'ご記入日：'+fmtDateJP(now),''];
   const w=warnList(a); if(w.length) L.push('【受診を優先したい症状】'+w.join('、'),'');
   let sec=''; activeQ(a).forEach(q=>{ if(q.skipRow) return; if(q.sec!==sec){sec=q.sec; L.push('■'+sec);} L.push(q.label+'：'+(qValue(q,a,now)||'—'));});
   const ms=(d.marks||[]); L.push('痛む場所：○'+ms.filter(m=>m.t==='o').length+'か所、◎'+ms.filter(m=>m.t==='d').length+'か所（図は印刷・PDFで確認）');
@@ -943,7 +960,7 @@ function rlogSafe(m){ try{ if(typeof rlog==='function') rlog(m); }catch(e){} }
 const DRAFT_KEY='sekine_intake_draft_v1', DRAFT_MAX_MS=12*60*60*1000;
 let draft=readDraft(), draftTimer=null;
 function readDraft(){ try{ const s=localStorage.getItem(DRAFT_KEY); if(!s) return null; const d=JSON.parse(s); if(!d||!d.savedAt||Date.now()-d.savedAt>DRAFT_MAX_MS){ localStorage.removeItem(DRAFT_KEY); return null; } return d; }catch(e){ return null; } }
-function hasData(){ return consent.signed || consent.rec || Object.keys(a).some(k=>{const v=a[k]; return Array.isArray(v)?v.length:!!v;}) || marks.length>0 || gnote.trim() || Object.keys(staffNotes).some(k=>(staffNotes[k]||'').trim()) || Object.keys(counsel).some(k=>(counsel[k]||'').trim()) || Object.keys(staffInk).some(k=>Array.isArray(staffInk[k])&&staffInk[k].length); }
+function hasData(){ return consent.signed || consent.rec || Object.keys(a).some(k=>{ if(k==='form') return false; const v=a[k]; return Array.isArray(v)?v.length:!!v;}) || marks.length>0 || gnote.trim() || Object.keys(staffNotes).some(k=>(staffNotes[k]||'').trim()) || Object.keys(counsel).some(k=>(counsel[k]||'').trim()) || Object.keys(staffInk).some(k=>Array.isArray(staffInk[k])&&staffInk[k].length); }
 function saveDraftNow(){ if(/^ct/.test(st)) return; try{ if(!hasData()){ if(st!=='start') localStorage.removeItem(DRAFT_KEY); return; } localStorage.setItem(DRAFT_KEY,JSON.stringify({savedAt:Date.now(),st:st==='start'?'q':st,idx:idx,consent:consent,recState:recState,recMode:recMode,a:a,marks:marks,createdAt:createdAt,rid:rid,staff:staff,staffTab:staffTab,staffNotes:staffNotes,gnote:gnote,counsel:counsel,staffInk:staffInk,staffLookup:staffLookup,hwRead:hwRead,repeatVisit:repeatVisit,cmpMode:cmpMode,repRec:repRec})); }catch(e){} }
 function saveDraftSoon(){ clearTimeout(draftTimer); draftTimer=setTimeout(saveDraftNow,400); }
 function clearDraft(){ clearTimeout(draftTimer); try{ localStorage.removeItem(DRAFT_KEY); }catch(e){} draft=null; }
@@ -967,18 +984,25 @@ function record(){return {app:'seitai-sekine',kind:'intake',v:1,id:rid,visitId:r
 function cleanNotes(){const o={}; Object.keys(staffNotes).forEach(k=>{if((staffNotes[k]||'').trim()) o[k]=staffNotes[k];}); return o;}
 
 /* ---------- screens ---------- */
+function formsHTML(){
+  const nw=(t)=>t.split('|').map(x=>'<span class="nw">'+x+'</span>').join('');
+  const card=(act,name,who,len)=>'<button type="button" class="formbtn" data-act="'+act+'"><b>'+name+'</b><span>'+nw(who)+'</span><span class="len">'+len+'</span></button>';
+  return '<div class="forms"><p class="forms-h">どちらかをタップしてください</p>'+
+    card('beginlight','かんたん問診票','肩こりなど、|軽くほぐして|ほしい方','5ページ・2〜3分')+
+    card('begin','しっかり問診票','頭痛や、|つらい症状で|お悩みの方','15ページほど・5〜10分')+'</div>';
+}
 function startHTML(){
   return '<main class="wrap start"><div class="clinic">頭痛専門　整体セキネ尾山台</div><div class="en">Questionnaire</div><h1 class="big">問診票</h1>'+
   '<p>お身体の状態をうかがい、安全で適切な施術を行うための大切な情報です。お答えいただける範囲で、1問ずつお答えください。</p>'+
-  '<p>全部で15ページほど、5〜10分ほどです。お悩みに合わせて、質問が変わります。分からないところは、そのまま次へ進んでください。質問の意味が分からないときは、スタッフにお声がけください。</p>'+
+  '<p>分からないところは、そのまま次へ進んでください。質問の意味が分からないときは、スタッフにお声がけください。</p>'+
   '<p class="small">回答は、このiPadの中だけで扱い、外には送りません。</p><p class="small">iPadとApple Pencilをお使いの場合は、文字を入力する欄にペンでそのまま書けます（iPadの設定でScribbleがオンのとき）。</p>'+
-  ''+(draft?draftHTML():'<button type="button" class="btn primary wide" data-act="begin">はじめる</button>')+
+  ''+(draft?draftHTML():formsHTML())+
   '<div class="posejump"><button type="button" class="btn sm" data-act="repeatgo">スタッフ用：2回目以降の来院</button><span class="small"><span class="nw">問診票を飛ばして、</span><span class="nw">録音・姿勢チェック・まとめて送るを使います</span></span></div>'+
   '<div class="posejump" style="margin-top:8px;border-top:0;padding-top:0"><button type="button" class="btn sm" data-act="ctgo">回数券・会員の同意書（署名）</button><span class="small"><span class="nw">問診票を飛ばして、</span><span class="nw">同意書の署名だけをします</span></span></div>'+
   '<div class="posejump" style="margin-top:8px;border-top:0;padding-top:0"><a class="btn sm" href="../">姿勢チェックだけ開く</a></div>'+
   '<div class="updbox"><button type="button" class="btn sm" data-act="reloadapp">最新版に更新する</button><div class="small">更新があったときは、このボタンを押すと最新の状態になります。<br><span style="white-space:nowrap">（この版の更新日時：'+APP_VER+'）</span></div></div></main>';
 }
-const APP_VER='2026年12月24日 20:04';
+const APP_VER='2026年12月25日 17:54';
 /* ---------- 2026-12-06 回数券・会員プランの同意書（スタッフ用）：お客様を選ぶ→同意書を選ぶ→読んで署名→Macへ送る ---------- */
 const CONTRACTS={"member": {"title": "会員プラン入会同意書", "short": "会員同意書", "ver": "2026-12-06", "body": [["h", "料金とお支払い"], ["l", "入会金は|4,000円（税込）です。|入会金の|返金はいたしかねます。|退会後に|再入会される場合も、|改めて入会金をいただきます。"], ["l", "月額会員費8,800円（税込）を、|ご登録の|クレジットカードで|毎月1日に|自動決済いたします。|お申し出がない限り、|毎月自動で|更新されます。|カード情報は|決済会社の|システムに|ご登録いただき、|当院では|保管いたしません。"], ["l", "入会月は、|入会金4,000円（税込）のみを|ご登録の|クレジットカードで|決済いたします。|入会月の|施術は、|会員価格8,800円（税込）の|都度払い（キャッシュレスまたは現金）で|お受けいただけます。|月額会員費の|自動決済は、|翌月1日から|始まります。"], ["l", "月額会員費は、|施術1回分の|料金として|ご利用いただけます。|同じ月の|2回目以降も、|会員価格8,800円（税込）の|都度払いで|施術を|受けられます。"], ["l", "使用されなかった会員施術分は|翌月に|繰り越せます。|繰り越し分を|含めて、|お持ちいただける会員施術分は|最大2回分までです。"], ["l", "お支払い済みの|月額会員費の|換金・返金はいたしかねます。"], ["h", "決済ができなかった場合"], ["l", "決済ができなかった場合は|当院から|ご連絡いたします。|カード情報の|更新、|または|店頭での|お支払いを|お願いいたします。"], ["l", "お支払いが|済むまでは、|会員価格での|施術は|ご利用いただけません。"], ["l", "お客様側の|ご事情による未払いが|2か月続いた場合は|退会扱いとし、|未払い分を|ご請求いたします。"], ["h", "キャンセルについて"], ["l", "ご予約日当日（0時以降）の|キャンセル、|および|ご連絡のないキャンセルは、|1回分の|ご利用となります。"], ["l", "ご予約時間に|10分以上遅れる場合は、|当日の|キャンセルとして|扱い、|1回分の|ご利用となります。|遅れそうなときは、|早めに|LINEの|トークか|お電話で|ご連絡ください。"], ["l", "急な体調不良などやむを|得ない事情の|場合は、|お電話または|LINEで、|理由を|添えて|ご連絡ください。|内容を|確認のうえ判断いたします。"], ["h", "休会・退会について"], ["l", "休会・退会は、|ご希望月の|前月15日（休業日の場合はその前の営業日）までに|お申し出ください。"], ["l", "お手続きは、|原則として|ご来院のうえ書面で|承ります。|入院・転居などで|ご来院が|難しい場合は、|お電話または|LINEでも|承ります。"], ["l", "休会中の|月額会員費はかかりません。|休会は|最長1年間で、|1年を|過ぎると|自動的に|会員に|戻ります。"], ["l", "退会時に|残っている会員施術分は、|退会日から|6か月間、|通常料金の|施術1回分として|ご利用いただけます。|ご来院時は、|残り分から|優先して|ご利用いただきます。"], ["h", "規約の変更について"], ["l", "料金や|本規約を|変更する場合は、|1か月前までに|院内掲示と|LINE等で|お知らせいたします。"], ["a", "上記の|内容をすべて了承し、|入会を|申し込みます。"]]}, "ticket": {"title": "回数券購入同意書", "short": "回数券同意書", "ver": "2026-12-06", "body": [["h", "ご利用について"], ["l", "この|同意書は、|今後ご購入いただくすべての|回数券に|適用されます。|回数券の|種類を|変えて|ご購入の|場合も、|改めて|ご記入いただく必要はありません。"], ["l", "回数券は、|ご購入日から|2週間以内に|ご利用を|開始してください。"], ["l", "有効期限は、|回数券の|初回の|ご利用日から|数え、|回数券ごとに|定めた期限（ご購入時にご案内します）内に|ご利用ください。|期限を|過ぎた分は|ご利用いただけません。"], ["l", "ご利用開始が|2週間を|過ぎた場合は、|ご購入から|2週間後を|初回の|ご利用日とみなして有効期限を|数えます。|やむを|得ない事情がある場合は、|ご相談のうえ当院で|判断いたします。"], ["l", "回数券は、|ご購入いただいた|ご本人のみ|ご利用いただけます。|第三者への|譲渡・転売・貸与はできません。"], ["l", "紛失・盗難・破損による再発行はいたしかねます。"], ["l", "他の|キャンペーン・割引クーポン・サービスとの|併用はできません（初回の施術料金は対象外です）。"], ["h", "キャンセルについて"], ["l", "ご予約日当日（0時以降）の|キャンセル、|および|ご連絡のないキャンセルは、|1回分の|ご利用となります。"], ["l", "ご予約時間に|10分以上遅れる場合は、|当日の|キャンセルとして|扱い、|1回分の|ご利用となります。|遅れそうなときは、|早めに|LINEの|トークか|お電話で|ご連絡ください。"], ["l", "急な体調不良などやむを|得ない事情の|場合は、|お電話または|LINEで、|理由を|添えて|ご連絡ください。|内容を|確認のうえ判断いたします。"], ["h", "返金について"], ["l", "ご解約を|ご希望の|場合は、|理由を|問わず返金いたします。"], ["l", "返金額は、|お支払い額から、|使用済みの|回数分を|通常料金（1回11,000円・税込）で|計算した金額を|差し引いた残額です。|残額がない場合、|返金はございません。|ご購入当日に|未使用のまま解約される場合は、|お支払いと|同じ方法で|全額を|返金します。"], ["l", "当院の|都合で|サービスの|提供を|続けられなくなった場合は、|未使用の|回数に|応じて返金いたします。"], ["l", "上記以外の|返金は|原則、|お客様指定の|銀行口座への|振込で|行います。|振込手数料は、|お客様の|ご都合による返金の|場合は|返金額から|差し引き、|当院の|都合による返金の|場合は|当院が|負担します。"], ["h", "規約の変更について"], ["l", "料金や|本規約を|変更する場合は、|1か月前までに|院内掲示と|LINE等で|お知らせいたします。|ご購入済みの|回数券には、|ご購入時の|条件を|適用します。"], ["a", "上記の|内容をすべて了承し、|回数券を|購入します。"]]}};
 let ct=null, ctFile=null, repPickC=null;
@@ -1100,7 +1124,7 @@ async function repeatList(){
 function repStart(){
   const nm=(document.getElementById('rp_name').value||'').trim(), kn=(document.getElementById('rp_kana').value||'').trim(), bd=(document.getElementById('rp_birth').value||'');
   if(!nm){ alert('お名前を入れてください。'); return; }
-  a.name=nm; a.kana=kn; if(/^\d{4}-\d{2}-\d{2}$/.test(bd)){ const p=bd.split('-'); a.by=String(+p[0]); a.bm=String(+p[1]); a.bd=String(+p[2]); }
+  a={}; marks=[]; a.name=nm; a.kana=kn; if(/^\d{4}-\d{2}-\d{2}$/.test(bd)){ const p=bd.split('-'); a.by=String(+p[0]); a.bm=String(+p[1]); a.bd=String(+p[2]); }
   createdAt=new Date().toISOString(); repeatVisit=true; cmpMode='';
   recState=repRec?'todo':'none'; recAsk=false; st='review'; staff=true; staffTab='ans'; saveDraftNow(); render(true);
   if(repRec) recAppStart().then(()=>{ if(recState!=='on'){ recAsk=true; render(false); } });   // 押した流れのまま録音を始める
@@ -1167,7 +1191,7 @@ function qHTML(){
   } else {
     h+='<main class="wrap multi pg-'+pg.id+'">'+pg.qs.map(q=>'<section class="qb'+(q.cols?' cols':'')+'"><h2>'+esc(q.title)+'</h2>'+(q.hint?'<p class="hint">'+esc(q.hint)+'</p>':'')+qBody(q)+'</section>').join('');
   }
-  h+='</main><footer class="nav"><div class="navin"><button type="button" class="btn" data-act="back"'+(idx===0?' disabled':'')+'>戻る</button><button type="button" class="btn primary" id="nextBtn" data-act="next">'+nextLabel()+'</button></div></footer>';
+  h+='</main><footer class="nav"><div class="navin"><button type="button" class="btn" data-act="back">戻る</button><button type="button" class="btn primary" id="nextBtn" data-act="next">'+nextLabel()+'</button></div></footer>';
   return h;
 }
 
@@ -1289,7 +1313,7 @@ function aiKeyHTML(){
 }
 function staffHTML(){
   const tabs=[['ans',repeatVisit?'今日のお話':'回答とメモ'],['cn','カウンセリング'],['sv','保存']].map(x=>'<button type="button" class="tab'+(staffTab===x[0]?' on':'')+'" data-act="tab" data-t="'+x[0]+'">'+x[1]+'</button>').join('');
-  let h=topHTML('スタッフ用',false)+'<div class="tabs">'+recBarHTML()+'<div class="tabsin">'+tabs+'</div></div>'+(recAsk?recOverlayHTML():(recLater?recLaterHTML():''))+'<main class="wrap multi stf">'+ptHTML();
+  let h=topHTML('スタッフ用',false)+'<div class="tabs">'+recBarHTML()+'<div class="tabsin">'+tabs+'</div></div>'+(recAsk?recOverlayHTML():(recLater?recLaterHTML():''))+'<main class="wrap multi stf">'+ptHTML()+(isLight(a)?'<p class="small"><b>かんたん問診票</b>の回答です。</p>':'');
   if(staffTab==='ans'&&repeatVisit){
     h+='<section class="qb"><h2>今日のお話</h2><p class="hint">お話をうかがいながら、Apple Pencilで書き込みます。書いた字はAIで文字にして、MacBookの顧客管理で直せます。</p></section>'+aiBarHTML();
     RV_NOTES.forEach(([k,t,hint])=>{ h+='<section class="qb"><h2>'+t+'</h2>'+(hint?'<p class="hint">'+hint+'</p>':'')+sInkBox(k,k==='rv_other'?'big3':'big3')+'</section>'; });
@@ -1533,7 +1557,7 @@ function bodyTap(k,ev,el){
 }
 function updNext(){const b=document.getElementById('nextBtn'); if(b) b.textContent=nextLabel();}
 function next(){ if(idx>=PG().length-1){ pinOpen=false; pin=''; pinErr=false; if(!consent.signed){ st='consent'; staff=false; render(true); } else { st='review'; staff=false; render(true); buildReview(); } } else { idx++; render(true); } }
-function back(){ if(idx>0){ idx--; render(true); } }
+function back(){ if(idx>0){ idx--; render(true); } else { st='start'; render(true); } }
 function resetAll(){ const _oldRid=rid; repeatVisit=false; cmpMode=''; repRec=false; recHardStop(); recClear(_oldRid).catch(()=>{}); recMode='vm'; REC.err=''; REC.warn=''; REC.ready=null; clearDraft(); staffTab='ans'; staffNotes={}; gnote=''; staffInk={}; staffLookup={}; hwRead={}; counsel={proposal:'',talk:'',next:'',trans:''}; staff=false; pinOpen=false; pin=''; pinErr=false; consent={signed:false,rec:false,strokes:[],png:'',gstrokes:[],gpng:'',signedAt:''}; recState='none'; recAsk=false; a={}; marks=[]; sheets=null; idx=0; st='start'; resetArmed=false; createdAt=new Date().toISOString(); rid=newId(); render(true); }
 
 /* 手書きの枠：Apple Pencilの線だけを描く（ペンを一度でも使ったら、指・手のひらは無視） */
@@ -1580,7 +1604,7 @@ window.addEventListener('resize',fitSoon); window.addEventListener('orientationc
 app.addEventListener('click',(ev)=>{
   const t=ev.target.closest('[data-act]'); if(!t) return; const act=t.dataset.act;
   if(act==='resume'){ restoreDraft(); render(true); if(st==='review'&&(!staff||staffTab==='sv')) buildReview(); }
-  else if(act==='newstart'){ clearDraft(); createdAt=new Date().toISOString(); rid=newId(); st='q'; idx=0; render(true); }
+  else if(act==='newstart'){ clearDraft(); createdAt=new Date().toISOString(); rid=newId(); st='start'; render(true); }
   else if(act==='sharepending'){ if(pendingFile){ const f=pendingFile; pendingFile=null; shareOrDownload(f).then(r=>setMsg(r==='cancel'?'保存をキャンセルしました。':'保存しました。')); } }
   else if(act==='goposture'){ goPosture(); }
   else if(act==='todoc'||act==='toplan'){ ev.preventDefault(); markBack('cn'); try{ saveDraftNow(); }catch(e){} openSub(t.getAttribute('href')); }
@@ -1591,7 +1615,7 @@ app.addEventListener('click',(ev)=>{
   else if(act==='reprec'){ repRec=!repRec; t.classList.toggle('on',repRec); }
   else if(act==='repstart'){ repStart(); }
   else if(act==='repback'){ st='start'; a={}; render(true); }
-  else if(act==='begin'){ createdAt=new Date().toISOString(); st='q'; idx=0; render(true); }
+  else if(act==='begin'||act==='beginlight'){ if(act==='beginlight') a.form='light'; else delete a.form; createdAt=new Date().toISOString(); st='q'; idx=0; render(true); }
   else if(act==='reloadapp'){ try{ if(window.parent!==window){ window.parent.location.reload(); return; } }catch(e){} try{ location.replace(location.pathname+'?v='+Date.now()); }catch(e){ location.reload(); } }
   else if(act==='next') next();
   else if(act==='back') back();

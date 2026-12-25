@@ -754,7 +754,7 @@ async function visitHtml(v){
   for(const r of v.items.sort((a,b)=>a.kind.localeCompare(b.kind))){
     if(r.kind==="intake"){
       const rep=r.visitType==="repeat";
-      h+=rep?`<h4>2回目以降の来院(問診票なし)</h4>`:`<h4>問診票</h4>`;
+      h+=rep?`<h4>2回目以降の来院(問診票なし)</h4>`:`<h4>問診票${r.a?.form==="light"?"(かんたん版)":""}</h4>`;
       if(rep){const ns=(r.staff?.repeatNotes||[]).filter(n=>(n.text||"").trim());
         h+=ns.length?`<div class="muted">はじめのお話のメモ</div>`+ns.map(n=>`<p><b>${esc(n.label||RVL[n.key]||n.key)}</b>:${esc(n.text).replace(/\n/g,"<br>")}</p>`).join(""):(Object.keys(r.staff?.handwriting||{}).some(k=>k.startsWith("rv_"))?"":`<p class="muted">はじめのお話のメモはありません。</p>`)}
       if(needsTranscript(r)){
@@ -766,7 +766,7 @@ async function visitHtml(v){
         const rest=Object.keys(r.staff?.lookup||{}).filter(k=>!shown.has(k));
         if(rest.length)h+=`<details open><summary>口頭問診で調べた内容</summary>${rest.map(k=>lookupBlock(k,r.staff.lookup[k])).join("")}</details>`;
       }else if(r.a?.main){h+=`<p><b>いちばんお困りのこと</b>:${esc(r.a.main)}</p>`}
-      const a={...(r.a||{})};delete a.main;delete a.mainInk;
+      const a={...(r.a||{})};delete a.main;delete a.mainInk;delete a.form;
       if(!rep||Object.keys(a).length)h+=`<details><summary>回答の一覧</summary>${rows(Object.fromEntries(Object.entries(a).map(([k,v])=>[k==="why"||k==="whyText"?HWQ[k]:k,v])))}</details>`;
       h+=convHtml(r);
       if(r.staff){
