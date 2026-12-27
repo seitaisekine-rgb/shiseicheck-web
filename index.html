@@ -923,9 +923,21 @@ function ageOf(birth,at){
 }
 // 性別: 'm'男性 'f'女性 'x'その他・答えない（定数は男女の中間）
 function sexFromIntake(s){ return s==='男性'?'m':(s==='女性'?'f':(s?'x':'')); }
+// 身長や体重がないときの置きかえ値（18歳以上だけ）。参照体位は日本人の食事摂取基準（2025年版）: [年齢, 男性cm, 男性kg, 女性cm, 女性kg]
+const REF_BODY=[[18,172.0,63.0,158.0,51.0],[30,171.8,70.0,158.5,53.3],[50,169.7,69.1,156.4,54.0],[65,165.3,64.4,152.2,52.6],[75,162.0,61.0,148.3,49.3]];
+// 計算に使う体格。est: ''=本人の値 / 'w'=体重なし(身長からBMI22) / 'h'=身長なし / 'hw'=両方なし
+function bodyUsed(rec){
+  const A=ageOf(rec.birth,rec.date); if(A==null||!rec.sex) return null;
+  const H=+rec.height, W=+rec.weight, hasH=H>=100&&H<=230, hasW=W>=20&&W<=250;
+  if(hasH&&hasW) return {A,H,W,est:''};
+  if(A<18) return null;
+  const ref=REF_BODY.filter(x=>A>=x[0]).pop(), pick=(m,f)=>rec.sex==='m'?m:(rec.sex==='f'?f:(m+f)/2);
+  if(hasH) return {A,H,W:22*(H/100)**2,est:'w'};
+  return {A,H:pick(ref[1],ref[3]),W:hasW?W:pick(ref[2],ref[4]),est:hasW?'h':'hw'};
+}
 function bmrOf(rec){
-  const W=+rec.weight, H=+rec.height, A=ageOf(rec.birth,rec.date);
-  if(!(W>=20&&W<=250&&H>=100&&H<=230&&A!=null&&rec.sex)) return null;
+  const u=bodyUsed(rec); if(!u) return null;
+  const {W,H,A}=u;
   const c=rec.sex==='m'?0.4235:(rec.sex==='f'?0.9708:(0.4235+0.9708)/2);
   const v=(0.0481*W+0.0234*H-0.0138*A-c)*1000/4.186;
   return v>0?v:null;
@@ -934,10 +946,17 @@ function mealTarget(rec){
   const b=bmrOf(rec); if(b==null) return null;
   const lv=ACT_LV.find(x=>x.k===(+rec.act||1))||ACT_LV[0];
   const kcal=Math.round(b*lv.f/10)*10;
-  return {bmr:Math.round(b/10)*10,kcal,lo:Math.round(kcal*0.95/10)*10,hi:Math.round(kcal*1.05/10)*10,age:ageOf(rec.birth,rec.date),lv};
+  return {bmr:Math.round(b/10)*10,kcal,lo:Math.round(kcal*0.95/10)*10,hi:Math.round(kcal*1.05/10)*10,age:ageOf(rec.birth,rec.date),lv,est:bodyUsed(rec).est};
 }
 const phr=(...a)=>h('div',{class:'small'},a.map(x=>h('span',{style:'white-space:nowrap'},x)));
 const fmtK=n=>Math.round(n).toLocaleString('ja-JP');
+// 身長・体重を使わずに計算したときの説明（配列は改行してよい文節の切れ目）
+const EST_NOTE={
+  w:['体重の代わりに、','身長に合わせた','標準的な値（BMI22）で','計算しています。'],
+  h:['身長の代わりに、','同じ年代の','標準的な値で','計算しています。'],
+  hw:['身長と体重の代わりに、','同じ年代の','標準的な体格で','計算しています。']
+};
+const EST_SHORT={w:'体重なしで計算',h:'身長なしで計算',hw:'身長・体重なしで計算'};
 
 // ---- 料理のイラスト（アプリ内で描く簡単な図。外部画像は使わない） ----
 const DISH_SVG={
@@ -962,9 +981,9 @@ function dishEl(kind,scale){
 // ---- 1日の食事の一例 ----
 // 各食の予算(目安カロリーに対する割合)に合わせて、ごはんの量と、おかずの大きさを調整する
 const MEALS=[
-  {name:'朝食',share:0.25,rice:true,dishes:[['egg','卵焼き',100],['natto','納豆',90],['soup','みそ汁',40],['greens','青菜のおひたし',30]]},
-  {name:'昼食',share:0.35,rice:true,dishes:[['fish','焼き魚',160],['stew','野菜の煮物',90],['salad','サラダ',50],['soup','みそ汁',40]]},
-  {name:'夕食',share:0.30,rice:true,dishes:[['meat','肉と野菜の炒め物',230],['tofu','冷ややっこ',80],['greens','青菜のおひたし',30],['soup','みそ汁',40]]},
+  {name:'朝食',share:0.25,rice:true,dishes:[['egg','卵焼き',100],['natto','納豆',90],['soup','みそ汁',40],['greens','青菜の|おひたし',30]]},
+  {name:'昼食',share:0.35,rice:true,dishes:[['fish','焼き魚',160],['stew','野菜の|煮物',90],['salad','サラダ',50],['soup','みそ汁',40]]},
+  {name:'夕食',share:0.30,rice:true,dishes:[['meat','肉と|野菜の|炒め物',230],['tofu','冷ややっこ',80],['greens','青菜の|おひたし',30],['soup','みそ汁',40]]},
   {name:'間食',share:0.10,rice:false,dishes:[['fruit','バナナ',90],['yogurt','ヨーグルト',60]]}
 ];
 const RICE_KCAL_G=1.68, RICE_STD_G=150;
@@ -984,24 +1003,40 @@ function planMeals(kcal){
   });
 }
 
+// 食べ方のコツ。多い・少ないの評価はせず、今の量を保つ方にも減らしたい方にも当てはまる言い方にする。配列は改行してよい文節の切れ目
+const MEAL_TIPS=[
+  ['まずタンパク質を',['毎食、','肉・魚・卵・','大豆製品の','どれかを。','腹持ちがよく、','筋肉を保つ','材料になります。']],
+  ['野菜と汁物でかさ増し',['野菜・きのこ・海藻や','汁物を足すと、','少ないカロリーで','食事の量が','増やせます。']],
+  ['よく噛んで、ゆっくり',['噛みごたえのある','ものは、','食べすぎを','おさえやすくします。','ゆっくり食べると、','満腹を感じる','時間ができます。']],
+  ['主食は動く量に合わせて',['よく動く日は多め、','座って過ごす日は','控えめに。','お米は、','特別に太る・痩せる','食べものでは','ありません。','菓子パンや','ラーメンなど','脂の多い主食を','ごはんに替えるのは、','取り入れやすい','方法です。']]
+];
+function tipsEl(){
+  return h('div',{class:'tips'},h('div',{class:'mh'},h('b',null,'食べ方のコツ')),
+    h('div',{class:'tipgrid'},MEAL_TIPS.map(([t,body],i)=>h('div',{class:'tip'},
+      h('div',{class:'tt'},h('i',null,String(i+1)),h('b',null,t)),
+      h('div',{class:'tb'},body.map(x=>h('span',{style:'white-space:nowrap'},x)))))));
+}
 function mealBody(rec,big){
   const t=mealTarget(rec), box=h('div',{class:'meal'+(big?' big':'')});
-  if(!t){ box.append(h('div',{class:'small'},'身長・体重・生年月日・性別が入ると、目安が表示されます。')); return box; }
+  if(!t){ box.append(h('div',{class:'small'},'生年月日と性別が入ると、目安が表示されます（18歳未満の方は身長と体重も必要です）。')); return box; }
   box.append(
     h('div',{class:'mtop'},
       h('div',{class:'mk'},h('div',{class:'ml'},'基礎代謝（目安）'),h('div',{class:'mv'},fmtK(t.bmr),h('span',null,' kcal'))),
       h('div',{class:'mk gold'},h('div',{class:'ml'},'1日の摂取カロリー（目安）'),h('div',{class:'mv'},fmtK(t.kcal),h('span',null,' kcal')),
         h('div',{class:'ms'},`${fmtK(t.lo)}〜${fmtK(t.hi)} kcal ほど`))),
-    phr(`${t.age}歳・身長${+rec.height}cm・体重${+rec.weight}kg・`,`活動量「${t.lv.t}」から計算した、`,'多すぎも少なすぎもない量の目安です。'));
+    phr(`${t.age}歳・`+(t.est.includes('h')?'':`身長${+rec.height}cm・`)+(t.est.includes('w')?'':`体重${+rec.weight}kg・`),`活動量「${t.lv.t}」から計算した、`,
+      t.est?'おおよその量の目安です。':'多すぎも少なすぎもない量の目安です。'));
+  if(t.est) box.append(h('div',{class:'est'},[...EST_NOTE[t.est],'体格が違うと、','合う量も変わります。'].map(x=>h('span',{style:'white-space:nowrap'},x))));
   const plan=planMeals(t.kcal);
   for(const m of plan){
     box.append(h('div',{class:'mealrow'},
       h('div',{class:'mh'},h('b',null,m.name),h('span',null,`約${fmtK(Math.round(m.total/10)*10)} kcal`)),
-      h('div',{class:'tray'},m.items.map(i=>h('div',{class:'dish'},dishEl(i.kind,i.scale),h('div',{class:'dn'},i.label),
+      h('div',{class:'tray'},m.items.map(i=>h('div',{class:'dish'},dishEl(i.kind,i.scale),h('div',{class:'dn'},i.label.split('|').map(x=>h('span',{style:'white-space:nowrap'},x))),
         h('div',{class:'dk'},i.note?i.note.map(n=>h('div',{style:'white-space:nowrap'},n)):null,h('div',null,'約'+fmtK(Math.round(i.kcal/10)*10)+' kcal')))))));
   }
   box.append(phr('食事は一例です。','お好みの食材や献立に置きかえて大丈夫です。','普段の食事と見くらべて、','どう感じるかはその方しだいです。'),
-    phr('基礎代謝は国立健康・栄養研究所の式で計算した目安で、','体質や日による差があります。','医療上の判断をするものではありません。'));
+    tipsEl(),
+    phr('基礎代謝は国立健康・栄養研究所の式で計算した目安で、','体質や日による差があります。','医療上の判断をするものではありません。','持病などで食事の指示を受けている方は、','その指示を優先してください。'));
   return box;
 }
 
@@ -1009,8 +1044,8 @@ function mealBody(rec,big){
 function bodyCard(r){
   const sum=h('div',{id:'mealSum'});
   const refresh=()=>{ const s=sum; const t=mealTarget(r);
-    s.replaceChildren(t? h('div',{class:'small'},`基礎代謝 約${fmtK(t.bmr)} kcal／1日の目安 約${fmtK(t.kcal)} kcal（${t.age}歳）`)
-      : h('div',{class:'small'},r.birth?'身長・体重・性別を入れると目安が出ます。':'生年月日が入っていません。上の「生年月日」を入れてください。')); };
+    s.replaceChildren(t? h('div',{class:'small'},`基礎代謝 約${fmtK(t.bmr)} kcal／1日の目安 約${fmtK(t.kcal)} kcal（${t.age}歳${t.est?'・'+EST_SHORT[t.est]:''}）`)
+      : h('div',{class:'small'},!r.birth?'生年月日が入っていません。上の「生年月日」を入れてください。':(!r.sex?'性別を選ぶと目安が出ます。':'18歳未満の方は、身長と体重を入れると目安が出ます。'))); };
   const num=(key,ph,min,max)=>h('input',{type:'text',inputmode:'decimal',value:r[key]||'',placeholder:ph,style:'width:110px;min-width:0',
     oninput:e=>{ const v=parseFloat(e.target.value.replace(/[０-９．]/g,c=>c==='．'?'.':String.fromCharCode(c.charCodeAt(0)-65248))); r[key]=(v>=min&&v<=max)?v:''; refresh(); }});
   const seg=(key,opts)=>{ const box=h('div',{class:'seg'});
@@ -1028,7 +1063,7 @@ function bodyCard(r){
     h('div',{style:'margin-top:8px'},sum),
     h('div',{class:'row',style:'margin-top:8px'},
       h('button',{class:'btn',onclick:()=>{ S.mealRec=r; goto('meal',{mealBack:'measure'}); }},'食事の目安を見る')),
-    h('div',{class:'small',style:'margin-top:6px'},'年齢は生年月日から、性別は問診票の回答から引き継ぎます。身長・体重はこの端末の中だけに保存され、外には送られません。'));
+    h('div',{class:'small',style:'margin-top:6px'},'年齢は生年月日から、性別は問診票の回答から引き継ぎます。言いたくない方は、身長・体重を空欄のままで大丈夫です。身長・体重はこの端末の中だけに保存され、外には送られません。'));
 }
 function renderMeal(){
   const r=S.mealRec||S.rec;
@@ -1047,7 +1082,7 @@ function inheritBody(rec,intakeSex){
 // LINEで送る食事の目安は、そのお客様の初回の来院だけ（それより前の日の記録がなければ初回）
 function isFirstVisit(r){ const d0=new Date(r.date); d0.setHours(0,0,0,0);
   return !ALL.some(x=>x.customerID===r.customerID&&x.id!==r.id&&x.date<d0.getTime()); }
-// LINE用の画像1枚（身長・体重が入っているときだけ）
+// LINE用の画像1枚（目安が計算できるときだけ）
 function mealPage(rec,shellFn){
   const p=shellFn('からだの目安と食事の例','目安');
   const sm=p.querySelector('.band small'); if(sm) sm.textContent=(rec.customerName?rec.customerName+'さん　':'')+dateStr(rec.date||Date.now());
@@ -1072,9 +1107,19 @@ function mealPage(rec,shellFn){
 .page .meal .ml{font-size:24px}.page .meal .mv{font-size:56px}.page .meal .mv span{font-size:26px}.page .meal .ms{font-size:24px}
 .page .meal .mh{font-size:30px}.page .meal .dish{width:176px}.page .meal .tray{gap:8px}.page .meal .dn{font-size:25px}.page .meal .dk{font-size:20px}
 .page .meal .small{font-size:22px}
+.meal .est{border-left:5px solid #efd45a;background:rgba(239,212,90,.16);border-radius:8px;padding:8px 12px;font-weight:700;font-size:.9rem;line-height:1.6}
+.page .meal .est{font-size:23px}
+.meal .tips{border:1.5px solid var(--line);border-radius:14px;padding:10px 12px}
+.meal .tipgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.meal .tip{background:rgba(123,184,199,.12);border-radius:12px;padding:10px 14px}
+.meal .tt{display:flex;align-items:center;gap:8px;font-weight:800}
+.meal .tt i{font-style:normal;flex:none;width:1.6em;height:1.6em;line-height:1.6em;border-radius:50%;background:#efd45a;color:#1b2430;text-align:center;font-size:.9em}
+.meal .tb{margin-top:4px;font-size:.92rem;line-height:1.6;line-break:strict}
+.page .meal .tipgrid{grid-template-columns:1fr 1fr}
+.page .meal .tt{font-size:27px}.page .meal .tb{font-size:23px}
 `; document.head.append(st); })();
 
-const APP_VER='2026年12月25日 23:00';
+const APP_VER='2026年12月27日 12:03';
 // ===== 画面 =====
 const $ = id => document.getElementById(id);
 function h(tag, attrs, ...kids){
@@ -1370,7 +1415,7 @@ function renderHistory(){
         h('div',{class:'grow'}, h('b',null,dateTimeStr(r.date)), h('div',{class:'small'},(r.front.blob?'正面あり　':'')+(r.side.blob?'側面あり':'')+(sc.total!=null?`　${sc.total}点`:''))),
         h('button',{class:'btn s',onclick:()=>openRec(r)},'開く'),
         h('button',{class:'btn s',onclick:async()=>{await openRec(r); openPlan(S.rec);}},'計画シート'),
-        (r.height&&r.weight)?h('button',{class:'btn s',onclick:()=>{ S.mealRec=r; goto('meal',{mealBack:'history'}); }},'食事の目安'):null,
+        mealTarget(r)?h('button',{class:'btn s',onclick:()=>{ S.mealRec=r; goto('meal',{mealBack:'history'}); }},'食事の目安'):null,
         h('button',{class:'btn s',onclick:()=>exportForCustomerApp(r)},'顧客管理へ渡す'),
         h('button',{class:'btn s d',onclick:async()=>{ if(confirm('この測定を削除します。元に戻せません。よろしいですか？')){ await DB.del(r.id); await loadAll(); renderHistory(); } }},'削除'));
     })),
@@ -1615,14 +1660,14 @@ async function customerFiles(r,reportNames){
     const data={measuredAt:dateTimeStr(r.date),facingRight:r.facingRight,metrics,levels,views,
       comment:planItems(vals).filter(Boolean).map(t=>'・'+t).join('\n')+'\n'+SAFETY};
     if(Object.keys(scores).length) data.scores=scores;
-    const tg=mealTarget(r); if(r.height||r.weight||r.sex) data.body={height:r.height||null,weight:r.weight||null,sex:r.sex||'',activity:+r.act||1,age:tg?tg.age:null,bmr:tg?tg.bmr:null,kcal:tg?tg.kcal:null};   // 身長・体重・基礎代謝・摂取カロリーの目安（顧客管理へ渡す）
+    const tg=mealTarget(r); if(r.height||r.weight||r.sex) data.body={height:r.height||null,weight:r.weight||null,sex:r.sex||'',activity:+r.act||1,age:tg?tg.age:null,bmr:tg?tg.bmr:null,kcal:tg?tg.kcal:null,estimated:tg?tg.est:''};   // 身長・体重・基礎代謝・摂取カロリーの目安（顧客管理へ渡す）
     if(reportNames&&reportNames.length) data.reportImages=reportNames;   // LINE用の資料画像（同じ送信に入るjpgのファイル名）
     const top={app:'seitai-sekine',kind:'posture',v:1,id:String(r.id).toLowerCase(),visitId:vid,customerId:'',createdAt:new Date().toISOString(),
       patient:{name:r.customerName||'',kana:r.kana||'',birth:r.birth||'',tel:r.tel||''},data};
     const jf=new File([JSON.stringify(top,null,1)],base+'.json',{type:'application/json'});
     return [jf,...files];
 }
-// 1回だけの測定でも、身長・体重があれば「からだの目安と食事の例」をLINE用の画像1枚にして渡す
+// 1回だけの測定でも、目安が計算できれば（身長・体重はなくてもよい）「からだの目安と食事の例」をLINE用の画像1枚にして渡す
 async function mealImageFiles(r,base){
   const keep=S.cmp;
   try{
