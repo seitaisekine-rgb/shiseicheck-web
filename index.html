@@ -1110,11 +1110,13 @@ function bodyCard(r){
 function renderMeal(){
   const r=S.mealRec||S.rec;
   app().replaceChildren(
-    h('div',{class:'top'},h('button',{class:'btn s',onclick:()=>goto(S.mealBack||'home')},'← もどる'),
+    h('div',{class:'top'},S.mealBack!=='monshin'?h('button',{class:'btn s',onclick:()=>goto(S.mealBack||'home')},'← もどる'):
+        (window.parent===window?h('a',{class:'btn s',href:'monshin/',style:'text-decoration:none'},'← 問診票にもどる'):null),
       h('h1',null,'からだの目安と食事の例'),h('div',{class:'sp'}),h('div',{class:'small'},(r.customerName?r.customerName+'さん':''))),
     h('div',{class:'card'},
       h('div',{class:'seg',style:'margin-bottom:12px'},['wa','yo'].map(k=>h('button',{type:'button',class:foodOf(r)===k?'on':'',
-        onclick:async()=>{ r.food=k; if(S.mealBack==='history') await DB.put(r); renderMeal(); }},FOOD_NAME[k]))),
+        onclick:async()=>{ r.food=k; if(S.mealBack==='history') await DB.put(r);
+          if(S.mealBack==='monshin'){ try{ if(window.parent!==window&&window.parent.sekineFood) window.parent.sekineFood(k); }catch(e){} } renderMeal(); }},FOOD_NAME[k]))),
       mealBody(r)));
 }
 // 問診票から引き継ぐ／前回の記録から身長・体重・性別を引き継ぐ
@@ -1124,6 +1126,8 @@ function inheritBody(rec,intakeSex){
   if(intakeSex) rec.sex=intakeSex;
   if(!rec.act) rec.act=1;
 }
+// 問診票の画面で入れた身長・体重・活動量があれば、そちらを使う
+function applyIntakeBody(rec,b){ if(!b) return; ['height','weight','act','food','sex'].forEach(k=>{ if(b[k]!==undefined&&!(k==='sex'&&!b[k])) rec[k]=b[k]; }); }
 // LINEで送る食事の目安は、そのお客様の初回の来院だけ（それより前の日の記録がなければ初回）
 function isFirstVisit(r){ const d0=new Date(r.date); d0.setHours(0,0,0,0);
   return !ALL.some(x=>x.customerID===r.customerID&&x.id!==r.id&&x.date<d0.getTime()); }
@@ -1174,7 +1178,7 @@ function mealPage(rec,shellFn){
 .page .meal .tt{font-size:27px}.page .meal .tb{font-size:23px}
 `; document.head.append(st); })();
 
-const APP_VER='2026年12月27日 12:18';
+const APP_VER='2026年12月30日 19:14';
 // ===== 画面 =====
 const $ = id => document.getElementById(id);
 function h(tag, attrs, ...kids){
@@ -1696,6 +1700,7 @@ function startFromIntake(j){
   const p=j.patient||{};
   S.rec=newRec((p.name||'').trim(),p.birth||''); S.rec.kana=p.kana||''; S.rec.tel=p.tel||''; S.rec.visitId=j.visitId||j.id||null;
   inheritBody(S.rec,sexFromIntake((j.a&&j.a.sex)||''));
+  applyIntakeBody(S.rec,j.body);
   S.view='front'; S.bm={front:null,side:null}; S.vis={front:[],side:[]}; S.msg=''; S.err=false;
   goto('measure');
 }
@@ -1814,6 +1819,14 @@ $('fileImport').addEventListener('change',e=>{ if(e.target.files[0]) importBacku
     history.replaceState(null,'',location.pathname);
     let j=null; try{ const o=JSON.parse(localStorage.getItem('sekine_handoff')||'null'); if(o&&o.rec&&Date.now()-o.at<6*3600*1000) j=o.rec; }catch(e){}
     if(j){ startFromIntake(j); } else render();
+  } else if(hs==='#meal'){
+    // 問診票の「食事の目安を見る」から：受け渡した内容で目安のページだけを出す（測定の記録は作らない）
+    history.replaceState(null,'',location.pathname);
+    let j=null; try{ const o=JSON.parse(localStorage.getItem('sekine_handoff')||'null'); if(o&&o.rec&&Date.now()-o.at<6*3600*1000) j=o.rec; }catch(e){}
+    if(j){ const p=j.patient||{}, r=newRec((p.name||'').trim(),p.birth||''); r.visitId=j.visitId||j.id||null;
+      inheritBody(r,sexFromIntake((j.a&&j.a.sex)||'')); applyIntakeBody(r,j.body); S.mealRec=r; goto('meal',{mealBack:'monshin'}); }
+    else render();
+    return;
   } else if(hs.indexOf('#plan=')===0){
     history.replaceState(null,'',location.pathname);
     const id=decodeURIComponent(hs.slice(6)); const r=ALL.find(x=>String(x.id)===id);

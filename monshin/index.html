@@ -158,6 +158,11 @@ textarea.inp{line-height:1.7;resize:vertical}
 .qb .plabel{font-size:15px}
 .qb .sc{min-height:52px;font-size:23px}
 .qb .note{margin-top:10px}
+.bodyrow{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:10px}
+.bodynum{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:700}
+.qb .bodynum .inp{width:130px}
+#bodyin .plabel{margin:10px 0 6px;font-weight:700}
+#bodyin .bodysum{margin:12px 0 10px;font-weight:700;font-size:16px}
 /* 関節矯正のページ：こわさを和らげる（ゴシック見出し・やわらかい青・ゴールドの下線） */
 .pg-jnt h1,.pg-jnt .qb h2{font-family:var(--sans);font-weight:700;color:#3f4a4d;letter-spacing:.02em}
 .pg-jnt .note{background:#f2f9fb;border:1px solid #d6edf2;border-left:5px solid #7bb8c7;border-radius:10px;padding:18px 20px}
@@ -892,6 +897,73 @@ function closeSub(silent){
 /* 姿勢チェック（同じアプリ内の ../）との行き来。iPadのホーム画面アプリ1つで、保存領域を共有する */
 function markBack(tab){ try{ sessionStorage.setItem('sekine_back',JSON.stringify({tab:tab,rid:rid,at:Date.now()})); }catch(e){} }
 function goPosture(){ markBack(staffTab==='cn'?'cn':'ans'); try{ saveDraftNow(); localStorage.setItem('sekine_handoff',JSON.stringify({at:Date.now(),rec:record()})); }catch(e){} openSub('../?v='+encodeURIComponent(APP_VER)+'#intake'); }
+/* ---------- からだの目安：身長・体重・活動量を、問診のあとに聞く（任意）。計算と目安のページは、姿勢チェック（../）のものをそのまま使う ---------- */
+let bodyIn=null, bodyCur=null, bodyQueue=Promise.resolve(), bodyTimer=null;   // bodyIn: この来院で画面に入れた値 {height,weight,act,food,sex}
+const BODY_ACT=[[1,'座り仕事が中心'],[2,'ふつう（立つ・歩くことも少し）'],[3,'立ち仕事・運動が多め']];
+const BODY_EST={w:'体重なしで計算',h:'身長なしで計算',hw:'身長・体重なしで計算'};
+const intakeSex=()=>a.sex==='男性'?'m':(a.sex==='女性'?'f':(a.sex?'x':''));
+const bodyVals=r=>({height:r.height||'',weight:r.weight||'',act:+r.act||1,food:r.food==='yo'?'yo':'wa',sex:r.sex||''});
+function bodyNum(s,min,max){ const v=parseFloat(String(s).replace(/[０-９．]/g,c=>c==='．'?'.':String.fromCharCode(c.charCodeAt(0)-65248))); return (v>=min&&v<=max)?v:''; }
+/* 画面に出す値：この来院の測定があればその記録、なければ画面で入れた値、どちらもなければ前回の来院の記録 */
+async function bodyLoad(){
+  const all=await poseRecords(), latest=L=>L.sort((x,y)=>y.date-x.date)[0];
+  const mine=latest(all.filter(r=>r.visitId===rid));
+  if(mine){ const v=bodyVals(mine); if(bodyIn) bodyIn=Object.assign({},v); return v; }
+  if(bodyIn) return Object.assign({},bodyIn);
+  const nm=(a.name||'').trim(), bd=birthISO();
+  return bodyVals(latest(all.filter(r=>nm&&(r.customerName||'')===nm&&(r.birth||'')===bd&&(r.height||r.weight||r.sex)))||{});
+}
+function bodyCardHTML(){ return '<section class="qb"><h2>からだの目安（任意）</h2><p class="hint"><span class="nw">姿勢チェックのあとに、</span><span class="nw">身長と体重をうかがいます。</span><span class="nw">言いたくない方は、</span><span class="nw">空欄のままで大丈夫です。</span></p><div id="bodyin"><p class="small">読み込んでいます…</p></div></section>'; }
+async function paintBody(){
+  if(!document.getElementById('bodyin')) return;
+  await bodyFlush(); const v=await bodyLoad(); if(intakeSex()) v.sex=intakeSex(); bodyCur=v;
+  const box=document.getElementById('bodyin'); if(!box) return;
+  const chips=(k,opts)=>'<div class="chips">'+opts.map(o=>'<button type="button" class="chip'+(String(v[k])===String(o[0])?' on':'')+'" data-act="bodyset" data-k="'+k+'" data-v="'+o[0]+'">'+o[1]+'</button>').join('')+'</div>';
+  const num=(k,label,unit,ph)=>'<label class="bodynum"><span>'+label+'</span><input class="inp" type="text" inputmode="decimal" autocomplete="off" data-body="'+k+'" value="'+esc(v[k])+'" placeholder="'+ph+'"><span>'+unit+'</span></label>';
+  box.innerHTML='<div class="bodyrow">'+num('height','身長','cm','例：165')+num('weight','体重','kg','例：58')+'</div>'+
+    (intakeSex()?'':'<div class="plabel">性別</div>'+chips('sex',[['f','女性'],['m','男性'],['x','その他・答えない']]))+
+    '<div class="plabel">1日の活動量</div>'+chips('act',BODY_ACT)+
+    '<div class="plabel">食事の例</div>'+chips('food',[['wa','和食'],['yo','洋食']])+
+    '<p class="bodysum" id="bodysum" aria-live="polite"></p>'+
+    '<div class="acts"><button type="button" class="btn" data-act="mealview">食事の目安を見る</button></div>';
+  bodySum();
+}
+async function bodySum(){
+  const v=bodyCur, birth=birthISO(); let t=null, fail=false;
+  if(v&&birth&&v.sex){ try{ const w=await poseFrame(); t=w.mealTarget(Object.assign({birth:birth,date:Date.now()},v)); }catch(e){ fail=true; } }
+  const el=document.getElementById('bodysum'); if(!el||!v) return;
+  const n=x=>Math.round(x).toLocaleString('ja-JP');
+  el.textContent=fail?'目安を計算できませんでした。「食事の目安を見る」を押してください。':
+    t?'基礎代謝 約'+n(t.bmr)+' kcal／1日の目安 約'+n(t.kcal)+' kcal（'+t.age+'歳'+(t.est?'・'+BODY_EST[t.est]:'')+'）':
+    !birth?'生年月日が入っていないため、目安は出ません。':(!v.sex?'性別を選ぶと目安が出ます。':'18歳未満の方は、身長と体重を入れると目安が出ます。');
+}
+/* 入れた値は、この来院の姿勢の記録にも書く（LINE用の画像と、次回の引き継ぎに使う） */
+function bodyWrite(visit,v){
+  return new Promise(res=>{ try{ const rq=indexedDB.open('shiseicheck-web'); rq.onupgradeneeded=()=>{ try{ rq.transaction.abort(); }catch(e){} res(); };
+    rq.onsuccess=()=>{ const db=rq.result; if(!db.objectStoreNames.contains('records')){ db.close(); res(); return; }
+      const tx=db.transaction('records','readwrite'), os=tx.objectStore('records'), g=os.getAll();
+      g.onsuccess=()=>{ (g.result||[]).filter(r=>r.visitId===visit).forEach(r=>{ r.height=v.height; r.weight=v.weight; r.act=v.act; r.food=v.food; if(v.sex) r.sex=v.sex; os.put(r); }); };
+      tx.oncomplete=()=>{ db.close(); res(); };
+      tx.onabort=()=>{ db.close(); setMsg('身長・体重を、姿勢の記録に書き込めませんでした。'); const el=document.getElementById('bodysum'); if(el) el.textContent='身長・体重を保存できませんでした。もう一度入れてください。'; res(); };
+    };
+    rq.onerror=()=>res(); }catch(e){ res(); } });
+}
+function bodyFlush(){
+  if(bodyTimer===null) return bodyQueue;
+  clearTimeout(bodyTimer); bodyTimer=null;
+  const visit=rid, v=Object.assign({},bodyIn); bodyQueue=bodyQueue.then(()=>bodyWrite(visit,v)); return bodyQueue;
+}
+function bodyChanged(){
+  bodyIn=Object.assign({},bodyCur); saveDraftNow();
+  clearTimeout(bodyTimer); bodyTimer=setTimeout(bodyFlush,500);
+  bodySum();
+}
+async function goMeal(){
+  await bodyFlush(); markBack(staffTab==='cn'?'cn':'ans');
+  try{ saveDraftNow(); localStorage.setItem('sekine_handoff',JSON.stringify({at:Date.now(),rec:Object.assign(record(),bodyCur?{body:bodyCur}:{})})); }catch(e){}
+  openSub('../?v='+encodeURIComponent(APP_VER)+'#meal');
+}
+window.sekineFood=k=>{ if(!bodyCur) return; bodyCur.food=k; bodyChanged(); };
 function poseRecords(){
   return new Promise(res=>{ try{ const rq=indexedDB.open('shiseicheck-web'); rq.onupgradeneeded=()=>{ try{ rq.transaction.abort(); }catch(e){} res([]); };
     rq.onsuccess=()=>{ const db=rq.result; if(!db.objectStoreNames.contains('records')){ db.close(); res([]); return; } const g=db.transaction('records').objectStore('records').getAll(); g.onsuccess=()=>{ res(g.result||[]); db.close(); }; g.onerror=()=>{ res([]); db.close(); }; };
@@ -961,12 +1033,12 @@ const DRAFT_KEY='sekine_intake_draft_v1', DRAFT_MAX_MS=12*60*60*1000;
 let draft=readDraft(), draftTimer=null;
 function readDraft(){ try{ const s=localStorage.getItem(DRAFT_KEY); if(!s) return null; const d=JSON.parse(s); if(!d||!d.savedAt||Date.now()-d.savedAt>DRAFT_MAX_MS){ localStorage.removeItem(DRAFT_KEY); return null; } return d; }catch(e){ return null; } }
 function hasData(){ return consent.signed || consent.rec || Object.keys(a).some(k=>{ if(k==='form') return false; const v=a[k]; return Array.isArray(v)?v.length:!!v;}) || marks.length>0 || gnote.trim() || Object.keys(staffNotes).some(k=>(staffNotes[k]||'').trim()) || Object.keys(counsel).some(k=>(counsel[k]||'').trim()) || Object.keys(staffInk).some(k=>Array.isArray(staffInk[k])&&staffInk[k].length); }
-function saveDraftNow(){ if(/^ct/.test(st)) return; try{ if(!hasData()){ if(st!=='start') localStorage.removeItem(DRAFT_KEY); return; } localStorage.setItem(DRAFT_KEY,JSON.stringify({savedAt:Date.now(),st:st==='start'?'q':st,idx:idx,consent:consent,recState:recState,recMode:recMode,a:a,marks:marks,createdAt:createdAt,rid:rid,staff:staff,staffTab:staffTab,staffNotes:staffNotes,gnote:gnote,counsel:counsel,staffInk:staffInk,staffLookup:staffLookup,hwRead:hwRead,repeatVisit:repeatVisit,cmpMode:cmpMode,repRec:repRec})); }catch(e){} }
+function saveDraftNow(){ if(/^ct/.test(st)) return; try{ if(!hasData()){ if(st!=='start') localStorage.removeItem(DRAFT_KEY); return; } localStorage.setItem(DRAFT_KEY,JSON.stringify({savedAt:Date.now(),st:st==='start'?'q':st,idx:idx,consent:consent,recState:recState,recMode:recMode,a:a,marks:marks,createdAt:createdAt,rid:rid,staff:staff,staffTab:staffTab,staffNotes:staffNotes,gnote:gnote,counsel:counsel,staffInk:staffInk,bodyIn:bodyIn,staffLookup:staffLookup,hwRead:hwRead,repeatVisit:repeatVisit,cmpMode:cmpMode,repRec:repRec})); }catch(e){} }
 function saveDraftSoon(){ clearTimeout(draftTimer); draftTimer=setTimeout(saveDraftNow,400); }
 function clearDraft(){ clearTimeout(draftTimer); try{ localStorage.removeItem(DRAFT_KEY); }catch(e){} draft=null; }
 function restoreDraft(){
   const d=draft; if(!d) return;
-  repeatVisit=!!d.repeatVisit; cmpMode=d.cmpMode||''; repRec=!!d.repRec; a=d.a||{}; marks=d.marks||[]; createdAt=d.createdAt||createdAt; rid=d.rid||rid; staff=!!d.staff; staffTab=d.staffTab||'ans'; staffNotes=d.staffNotes||{}; gnote=d.gnote||''; counsel=Object.assign({proposal:'',talk:'',next:''},d.counsel||{}); staffInk=d.staffInk||{}; hwRead=d.hwRead||{}; staffLookup=d.staffLookup||{}; Object.values(staffLookup).forEach(L=>{ if(L){ L.busy=false; if(L.reading){ L.reading=false; L.sig=''; } } });
+  repeatVisit=!!d.repeatVisit; cmpMode=d.cmpMode||''; repRec=!!d.repRec; a=d.a||{}; marks=d.marks||[]; createdAt=d.createdAt||createdAt; rid=d.rid||rid; staff=!!d.staff; staffTab=d.staffTab||'ans'; staffNotes=d.staffNotes||{}; gnote=d.gnote||''; counsel=Object.assign({proposal:'',talk:'',next:''},d.counsel||{}); staffInk=d.staffInk||{}; bodyIn=d.bodyIn||null; hwRead=d.hwRead||{}; staffLookup=d.staffLookup||{}; Object.values(staffLookup).forEach(L=>{ if(L){ L.busy=false; if(L.reading){ L.reading=false; L.sig=''; } } });
   consent=Object.assign({signed:false,rec:false,strokes:[],png:'',gstrokes:[],gpng:'',signedAt:''},d.consent||{}); recState=d.recState||'none'; recMode=d.recMode||'vm'; if(recMode==='app'&&recState==='on'){ REC.want=true; recWatchOn(); } recAsk=false;
   st=(d.st==='review')?'review':(d.st==='consent'?'consent':'q'); idx=Math.max(0,Math.min(d.idx||0,PG().length-1)); draft=null;
 }
@@ -976,6 +1048,7 @@ function record(){return {app:'seitai-sekine',kind:'intake',v:1,id:rid,visitId:r
   visitType:repeatVisit?'repeat':'first',
   patient:{name:(a.name||'').trim(),kana:(a.kana||'').trim(),birth:birthISO(),tel:(a.tel||'').trim()},
   a:JSON.parse(JSON.stringify(a)),marks:JSON.parse(JSON.stringify(marks)),
+  ...(bodyIn?{body:Object.assign({},bodyIn)}:{}),
   handwritingRead:hwReadClean(),
   staff:{repeatNotes:repeatNotesRec(),notes:cleanNotes(),general:gnote,counseling:JSON.parse(JSON.stringify(counsel)),ink:JSON.parse(JSON.stringify(staffInk)),handwriting:staffHw(),lookup:lkClean()},
   consent:consent.signed?{version:CONSENT_VER,signed:true,signedAt:consent.signedAt,recordingAgreed:!!consent.rec,recordingAgreedLaterAt:consent.recLaterAt||'',text:consentTextArr(),signature:consent.png,guardianSignature:consent.gpng||''}:null,
@@ -1002,7 +1075,7 @@ function startHTML(){
   '<div class="posejump" style="margin-top:8px;border-top:0;padding-top:0"><a class="btn sm" href="../">姿勢チェックだけ開く</a></div>'+
   '<div class="updbox"><button type="button" class="btn sm" data-act="reloadapp">最新版に更新する</button><div class="small">更新があったときは、このボタンを押すと最新の状態になります。<br><span style="white-space:nowrap">（この版の更新日時：'+APP_VER+'）</span></div></div></main>';
 }
-const APP_VER='2026年12月25日 23:00';
+const APP_VER='2026年12月30日 19:14';
 /* ---------- 2026-12-06 回数券・会員プランの同意書（スタッフ用）：お客様を選ぶ→同意書を選ぶ→読んで署名→Macへ送る ---------- */
 const CONTRACTS={"member": {"title": "会員プラン入会同意書", "short": "会員同意書", "ver": "2026-12-06", "body": [["h", "料金とお支払い"], ["l", "入会金は|4,000円（税込）です。|入会金の|返金はいたしかねます。|退会後に|再入会される場合も、|改めて入会金をいただきます。"], ["l", "月額会員費8,800円（税込）を、|ご登録の|クレジットカードで|毎月1日に|自動決済いたします。|お申し出がない限り、|毎月自動で|更新されます。|カード情報は|決済会社の|システムに|ご登録いただき、|当院では|保管いたしません。"], ["l", "入会月は、|入会金4,000円（税込）のみを|ご登録の|クレジットカードで|決済いたします。|入会月の|施術は、|会員価格8,800円（税込）の|都度払い（キャッシュレスまたは現金）で|お受けいただけます。|月額会員費の|自動決済は、|翌月1日から|始まります。"], ["l", "月額会員費は、|施術1回分の|料金として|ご利用いただけます。|同じ月の|2回目以降も、|会員価格8,800円（税込）の|都度払いで|施術を|受けられます。"], ["l", "使用されなかった会員施術分は|翌月に|繰り越せます。|繰り越し分を|含めて、|お持ちいただける会員施術分は|最大2回分までです。"], ["l", "お支払い済みの|月額会員費の|換金・返金はいたしかねます。"], ["h", "決済ができなかった場合"], ["l", "決済ができなかった場合は|当院から|ご連絡いたします。|カード情報の|更新、|または|店頭での|お支払いを|お願いいたします。"], ["l", "お支払いが|済むまでは、|会員価格での|施術は|ご利用いただけません。"], ["l", "お客様側の|ご事情による未払いが|2か月続いた場合は|退会扱いとし、|未払い分を|ご請求いたします。"], ["h", "キャンセルについて"], ["l", "ご予約日当日（0時以降）の|キャンセル、|および|ご連絡のないキャンセルは、|1回分の|ご利用となります。"], ["l", "ご予約時間に|10分以上遅れる場合は、|当日の|キャンセルとして|扱い、|1回分の|ご利用となります。|遅れそうなときは、|早めに|LINEの|トークか|お電話で|ご連絡ください。"], ["l", "急な体調不良などやむを|得ない事情の|場合は、|お電話または|LINEで、|理由を|添えて|ご連絡ください。|内容を|確認のうえ判断いたします。"], ["h", "休会・退会について"], ["l", "休会・退会は、|ご希望月の|前月15日（休業日の場合はその前の営業日）までに|お申し出ください。"], ["l", "お手続きは、|原則として|ご来院のうえ書面で|承ります。|入院・転居などで|ご来院が|難しい場合は、|お電話または|LINEでも|承ります。"], ["l", "休会中の|月額会員費はかかりません。|休会は|最長1年間で、|1年を|過ぎると|自動的に|会員に|戻ります。"], ["l", "退会時に|残っている会員施術分は、|退会日から|6か月間、|通常料金の|施術1回分として|ご利用いただけます。|ご来院時は、|残り分から|優先して|ご利用いただきます。"], ["h", "規約の変更について"], ["l", "料金や|本規約を|変更する場合は、|1か月前までに|院内掲示と|LINE等で|お知らせいたします。"], ["a", "上記の|内容をすべて了承し、|入会を|申し込みます。"]]}, "ticket": {"title": "回数券購入同意書", "short": "回数券同意書", "ver": "2026-12-06", "body": [["h", "ご利用について"], ["l", "この|同意書は、|今後ご購入いただくすべての|回数券に|適用されます。|回数券の|種類を|変えて|ご購入の|場合も、|改めて|ご記入いただく必要はありません。"], ["l", "回数券は、|ご購入日から|2週間以内に|ご利用を|開始してください。"], ["l", "有効期限は、|回数券の|初回の|ご利用日から|数え、|回数券ごとに|定めた期限（ご購入時にご案内します）内に|ご利用ください。|期限を|過ぎた分は|ご利用いただけません。"], ["l", "ご利用開始が|2週間を|過ぎた場合は、|ご購入から|2週間後を|初回の|ご利用日とみなして有効期限を|数えます。|やむを|得ない事情がある場合は、|ご相談のうえ当院で|判断いたします。"], ["l", "回数券は、|ご購入いただいた|ご本人のみ|ご利用いただけます。|第三者への|譲渡・転売・貸与はできません。"], ["l", "紛失・盗難・破損による再発行はいたしかねます。"], ["l", "他の|キャンペーン・割引クーポン・サービスとの|併用はできません（初回の施術料金は対象外です）。"], ["h", "キャンセルについて"], ["l", "ご予約日当日（0時以降）の|キャンセル、|および|ご連絡のないキャンセルは、|1回分の|ご利用となります。"], ["l", "ご予約時間に|10分以上遅れる場合は、|当日の|キャンセルとして|扱い、|1回分の|ご利用となります。|遅れそうなときは、|早めに|LINEの|トークか|お電話で|ご連絡ください。"], ["l", "急な体調不良などやむを|得ない事情の|場合は、|お電話または|LINEで、|理由を|添えて|ご連絡ください。|内容を|確認のうえ判断いたします。"], ["h", "返金について"], ["l", "ご解約を|ご希望の|場合は、|理由を|問わず返金いたします。"], ["l", "返金額は、|お支払い額から、|使用済みの|回数分を|通常料金（1回11,000円・税込）で|計算した金額を|差し引いた残額です。|残額がない場合、|返金はございません。|ご購入当日に|未使用のまま解約される場合は、|お支払いと|同じ方法で|全額を|返金します。"], ["l", "当院の|都合で|サービスの|提供を|続けられなくなった場合は、|未使用の|回数に|応じて返金いたします。"], ["l", "上記以外の|返金は|原則、|お客様指定の|銀行口座への|振込で|行います。|振込手数料は、|お客様の|ご都合による返金の|場合は|返金額から|差し引き、|当院の|都合による返金の|場合は|当院が|負担します。"], ["h", "規約の変更について"], ["l", "料金や|本規約を|変更する場合は、|1か月前までに|院内掲示と|LINE等で|お知らせいたします。|ご購入済みの|回数券には、|ご購入時の|条件を|適用します。"], ["a", "上記の|内容をすべて了承し、|回数券を|購入します。"]]}};
 let ct=null, ctFile=null, repPickC=null;
@@ -1124,7 +1197,7 @@ async function repeatList(){
 function repStart(){
   const nm=(document.getElementById('rp_name').value||'').trim(), kn=(document.getElementById('rp_kana').value||'').trim(), bd=(document.getElementById('rp_birth').value||'');
   if(!nm){ alert('お名前を入れてください。'); return; }
-  a={}; marks=[]; a.name=nm; a.kana=kn; if(/^\d{4}-\d{2}-\d{2}$/.test(bd)){ const p=bd.split('-'); a.by=String(+p[0]); a.bm=String(+p[1]); a.bd=String(+p[2]); }
+  a={}; marks=[]; bodyIn=null; a.name=nm; a.kana=kn; if(/^\d{4}-\d{2}-\d{2}$/.test(bd)){ const p=bd.split('-'); a.by=String(+p[0]); a.bm=String(+p[1]); a.bd=String(+p[2]); }
   createdAt=new Date().toISOString(); repeatVisit=true; cmpMode='';
   recState=repRec?'todo':'none'; recAsk=false; st='review'; staff=true; staffTab='ans'; saveDraftNow(); render(true);
   if(repRec) recAppStart().then(()=>{ if(recState!=='on'){ recAsk=true; render(false); } });   // 押した流れのまま録音を始める
@@ -1317,13 +1390,13 @@ function staffHTML(){
   if(staffTab==='ans'&&repeatVisit){
     h+='<section class="qb"><h2>今日のお話</h2><p class="hint">お話をうかがいながら、Apple Pencilで書き込みます。書いた字はAIで文字にして、MacBookの顧客管理で直せます。</p></section>'+aiBarHTML();
     RV_NOTES.forEach(([k,t,hint])=>{ h+='<section class="qb"><h2>'+t+'</h2>'+(hint?'<p class="hint">'+hint+'</p>':'')+sInkBox(k,k==='rv_other'?'big3':'big3')+'</section>'; });
-    h+='<section class="qb"><div class="acts"><button type="button" class="btn primary" data-act="goposture">お話が終わったら：姿勢チェックへ</button></div><p class="small">戻るときは、姿勢チェックの「問診票へ」を押します。</p></section>';
+    h+='<section class="qb"><div class="acts"><button type="button" class="btn primary" data-act="goposture">お話が終わったら：姿勢チェックへ</button></div><p class="small">戻るときは、姿勢チェックの「問診票へ」を押します。</p></section>'+bodyCardHTML();
   } else if(staffTab==='ans'){
-    h+='<section class="qb"><div class="acts"><button type="button" class="btn primary" data-act="goposture">口頭問診が終わったら：姿勢チェックへ</button></div><p class="small">このお客様のお名前などを引き継いで、姿勢の測定を始めます。戻るときは、姿勢チェックの「問診票へ」を押します。</p></section>'+aiBarHTML();
+    h+='<section class="qb"><div class="acts"><button type="button" class="btn primary" data-act="goposture">口頭問診が終わったら：姿勢チェックへ</button></div><p class="small">このお客様のお名前などを引き継いで、姿勢の測定を始めます。戻るときは、姿勢チェックの「問診票へ」を押します。</p></section>'+bodyCardHTML()+aiBarHTML();
     h+='<section class="qb"><h2>口頭問診の全体メモ</h2><p class="hint">回答の一覧を見ながら、聞き取った内容を、Apple Pencilで書き込めます。</p>'+(gnote.trim()?'<div class="memo-t">'+esc(gnote)+'</div>':'')+sInkBox('general','big3')+'</section>'+staffRows();
   } else if(staffTab==='cn'){
     const f=(k,t,hint)=>'<section class="qb"><h2>'+t+'</h2>'+(hint?'<p class="hint">'+hint+'</p>':'')+((counsel[k]||'').trim()?'<div class="memo-t">'+esc(counsel[k])+'</div>':'')+sInkBox(k,'big6')+'</section>';
-    h+='<section class="qb"><h2>姿勢の測定と施術計画シート</h2><div id="posebox"><p class="small">読み込んでいます…</p></div><div class="acts"><button type="button" class="btn" data-act="goposture">姿勢チェックへ</button></div></section>';
+    h+='<section class="qb"><h2>姿勢の測定と施術計画シート</h2><div id="posebox"><p class="small">読み込んでいます…</p></div><div class="acts"><button type="button" class="btn" data-act="goposture">姿勢チェックへ</button></div></section>'+bodyCardHTML();
     h+='<section class="qb"><h2>説明の資料</h2><p class="hint">お客様に見せながら説明します。見終わったら、上の「← 問診票にもどる」で、この画面に戻ります。</p><div class="docs"><a class="docl" href="docs/posture.html" data-act="todoc"><b>頭痛と姿勢・首のおはなし</b><span>姿勢が頭痛に関わるわけ、首と頭痛のつながり（2枚）</span></a><a class="docl" href="docs/food.html" data-act="todoc"><b>食べることと、頭痛のこと</b><span>食事と頭痛のつながり、まずはひとつだけ（2枚）</span></a><a class="docl" href="docs/katakori.html" data-act="todoc"><b>肩こりと首・姿勢</b><span>肩こりの方へ、毎日の過ごし方（2枚）</span></a></div></section>';
     h+=f('proposal','ご提案した内容','施術の方針、通院のめやす、セルフケアなど。')+f('talk','お話しの記録','お客様のご希望、ご不安、ご質問など。')+f('next','次回に向けて','次回の予定、確認したいことなど。');
   } else {
@@ -1348,7 +1421,7 @@ function render(focus){
   else if(st==='ctpick'){ app.innerHTML=ctPickHTML(); repeatList(); }
   else if(st==='ctsign'){ app.innerHTML=ctSignHTML(); sigInit(); }
   else if(st==='ctdone'){ app.innerHTML=ctDoneHTML(); }
-  else { app.innerHTML=reviewHTML(); if(staff) setTimeout(hwReadAll,600); if(staff&&staffTab==='sv') setTimeout(prepBundle,300); if(staff&&staffTab==='ans') setTimeout(autoLookupAll,200); if(staff&&staffTab==='cn') paintPose(); }
+  else { app.innerHTML=reviewHTML(); if(staff) setTimeout(hwReadAll,600); if(staff&&staffTab==='sv') setTimeout(prepBundle,300); if(staff&&staffTab==='ans') setTimeout(autoLookupAll,200); if(staff&&staffTab==='cn') paintPose(); if(staff&&staffTab!=='sv') paintBody(); }
   if(focus){window.scrollTo(0,0); if(st==='q'&&(pgNow().qs.length===1||pgNow().id==='info')){const el=app.querySelector('input.inp,textarea.inp'); if(el&&!el.matches('.birth input')) {try{el.focus({preventScroll:true});}catch(e){}}}}
 }
 function setMsg(t){const m=document.getElementById('msg'); if(m) m.textContent=t;}
@@ -1558,7 +1631,7 @@ function bodyTap(k,ev,el){
 function updNext(){const b=document.getElementById('nextBtn'); if(b) b.textContent=nextLabel();}
 function next(){ if(idx>=PG().length-1){ pinOpen=false; pin=''; pinErr=false; if(!consent.signed){ st='consent'; staff=false; render(true); } else { st='review'; staff=false; render(true); buildReview(); } } else { idx++; render(true); } }
 function back(){ if(idx>0){ idx--; render(true); } else { st='start'; render(true); } }
-function resetAll(){ const _oldRid=rid; repeatVisit=false; cmpMode=''; repRec=false; recHardStop(); recClear(_oldRid).catch(()=>{}); recMode='vm'; REC.err=''; REC.warn=''; REC.ready=null; clearDraft(); staffTab='ans'; staffNotes={}; gnote=''; staffInk={}; staffLookup={}; hwRead={}; counsel={proposal:'',talk:'',next:'',trans:''}; staff=false; pinOpen=false; pin=''; pinErr=false; consent={signed:false,rec:false,strokes:[],png:'',gstrokes:[],gpng:'',signedAt:''}; recState='none'; recAsk=false; a={}; marks=[]; sheets=null; idx=0; st='start'; resetArmed=false; createdAt=new Date().toISOString(); rid=newId(); render(true); }
+function resetAll(){ const _oldRid=rid; repeatVisit=false; cmpMode=''; repRec=false; recHardStop(); recClear(_oldRid).catch(()=>{}); recMode='vm'; REC.err=''; REC.warn=''; REC.ready=null; clearDraft(); staffTab='ans'; staffNotes={}; gnote=''; staffInk={}; staffLookup={}; hwRead={}; counsel={proposal:'',talk:'',next:'',trans:''}; staff=false; pinOpen=false; pin=''; pinErr=false; consent={signed:false,rec:false,strokes:[],png:'',gstrokes:[],gpng:'',signedAt:''}; recState='none'; recAsk=false; a={}; marks=[]; bodyIn=null; sheets=null; idx=0; st='start'; resetArmed=false; createdAt=new Date().toISOString(); rid=newId(); render(true); }
 
 /* 手書きの枠：Apple Pencilの線だけを描く（ペンを一度でも使ったら、指・手のひらは無視） */
 let inkPenSeen=false, inkCur=null, inkPid=null;
@@ -1604,9 +1677,11 @@ window.addEventListener('resize',fitSoon); window.addEventListener('orientationc
 app.addEventListener('click',(ev)=>{
   const t=ev.target.closest('[data-act]'); if(!t) return; const act=t.dataset.act;
   if(act==='resume'){ restoreDraft(); render(true); if(st==='review'&&(!staff||staffTab==='sv')) buildReview(); }
-  else if(act==='newstart'){ clearDraft(); createdAt=new Date().toISOString(); rid=newId(); st='start'; render(true); }
+  else if(act==='newstart'){ clearDraft(); bodyIn=null; createdAt=new Date().toISOString(); rid=newId(); st='start'; render(true); }
   else if(act==='sharepending'){ if(pendingFile){ const f=pendingFile; pendingFile=null; shareOrDownload(f).then(r=>setMsg(r==='cancel'?'保存をキャンセルしました。':'保存しました。')); } }
-  else if(act==='goposture'){ goPosture(); }
+  else if(act==='goposture'){ bodyFlush().then(goPosture); }
+  else if(act==='bodyset'){ if(bodyCur){ const k=t.dataset.k; bodyCur[k]=k==='act'?+t.dataset.v:t.dataset.v; t.parentNode.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===t)); bodyChanged(); } }
+  else if(act==='mealview') goMeal();
   else if(act==='todoc'||act==='toplan'){ ev.preventDefault(); markBack('cn'); try{ saveDraftNow(); }catch(e){} openSub(t.getAttribute('href')); }
   else if(act==='lookup'){ const k=t.dataset.k; const inp=app.querySelector('input[data-lk="'+k+'"]'); if(inp){ staffLookup[k]=staffLookup[k]||{}; staffLookup[k].word=inp.value; } doLookup(k); }
   else if(act==='inkundo'||act==='inkclear'){ const k=t.dataset.k; if(Array.isArray(inkGet(k))){ if(act==='inkundo') inkGet(k).pop(); else inkSet(k,[]); } const c=app.querySelector('canvas.ink[data-ink="'+k+'"]'); if(c) inkDraw(c); saveDraftSoon(); }
@@ -1614,7 +1689,7 @@ app.addEventListener('click',(ev)=>{
   else if(act==='reppick'){ repPickC={c:t.dataset.c||'',n:t.dataset.n||'',b:t.dataset.b||''}; if(st==='ctpick') setTimeout(()=>{ ctGrab(); const e=document.getElementById('ctdone'); if(e) e.innerHTML=ctDoneNote(); },0); const n=document.getElementById('rp_name'), k=document.getElementById('rp_kana'), b=document.getElementById('rp_birth'); if(n) n.value=t.dataset.n||''; if(k) k.value=t.dataset.k||''; if(b) b.value=t.dataset.b||''; }
   else if(act==='reprec'){ repRec=!repRec; t.classList.toggle('on',repRec); }
   else if(act==='repstart'){ repStart(); }
-  else if(act==='repback'){ st='start'; a={}; render(true); }
+  else if(act==='repback'){ st='start'; a={}; bodyIn=null; render(true); }
   else if(act==='begin'||act==='beginlight'){ if(act==='beginlight') a.form='light'; else delete a.form; createdAt=new Date().toISOString(); st='q'; idx=0; render(true); }
   else if(act==='reloadapp'){ try{ if(window.parent!==window){ window.parent.location.reload(); return; } }catch(e){} try{ location.replace(location.pathname+'?v='+Date.now()); }catch(e){ location.reload(); } }
   else if(act==='next') next();
@@ -1689,7 +1764,8 @@ function toKata(s){ return s.replace(/[\u3041-\u3096]/g,(ch)=>String.fromCharCod
 function kataFix(el){ const p=PARTS[el.dataset.bind]; if(!p||!p.kata) return; const pos=el.selectionStart, nv=toKata(el.value); if(nv!==el.value){ el.value=nv; try{el.setSelectionRange(pos,pos);}catch(e){} } }
 app.addEventListener('compositionend',(ev)=>{ if(ev.target.dataset&&ev.target.dataset.bind){ if(ev.target.dataset.bind==='zip'){ onZipInput(ev.target); return; } kataFix(ev.target); a[ev.target.dataset.bind]=ev.target.value; } });
 app.addEventListener('change',(ev)=>{ if(ev.target&&ev.target.id==='cmpsel'){ cmpMode=ev.target.value; bundle={rid:null,files:[],n:0,busy:false}; saveDraftSoon(); prepBundle(); } });
-app.addEventListener('input',(ev)=>{ if(st==='ctpick'&&ev.target&&/^rp_/.test(ev.target.id)){ ctGrab(); const e=document.getElementById('ctdone'); if(e) e.innerHTML=ctDoneNote(); } saveDraftSoon(); const ds=ev.target.dataset||{}; if(ds.hwk!==undefined){ const k=ds.hwk; hwRead[k]=Object.assign({},hwRead[k]||{},{text:ev.target.value,edited:true}); return; } if(ds.cn!==undefined){ counsel[ds.cn]=ev.target.value; return; } if(ds.memo!==undefined){ staffNotes[ds.memo]=ev.target.value; return; } if(ds.lk!==undefined){ staffLookup[ds.lk]=staffLookup[ds.lk]||{}; staffLookup[ds.lk].word=ev.target.value; staffLookup[ds.lk].typed=true; return; } if(ds.gn!==undefined){ gnote=ev.target.value; return; } if(ds.cn!==undefined){ counsel[ds.cn]=ev.target.value; return; } const id=ev.target.dataset&&ev.target.dataset.bind; if(id==='zip'){ if(!ev.isComposing) onZipInput(ev.target); else a.zip=ev.target.value; updNext(); return; } if(id){ if(!ev.isComposing) kataFix(ev.target); a[id]=ev.target.value; if(id==='by'||id==='bm'){ if(+a.bd>maxDay()) a.bd=''; render(false); } updNext(); } });
+app.addEventListener('input',(ev)=>{ if(st==='ctpick'&&ev.target&&/^rp_/.test(ev.target.id)){ ctGrab(); const e=document.getElementById('ctdone'); if(e) e.innerHTML=ctDoneNote(); } saveDraftSoon(); const ds=ev.target.dataset||{}; if(ds.body!==undefined){ if(bodyCur){ bodyCur[ds.body]=ds.body==='height'?bodyNum(ev.target.value,100,230):bodyNum(ev.target.value,20,250); bodyChanged(); } return; } if(ds.hwk!==undefined){ const k=ds.hwk; hwRead[k]=Object.assign({},hwRead[k]||{},{text:ev.target.value,edited:true}); return; } if(ds.cn!==undefined){ counsel[ds.cn]=ev.target.value; return; } if(ds.memo!==undefined){ staffNotes[ds.memo]=ev.target.value; return; } if(ds.lk!==undefined){ staffLookup[ds.lk]=staffLookup[ds.lk]||{}; staffLookup[ds.lk].word=ev.target.value; staffLookup[ds.lk].typed=true; return; } if(ds.gn!==undefined){ gnote=ev.target.value; return; } if(ds.cn!==undefined){ counsel[ds.cn]=ev.target.value; return; } const id=ev.target.dataset&&ev.target.dataset.bind; if(id==='zip'){ if(!ev.isComposing) onZipInput(ev.target); else a.zip=ev.target.value; updNext(); return; } if(id){ if(!ev.isComposing) kataFix(ev.target); a[id]=ev.target.value; if(id==='by'||id==='bm'){ if(+a.bd>maxDay()) a.bd=''; render(false); } updNext(); } });
+app.addEventListener('change',(ev)=>{ if(ev.target&&ev.target.dataset&&ev.target.dataset.body!==undefined){ bodyFlush(); const k=ev.target.dataset.body; if(ev.target.value.trim()&&bodyCur&&bodyCur[k]===''){ const el=document.getElementById('bodysum'); if(el) el.textContent=(k==='height'?'身長は100〜230cm':'体重は20〜250kg')+'の数字で入れてください。'; } } });
 app.addEventListener('keydown',(ev)=>{ if(ev.key==='Enter'&&ev.target.dataset&&ev.target.dataset.lk!==undefined&&!ev.isComposing){ ev.preventDefault(); staffLookup[ev.target.dataset.lk]=staffLookup[ev.target.dataset.lk]||{}; staffLookup[ev.target.dataset.lk].word=ev.target.value; doLookup(ev.target.dataset.lk); return; } if(ev.key==='Enter'&&ev.target.tagName==='INPUT'&&st==='q'){ ev.preventDefault(); next(); } });
 
 window.addEventListener('pagehide',saveDraftNow); document.addEventListener('visibilitychange',()=>{ if(REC.want) rlog('画面が'+(document.visibilityState==='hidden'?'裏に':'表に')); }); document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden') saveDraftNow(); });
